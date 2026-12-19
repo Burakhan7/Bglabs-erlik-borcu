@@ -1,0 +1,74 @@
+# ---------- .NET ----------
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.userprefs
+*.nupkg
+*.snupkg
+TestResults/
+[Dd]ebug/
+[Rr]elease/
+*.log
+*.binlog
+coverage*.xml
+coverage*.json
+.vs/
+
+# ---------- Unity (client/) ----------
+client/**/[Ll]ibrary/
+client/**/[Tt]emp/
+client/**/[Oo]bj/
+client/**/[Bb]uild/
+client/**/[Bb]uilds/
+client/**/[Ll]ogs/
+client/**/[Uu]ser[Ss]ettings/
+client/**/[Mm]emoryCaptures/
+client/**/[Rr]ecordings/
+client/**/Assets/Plugins/Editor/JetBrains*
+client/**/*.csproj
+client/**/*.sln
+client/**/*.unityproj
+client/**/*.pidb
+client/**/*.booproj
+client/**/*.svd
+client/**/*.pdb
+client/**/*.mdb
+client/**/*.opendb
+client/**/*.VC.db
+client/**/*.pidb.meta
+client/**/*.pdb.meta
+client/**/*.mdb.meta
+client/**/sysinfo.txt
+client/**/*.apk
+client/**/*.aab
+client/**/*.unitypackage
+client/**/crashlytics-build.properties
+client/**/[Aa]ssets/[Ss]treamingAssets/aa/
+
+# ---------- Rider / VS Code ----------
+.idea/
+*.sln.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# ---------- macOS ----------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# ---------- Windows ----------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ---------- Secrets ----------
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
