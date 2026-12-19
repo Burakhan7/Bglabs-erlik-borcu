@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Deterministik oyun çekirdeği. Unity'nin de çağırabilmesi için netstandard2.1.
+    Bu projeye HİÇBİR proje ya da Unity başvurusu eklenmez.
+    Yasak: float, double, DateTime.Now/UtcNow, UnityEngine.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>ErlikBorcu.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>
