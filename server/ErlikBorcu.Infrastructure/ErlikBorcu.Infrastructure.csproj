@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Infrastructure -> Application (portlarını uygular). Core'u da kullanabilir. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ErlikBorcu.Application\ErlikBorcu.Application.csproj" />
+    <ProjectReference Include="..\..\core\ErlikBorcu.Core\ErlikBorcu.Core.csproj" />
+  </ItemGroup>
+
+</Project>

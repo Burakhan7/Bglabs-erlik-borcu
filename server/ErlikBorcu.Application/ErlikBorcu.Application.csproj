@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Application -> Domain. Core'u da kullanabilir. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ErlikBorcu.Domain\ErlikBorcu.Domain.csproj" />
+    <ProjectReference Include="..\..\core\ErlikBorcu.Core\ErlikBorcu.Core.csproj" />
+  </ItemGroup>
+
+</Project>
