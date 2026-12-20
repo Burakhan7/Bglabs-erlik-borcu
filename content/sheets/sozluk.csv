@@ -1,0 +1,25 @@
+id,terim,tur,tanim,ingilizce_karsilik
+soz_0001,Erlik,karakter,Kara Soy’un her kuşağında örsü taşıyan tek mirasçının unvanı; oyuncu.,
+soz_0002,Er,karakter,Oyuncunun unvanı almadan önceki adı.,
+soz_0003,Kara Karga,karakter,"Ata Yurdu’nda Erlik’e eşlik eden, kuru mizahlı karga. Kısaca Karga.",
+soz_0004,Kara Örs,nesne,Kolun örsü; eritilen her şeyin izini alır.,Black Anvil
+soz_0005,Borç Defteri,nesne,Kolun borcunu ve hafızasını tutan defter.,Ledger of Debt
+soz_0006,Tamu,yer,Dokuz katlı yeraltı; kahramanların indiği zindan.,Tamu
+soz_0007,Ata Yurdu,yer,Kara Soy’un avlusu; her dönüşün yapıldığı merkez.,
+soz_0008,Kara Soy,kavram,İlk Erlik’in soyu; her oyuncu bir kolunun mirasçısıdır.,
+soz_0009,kor,kaynak,Eritmeden gelen malzeme; reroll ve yükseltmenin yakıtı.,
+soz_0010,iz,kavram,Bir eşyanın bir ataya ya da ölmüş bir kahramana ait olduğunu gösteren işaret.,
+soz_0011,kormos,dusman,Kahramanların Tamu’da karşılaştığı sıradan düşmanlar.,
+soz_0012,Altun Kara,ata,Kat 1’in efendisi olan atanın Tamu unvanı.,
+soz_0013,Yalan Dilli Bilge,ata,Kat 2’nin efendisi olan atanın Tamu unvanı.,
+soz_0014,Ağlayan Bey,ata,Kat 3’ün efendisi olan atanın Tamu unvanı.,
+soz_0015,Sessiz Erlik,ata,Er’in babası; Kat 8’de bekleyen ata.,
+soz_0016,Altın Çukur,yer,Kat 1; erimiş altından bir göl.,
+soz_0017,Fısıltı Kitaplığı,yer,Kat 2; duvarları sözleşmelerle kaplı kitaplık.,
+soz_0018,Tuzlu Geçit,yer,Kat 3; duvarları tuz kristalleriyle kaplı geçit.,
+soz_0019,Alp,sinif,Ön saf kahraman sınıfı.,
+soz_0020,Avcı,sinif,Uzaktan savaşan kahraman sınıfı.,
+soz_0021,Kam,sinif,Büyü ve iyileştirme yapan kahraman sınıfı.,
+soz_0022,Kurt,sinif,Hız ve tuzak kahraman sınıfı.,
+soz_0023,Destan,nadirlik,Dördüncü nadirlik basamağı; lore’u elle yazılır.,
+soz_0024,Ata,nadirlik,Beşinci nadirlik basamağı; bir atanın set parçası.,

@@ -1,0 +1,4 @@
+id,ad,kat_id,sozluk_id,set_id,mekanik_notu,ganimet_havuzu
+boss_0001,Altun Kara,kat_0001,soz_0012,set_0001,"Takımın taşıdığı koru çalar, çaldıkça büyür. Savaştan önce eritip harcayan kolay geçer.",ghv_0001
+boss_0002,Yalan Dilli Bilge,kat_0002,soz_0013,set_0002,Kahramanlara yalan fısıldar. Güveni düşük kahraman emir dinlemez.,ghv_0002
+boss_0003,Ağlayan Bey,kat_0003,soz_0014,set_0003,Kapıyı açmak için takımdan bir kurban ister. Reddedilirse savaş kurbansız ve daha zor oynanır.,ghv_0003
