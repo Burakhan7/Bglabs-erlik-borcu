@@ -5,7 +5,7 @@ Tabloların kaynağı Google Sheets'teki **Erlik Borcu — İçerik** dosyasıd�
 `<sekme>.csv` adıyla UTF-8 CSV olarak dışa aktarılır. İleride ContentBuilder (F0-07) bu CSV'leri
 doğrular ve `content_v{N}.json` paketine çevirir.
 
-> **Repo herkese açıktır (public).** Bu tablolara gizli ekonomi değeri (Karalık değişimleri, mağaza
+> **Repo herkese açıktır (public).** Bu tablolara gizli ekonomi değeri (Blackening değişimleri, mağaza
 > fiyatları, sunucu oranları), anahtar, parola ya da jeton konmaz. İçerik paketi istemciye de gittiği
 > için buradaki her şey oyuncu tarafından okunabilir kabul edilir. Sayılar her zaman tamsayıdır.
 
@@ -69,8 +69,8 @@ Eşyalara rastgele gelen özellikler. Reroll ("kaderi dövmek") bunları yeniden
 | Sütun | Anlamı |
 |---|---|
 | `id` | `kat_0001` |
-| `sira` | 1-9; kat günaha göre dizilir, Kat 9 her zaman Bakır Saray |
-| `ad` | Mekân adı (Altın Çukur…) |
+| `sira` | 1-9; kat günaha göre dizilir, Kat 9 her zaman aynı kattır |
+| `ad` | Mekân adı (Golden Pit…) |
 | `bolge` | `tamu` (ileride `saray_kapisi` gibi bölgeler için açık bırakıldı) |
 | `dusman_havuzu` | Katta çıkan kormos havuzunun id'si (`dhv_…`) |
 | `boss_id` | Katın efendisi (`boss_…`) |
@@ -95,7 +95,7 @@ Eşyalara rastgele gelen özellikler. Reroll ("kaderi dövmek") bunları yeniden
 | `ad` | Hikâyeli kahramanda elle yazılır; şablonda boş, ad havuzdan üretilir |
 | `tur` | `hikayeli` (12 kahraman, elle yazılmış) ya da `sablon` |
 | `sinif` | `alp` (ön saf), `avci` (uzaktan), `kam` (büyü ve iyileştirme), `kurt` (hız ve tuzak) |
-| `meslek` | Yer'deki mesleği |
+| `meslek` | Kapıya gelmeden önceki mesleği |
 | `dilek` | Kapıya getirdiği dilek; şablonda `{dilek_havuzu}` |
 | `koken_metni` | Kısa geçmişi |
 
@@ -109,7 +109,7 @@ koşulu tutan satırlar arasından ağırlıklı rastgele seçim yapar.
 | Sütun | Anlamı |
 |---|---|
 | `id` | `rep_0001`; aynı zamanda çeviri anahtarı |
-| `konusan` | Sözlükteki karakterin id'si (`soz_0003` = Kara Karga) |
+| `konusan` | Sözlükteki karakterin id'si (`soz_0003` = the Black Crow) |
 | `tetikleyici` | Kodun yayınladığı olay: `on_item_melt`, `pre_boss`, `on_expedition_return`… |
 | `kosul` | Bayraklar üzerinde basit ifade: `hitap==er`, `inis_sayisi==1`; boşsa her zaman |
 | `agirlik` | Seçilme ağırlığı (göreli tamsayı) |
@@ -117,7 +117,7 @@ koşulu tutan satırlar arasından ağırlıklı rastgele seçim yapar.
 | `metin` | Türkçe metin, **en fazla 90 karakter** |
 | `kanon_etiketleri` | Dayandığı kanon kuralları: `kural6|kural8` |
 
-Karga'nın hitabı (`er`, `erlik`, `efendim`) `kosul` sütununda `hitap==…` ile seçilir. Karalık sayısı
+Crow’un hitabı (`er`, `erlik`, `efendim`) `kosul` sütununda `hitap==…` ile seçilir. Blackening sayısı
 koşullarda kullanılmaz; istemciye yalnızca hitap ve ayna kademesi gider.
 
 ### sozluk.csv — sözlük
@@ -128,7 +128,7 @@ kullanabilir; İngilizce sürüm (F10-03) terimleri bu sabit karşılıklardan �
 | Sütun | Anlamı |
 |---|---|
 | `id` | `soz_0001` |
-| `terim` | Türkçe terim, metinde geçtiği biçimiyle |
+| `terim` | Metinde geçtiği biçimiyle terim (özel adlar İngilizce, genel sözcükler Türkçe) |
 | `tur` | `karakter`, `ata`, `yer`, `nesne`, `kavram`, `kaynak`, `dusman`, `sinif`, `nadirlik` |
 | `tanim` | Kısa tanım (yazarlar için) |
 | `ingilizce_karsilik` | Sabit İngilizce karşılık; boşsa henüz karara bağlanmadı |
