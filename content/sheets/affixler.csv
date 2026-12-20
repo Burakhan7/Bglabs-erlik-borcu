@@ -1,0 +1,4 @@
+id,ad,rol,deger_min,deger_max,izin_verilen_yuvalar,nadirlik_agirligi
+affix_0001,Keskin,hasar,3,8,silah|yuzuk,100
+affix_0002,Sağlam,dayaniklilik,4,10,zirh,100
+affix_0003,Çevik,hiz,1,4,zirh|yuzuk,60
