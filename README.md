@@ -91,6 +91,21 @@ depoya işlenir. **Core değişince** DLL'i yenileyip aynı PR'a ekle (unutursan
 dotnet build core/ErlikBorcu.Core -c Release -p:SyncUnity=true
 ```
 
+### Android build'i
+
+Android, **ARM64 + IL2CPP** ile derlenir; en düşük sürüm Android 8.0 (API 26), hedef API 36 (Google Play
+şartı). 32 bit telefonlar desteklenmez. Windows build'i Mono kullanır.
+
+Yerelde APK almak için Unity Hub > Installs > 6000.7.1f1 > Add modules:
+
+- Android Build Support
+  - OpenJDK
+  - Android SDK & NDK Tools
+
+Sonra editörde File > Build Profiles > Android > Build. APK debug anahtarıyla imzalanır; mağazaya
+yüklenemez ama telefona kurulabilir: `adb install BlackAnvil.apk`. Açılışta ekranda
+"ErlikBorcu.Core: OK" yazmalıdır.
+
 Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `unity-test` işi koşar.
 
 ## CI ve Unity lisansı
