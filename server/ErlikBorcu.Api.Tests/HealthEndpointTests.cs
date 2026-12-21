@@ -7,7 +7,7 @@ namespace ErlikBorcu.Api.Tests;
 public class HealthEndpointTests
 {
     /// <summary>
-    /// ops/docker-compose.yml ile ayağa kalkmış ortama istek atar.
+    /// Ayaktaki API'ye istek atar: yerelde ops/docker-compose.yml, CI'da core-server işi başlatır.
     /// Adres ERLIK_API_URL ile değiştirilebilir.
     /// </summary>
     [Fact]

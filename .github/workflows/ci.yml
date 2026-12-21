@@ -5,15 +5,92 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  build-test:
-    name: build-test
-    runs-on: ubuntu-latest
+  core-server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Sürümler ops/docker-compose.yml ile aynı tutulur.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: erlik_ci
+          POSTGRES_USER: erlik
+          # Yalnızca bu işin ömrü boyunca yaşayan boş veritabanı; şifre yok.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U erlik -d erlik_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ["127.0.0.1:6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: 8.0.x
       - run: dotnet restore
       - run: dotnet build --no-restore --configuration Release
-      - run: dotnet test --no-build --configuration Release --verbosity normal --filter "Category!=Docker"
+      - name: API'yi başlat
+        env:
+          ASPNETCORE_URLS: http://127.0.0.1:8080
+          ConnectionStrings__Postgres: Host=127.0.0.1;Port=5432;Database=erlik_ci;Username=erlik
+          ConnectionStrings__Redis: 127.0.0.1:6379
+        run: |
+          nohup dotnet server/ErlikBorcu.Api/bin/Release/net8.0/ErlikBorcu.Api.dll > api.log 2>&1 &
+          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/health
+      - name: Tüm .NET testleri (Category=Docker dahil)
+        env:
+          ERLIK_API_URL: http://127.0.0.1:8080
+        run: dotnet test --no-build --configuration Release --verbosity normal
+      - name: API günlüğü
+        if: failure()
+        run: cat api.log || true
+
+  core-dll-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DLL: client/Assets/Plugins/ErlikBorcu/ErlikBorcu.Core.dll
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Core'u derle, depodaki Unity DLL'iyle karşılaştır
+        run: |
+          committed=$(sha256sum "$DLL" | cut -d' ' -f1)
+          dotnet build core/ErlikBorcu.Core -c Release -p:SyncUnity=true
+          built=$(sha256sum "$DLL" | cut -d' ' -f1)
+          echo "depodaki: $committed"
+          echo "derlenen: $built"
+          if [ "$committed" != "$built" ]; then
+            echo "::error file=$DLL::Unity'deki Core DLL'i güncel değil. 'dotnet build core/ErlikBorcu.Core -c Release -p:SyncUnity=true' çalıştır ve DLL'i commit'le."
+            exit 1
+          fi
+
+  # Branch korumasındaki mevcut zorunlu kontrol. Üstteki iki iş geçmeden yeşil olmaz.
+  build-test:
+    if: always()
+    needs: [core-server, core-dll-sync]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Sonuçları denetle
+        env:
+          CORE_SERVER: ${{ needs.core-server.result }}
+          CORE_DLL_SYNC: ${{ needs.core-dll-sync.result }}
+        run: |
+          echo "core-server: $CORE_SERVER, core-dll-sync: $CORE_DLL_SYNC"
+          [ "$CORE_SERVER" = success ] && [ "$CORE_DLL_SYNC" = success ]
