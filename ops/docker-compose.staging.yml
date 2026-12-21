@@ -1,0 +1,76 @@
+# Staging: paylaşılan VPS'te, mevcut Caddy'nin arkasında çalışır. Kurulum: ops/deploy-staging.md
+# Değerler ops/.env.staging dosyasından okunur (örnek: ops/.env.staging.example).
+#
+# Servis adlarındaki "erlik-" öneki gereklidir: Caddy ağı başka projelerle paylaşılıyor ve servis adı
+# o ağda DNS adı olur. "api" ya da "postgres" gibi genel adlar diğer projelerinkiyle karışabilir.
+name: erlik-borcu-staging
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  erlik-api:
+    build:
+      context: ..
+      dockerfile: server/ErlikBorcu.Api/Dockerfile
+    restart: unless-stopped
+    mem_limit: ${API_MEMORY:-512m}
+    logging: *logging
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      ConnectionStrings__Postgres: "Host=erlik-postgres;Port=5432;Database=${POSTGRES_DB:?ops/.env.staging eksik};Username=${POSTGRES_USER:?ops/.env.staging eksik};Password=${POSTGRES_PASSWORD:?ops/.env.staging eksik}"
+      ConnectionStrings__Redis: "erlik-redis:6379"
+    # Host'a port açılmaz; yalnızca Caddy ulaşır.
+    networks: [backend, caddy]
+    depends_on:
+      erlik-postgres:
+        condition: service_healthy
+      erlik-redis:
+        condition: service_healthy
+
+  erlik-postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: ${POSTGRES_MEMORY:-512m}
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?ops/.env.staging eksik}
+      POSTGRES_USER: ${POSTGRES_USER:?ops/.env.staging eksik}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ops/.env.staging eksik}
+    networks: [backend]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  erlik-redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    mem_limit: ${REDIS_MEMORY:-128m}
+    logging: *logging
+    # Konteyner sınırına çarpıp öldürülmesin diye Redis kendi sınırında durur. Diske yazmaz.
+    command: ["redis-server", "--maxmemory", "${REDIS_MAXMEMORY:-96mb}", "--save", ""]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+networks:
+  # Yalnızca bu projenin ağı; dışarıya çıkışı da yoktur.
+  backend:
+    internal: true
+  # Caddy'nin bulunduğu, önceden var olan ağ.
+  caddy:
+    external: true
+    name: ${CADDY_NETWORK:?ops/.env.staging eksik}
+
+volumes:
+  postgres-data:

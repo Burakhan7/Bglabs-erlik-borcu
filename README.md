@@ -73,6 +73,8 @@ docker compose -f ops/docker-compose.yml down      # durdurur; veriyi de silmek 
 - API'yi Docker dışında `dotnet run` ile çalıştırmak için `ConnectionStrings__Postgres` ve
   `ConnectionStrings__Redis` ortam değişkenleri gerekir.
 
+Staging sunucusu (`https://erlik-staging.sonoyun.space`): [ops/deploy-staging.md](ops/deploy-staging.md).
+
 ## Unity istemcisi (client/)
 
 Unity Hub'da `client/` klasörünü ekle; editör sürümü `client/ProjectSettings/ProjectVersion.txt`

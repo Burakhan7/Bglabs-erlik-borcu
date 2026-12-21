@@ -1,0 +1,5 @@
+# Mevcut Caddyfile'ın sonuna eklenecek site bloğu. HTTPS sertifikasını Caddy kendisi alır.
+erlik-staging.sonoyun.space {
+	encode gzip
+	reverse_proxy erlik-api:8080
+}
