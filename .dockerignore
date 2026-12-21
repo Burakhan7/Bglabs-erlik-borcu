@@ -1,0 +1,10 @@
+# Yalnızca API imajının ihtiyaç duyduğu dosyalar gönderilir.
+*
+!global.json
+!core
+!server
+**/bin
+**/obj
+**/.env
+**/.env.*
+**/appsettings.*.local.json

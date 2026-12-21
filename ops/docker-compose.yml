@@ -1,0 +1,48 @@
+# Yerel geliştirme ortamı. Değerler ops/.env dosyasından okunur (örnek: ops/.env.example).
+name: erlik-borcu
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: server/ErlikBorcu.Api/Dockerfile
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:?ops/.env eksik};Username=${POSTGRES_USER:?ops/.env eksik};Password=${POSTGRES_PASSWORD:?ops/.env eksik}"
+      ConnectionStrings__Redis: "redis:6379"
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?ops/.env eksik}
+      POSTGRES_USER: ${POSTGRES_USER:?ops/.env eksik}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ops/.env eksik}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # TCP üzerinden: ilk kurulumdaki geçici (yalnızca soket) sunucu hazır sayılmasın.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
