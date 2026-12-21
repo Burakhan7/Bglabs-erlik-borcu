@@ -1,0 +1,8 @@
+{
+    "name": "ErlikBorcu.Client",
+    "rootNamespace": "ErlikBorcu.Client",
+    "references": [],
+    "overrideReferences": true,
+    "precompiledReferences": ["ErlikBorcu.Core.dll"],
+    "autoReferenced": true
+}

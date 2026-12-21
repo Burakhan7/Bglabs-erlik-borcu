@@ -19,7 +19,7 @@ söyler: istemci yalnızca niyet gönderir, sonucu sunucu hesaplar.
 │   ├── ErlikBorcu.Application/     # Kullanım senaryoları, port arayüzleri
 │   ├── ErlikBorcu.Domain/          # Sunucu tarafı alan modeli
 │   └── ErlikBorcu.Infrastructure/  # Veritabanı, dış servisler (Application portlarını uygular)
-├── client/                     # Unity projesi (F0-03)
+├── client/                     # Unity 6 LTS istemcisi (2D URP)
 ├── content/
 │   └── sheets/                 # Tasarım CSV'leri (F0-06)
 └── ops/                        # docker-compose ve işletim dosyaları (F0-04)
@@ -52,6 +52,24 @@ API'yi yerelde çalıştırmak için:
 ```bash
 dotnet run --project server/ErlikBorcu.Api
 ```
+
+## Unity istemcisi (client/)
+
+Unity Hub'da `client/` klasörünü ekle; editör sürümü `client/ProjectSettings/ProjectVersion.txt`
+içindedir (6000.7 LTS). Pixel Perfect Camera, Universal RP paketinin içindedir; ayrı paket gerekmez.
+
+- Karo boyutu 32 px (32 PPU).
+- `Assets/Scenes/TestPortrait.unity`: dikey (mobil), 360×640 referans çözünürlük.
+- `Assets/Scenes/TestLandscape.unity`: yatay (PC), 640×360 referans çözünürlük.
+
+Unity, `ErlikBorcu.Core`'u `client/Assets/Plugins/ErlikBorcu/` altındaki DLL'den kullanır ve bu DLL
+depoya işlenir. **Core değişince** DLL'i yenileyip aynı PR'a ekle (CI bunu denetlemez):
+
+```bash
+dotnet build core/ErlikBorcu.Core -c Release -p:SyncUnity=true
+```
+
+Unity testleri editörde Window > General > Test Runner'dan çalışır; CI yalnızca .NET testlerini koşar.
 
 ## Çekirdek kuralları (ErlikBorcu.Core)
 
