@@ -1,0 +1,126 @@
+name: unity
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  # GameCI action'larının indirdiği CLI; sabitlenmezse her seferinde en yenisi iner.
+  GAMECI_CLI_VERSION: v0.1.83
+
+jobs:
+  # Unity işleri koşsun mu? Koşmayacaksa "skipped" görünürler ve PR'ı kırmazlar.
+  # paths filtresi on: altında değil burada: orada olsaydı iş hiç oluşmaz, zorunlu yapılırsa PR beklemede kalırdı.
+  unity-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+      - id: decide
+        env:
+          HAS_SECRETS: ${{ secrets.UNITY_LICENSE != '' && secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
+        run: |
+          run=true
+          if [ "$HAS_SECRETS" != true ]; then
+            run=false
+            echo "::notice::Unity secrets'ları yok (ya da PR bir fork'tan); Unity işleri atlandı. Bkz. README: CI ve Unity lisansı."
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # PR'da çekilen commit birleşme commit'idir; HEAD^1 hedef daldır.
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            if ! grep -qE '^(client/|core/|\.github/workflows/unity\.yml$)' <<< "$changed"; then
+              run=false
+              echo "::notice::client/ ve core/ değişmedi; Unity işleri atlandı."
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  unity-test:
+    needs: unity-gate
+    if: needs.unity-gate.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: write # test sonuçlarını PR'da göstermek için
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/cache@v6.1.0
+        with:
+          path: client/Library
+          key: Library-test-${{ hashFiles('client/Assets/**', 'client/Packages/**', 'client/ProjectSettings/**') }}
+          restore-keys: Library-test-
+      - name: EditMode ve PlayMode testleri
+        uses: game-ci/unity-test-runner@v4.4.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: ${{ env.GAMECI_CLI_VERSION }}
+          projectPath: client
+          testMode: all
+          coverageEnabled: false
+          artifactsPath: unity-test-results
+          checkName: Unity test sonuçları
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: unity-test-results
+          path: unity-test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  unity-build:
+    needs: unity-gate
+    if: needs.unity-gate.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        targetPlatform: [Android, StandaloneWindows64]
+    steps:
+      # Android editör imajı büyük; kullanılmayan hazır araçları silip yer aç.
+      - name: Disk aç
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/cache@v6.1.0
+        with:
+          path: client/Library
+          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('client/Assets/**', 'client/Packages/**', 'client/ProjectSettings/**') }}
+          restore-keys: Library-${{ matrix.targetPlatform }}-
+      - uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: ${{ env.GAMECI_CLI_VERSION }}
+          projectPath: client
+          targetPlatform: ${{ matrix.targetPlatform }}
+          # Ürün adındaki ':' dosya adında kullanılamaz.
+          buildName: BlackAnvil
+          buildsPath: build
+          androidExportType: androidPackage
+          versioning: None
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: BlackAnvil-${{ matrix.targetPlatform }}
+          path: build/${{ matrix.targetPlatform }}
+          if-no-files-found: error
+          retention-days: 7

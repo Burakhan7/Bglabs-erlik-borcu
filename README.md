@@ -46,7 +46,7 @@ Gereken: [.NET SDK 8.0](https://dotnet.microsoft.com/download) veya daha yenisi
 
 ```bash
 dotnet build      # tüm çözümü derler
-dotnet test --filter "Category!=Docker"   # Docker gerektirmeyen testler (CI da bunu koşar)
+dotnet test --filter "Category!=Docker"   # Docker gerektirmeyen testler
 ```
 
 ## Yerel ortamı çalıştır
@@ -83,13 +83,44 @@ içindedir (6000.7 LTS). Pixel Perfect Camera, Universal RP paketinin içindedir
 - `Assets/Scenes/TestLandscape.unity`: yatay (PC), 640×360 referans çözünürlük.
 
 Unity, `ErlikBorcu.Core`'u `client/Assets/Plugins/ErlikBorcu/` altındaki DLL'den kullanır ve bu DLL
-depoya işlenir. **Core değişince** DLL'i yenileyip aynı PR'a ekle (CI bunu denetlemez):
+depoya işlenir. **Core değişince** DLL'i yenileyip aynı PR'a ekle (unutursan CI'daki `core-dll-sync` işi kırılır):
 
 ```bash
 dotnet build core/ErlikBorcu.Core -c Release -p:SyncUnity=true
 ```
 
-Unity testleri editörde Window > General > Test Runner'dan çalışır; CI yalnızca .NET testlerini koşar.
+Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `unity-test` işi koşar.
+
+## CI ve Unity lisansı
+
+| İş | Ne yapar | Ne zaman |
+|---|---|---|
+| `core-server` | Core ve sunucuyu derler; PostgreSQL ve Redis ile tüm .NET testlerini koşar | Her PR, `main`'e push |
+| `core-dll-sync` | Core'u derler, `client/` altındaki DLL'le aynı mı bakar | Her PR, `main`'e push |
+| `build-test` | Üstteki ikisi geçtiyse geçer (branch korumasındaki zorunlu kontrol) | Her PR, `main`'e push |
+| `unity-gate` | Unity işleri koşsun mu, karar verir | Her PR, `main`'e push |
+| `unity-test` | EditMode ve PlayMode testleri | PR'da `client/`, `core/` veya `unity.yml` değişince; `main`'e push |
+| `unity-build` | Android APK ve Windows EXE; çıktılar 7 gün saklanır | `unity-test` ile aynı |
+
+Çıktılar: Actions > ilgili `unity` çalışması > Artifacts (`BlackAnvil-Android`, `BlackAnvil-StandaloneWindows64`).
+
+### Unity lisansını ekle (bir kez)
+
+Secrets eklenene kadar Unity işleri "skipped" görünür ve PR'ı engellemez. Fork'tan gelen PR'larda da
+atlanır, çünkü GitHub onlara secrets vermez.
+
+1. Unity Hub'da oturum aç: Preferences > Licenses > Add > **Get a free personal license**.
+   Listede lisans görünse bile bu adımı yap; lisans dosyasını bu adım oluşturur.
+2. Dosyayı bul: Windows'ta `C:\ProgramData\Unity\Unity_lic.ulf` (`ProgramData` gizli klasördür).
+3. GitHub'da Settings > Secrets and variables > Actions > New repository secret ile üç secret ekle:
+   - `UNITY_LICENSE`: `.ulf` dosyasının **tüm içeriği**
+   - `UNITY_EMAIL`: Unity hesabının e-postası
+   - `UNITY_PASSWORD`: Unity hesabının şifresi
+4. Dene: Actions > unity > **Run workflow**.
+
+Bu değerleri hiçbir dosyaya, PR'a ya da yoruma yazma: depo herkese açık. CI "lisans/koltuk dolu" hatası
+verirse Unity Hub'dan çıkış yap; Personal lisans yerelde böyle geri verilir.
+Ayrıntı: [GameCI aktivasyon](https://game.ci/docs/github/activation).
 
 ## Çekirdek kuralları (ErlikBorcu.Core)
 
