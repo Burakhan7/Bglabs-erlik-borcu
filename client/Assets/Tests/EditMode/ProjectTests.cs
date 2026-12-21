@@ -1,0 +1,42 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+namespace ErlikBorcu.Client.Tests
+{
+    public class ProjectTests
+    {
+        [TestCase("Assets/Scenes/TestPortrait.unity", 360, 640)]
+        [TestCase("Assets/Scenes/TestLandscape.unity", 640, 360)]
+        public void Scene_OpensWithPixelPerfectCamera(string path, int width, int height)
+        {
+            var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            Assert.IsTrue(scene.isLoaded);
+
+            var camera = Object.FindAnyObjectByType<PixelPerfectCamera>();
+            Assert.IsNotNull(camera);
+            Assert.AreEqual(32, camera.assetsPPU);
+            Assert.AreEqual(width, camera.refResolutionX);
+            Assert.AreEqual(height, camera.refResolutionY);
+            Assert.IsNotNull(Object.FindAnyObjectByType<CoreSmokeTest>());
+            Assert.IsTrue(EditorBuildSettings.scenes.Any(s => s.enabled && s.path == path));
+        }
+
+        [Test]
+        public void PlayerSettings_UseApprovedNames()
+        {
+            Assert.AreEqual("Black Anvil: Erlik's Debt", PlayerSettings.productName);
+            foreach (var target in new[] { NamedBuildTarget.Standalone, NamedBuildTarget.Android, NamedBuildTarget.iOS })
+            {
+                Assert.AreEqual("com.bglabs.blackanvil", PlayerSettings.GetApplicationIdentifier(target));
+            }
+        }
+
+        [Test]
+        public void Core_MatchesReferenceValues() => Assert.IsTrue(CoreSmokeTest.CoreMatchesReference());
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "name": "ErlikBorcu.Client.PlayMode.Tests",
+    "rootNamespace": "ErlikBorcu.Client.Tests",
+    "references": ["ErlikBorcu.Client", "UnityEngine.TestRunner", "UnityEditor.TestRunner", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Universal.2D.Runtime"],
+    "includePlatforms": [],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll", "ErlikBorcu.Core.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

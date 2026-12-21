@@ -1,0 +1,22 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace ErlikBorcu.Client.Tests
+{
+    public class CoreInSceneTests
+    {
+        [UnityTest]
+        public IEnumerator Scene_CallsCore([Values("TestPortrait", "TestLandscape")] string sceneName)
+        {
+            yield return SceneManager.LoadSceneAsync(sceneName);
+            yield return null;
+
+            var smokeTest = Object.FindAnyObjectByType<CoreSmokeTest>();
+            Assert.IsNotNull(smokeTest);
+            Assert.IsTrue(smokeTest.Passed, smokeTest.Message);
+        }
+    }
+}

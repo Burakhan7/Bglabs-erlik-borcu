@@ -13,4 +13,18 @@
     <RootNamespace>ErlikBorcu.Core</RootNamespace>
   </PropertyGroup>
 
+  <!--
+    DLL'i Unity istemcisine kopyalar. Yalnızca açıkça istendiğinde çalışır:
+      dotnet build core/ErlikBorcu.Core -c Release -p:SyncUnity=true
+    Commit kimliği ve yerel yollar DLL'e gömülmez; aynı kaynak gereksiz fark üretmez.
+  -->
+  <PropertyGroup Condition="'$(SyncUnity)' == 'true'">
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <Target Name="CopyToUnityClient" AfterTargets="Build" Condition="'$(SyncUnity)' == 'true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildThisFileDirectory)../../client/Assets/Plugins/ErlikBorcu" />
+  </Target>
+
 </Project>
