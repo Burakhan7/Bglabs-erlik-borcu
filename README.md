@@ -18,11 +18,12 @@ söyler: istemci yalnızca niyet gönderir, sonucu sunucu hesaplar.
 │   ├── ErlikBorcu.Api/             # ASP.NET Core giriş noktası (net8.0)
 │   ├── ErlikBorcu.Application/     # Kullanım senaryoları, port arayüzleri
 │   ├── ErlikBorcu.Domain/          # Sunucu tarafı alan modeli
-│   └── ErlikBorcu.Infrastructure/  # Veritabanı, dış servisler (Application portlarını uygular)
+│   ├── ErlikBorcu.Infrastructure/  # Veritabanı, dış servisler (Application portlarını uygular)
+│   └── ErlikBorcu.Api.Tests/       # /health testleri (Docker isteyenler Category=Docker)
 ├── client/                     # Unity 6 LTS istemcisi (2D URP)
 ├── content/
 │   └── sheets/                 # Tasarım CSV'leri (F0-06)
-└── ops/                        # docker-compose ve işletim dosyaları (F0-04)
+└── ops/                        # docker-compose ve işletim dosyaları
 ```
 
 ### Bağımlılık yönü
@@ -30,11 +31,12 @@ söyler: istemci yalnızca niyet gönderir, sonucu sunucu hesaplar.
 ```
 Api ──► Application ──► Domain
           ▲
-Infrastructure
+Infrastructure ◄── Api (yalnızca servis kaydı)
 (hepsi) ──► Core        Core ──► (hiçbir şey)
 ```
 
 - `Api` → `Application` → `Domain`; `Infrastructure` → `Application`.
+- `Api` → `Infrastructure` yalnızca başlangıçtaki `AddInfrastructure` çağrısı içindir.
 - Her proje `Core`'u kullanabilir; `Core` hiçbir projeye ve Unity'ye bağlı değildir.
 
 ## Derleme ve test
@@ -44,14 +46,32 @@ Gereken: [.NET SDK 8.0](https://dotnet.microsoft.com/download) veya daha yenisi
 
 ```bash
 dotnet build      # tüm çözümü derler
-dotnet test       # tüm testleri çalıştırır
+dotnet test --filter "Category!=Docker"   # Docker gerektirmeyen testler (CI da bunu koşar)
 ```
 
-API'yi yerelde çalıştırmak için:
+## Yerel ortamı çalıştır
+
+Gereken: çalışan [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
-dotnet run --project server/ErlikBorcu.Api
+cp ops/.env.example ops/.env      # sonra ops/.env içindeki şifreyi değiştir
+docker compose -f ops/docker-compose.yml up --build
 ```
+
+API, PostgreSQL ve Redis birlikte kalkar; portlar yalnızca `127.0.0.1`'e açılır. Başka bir uçbirimde:
+
+```bash
+curl -i http://localhost:8080/health      # ikisi de ayaktaysa 200, biri düşükse 503
+dotnet test --filter "Category=Docker"    # ayaktaki ortama karşı entegrasyon testi
+docker compose -f ops/docker-compose.yml down      # durdurur; veriyi de silmek için: down -v
+```
+
+- Port doluysa (ör. bilgisayarda kurulu PostgreSQL 5432'yi kullanıyorsa) `ops/.env` içindeki
+  `POSTGRES_PORT`, `REDIS_PORT` veya `API_PORT` değerini değiştir. API portu değişirse testte
+  `ERLIK_API_URL` ortam değişkenini ayarla.
+- PostgreSQL şifresi yalnızca ilk kurulumda okunur; sonradan değiştirirsen `down -v` ile veriyi sıfırla.
+- API'yi Docker dışında `dotnet run` ile çalıştırmak için `ConnectionStrings__Postgres` ve
+  `ConnectionStrings__Redis` ortam değişkenleri gerekir.
 
 ## Unity istemcisi (client/)
 

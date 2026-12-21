@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- Api -> Application (-> Domain). Core'u da kullanabilir. -->
+  <!-- Api -> Application (-> Domain). Infrastructure yalnızca servis kaydı (AddInfrastructure) için. Core'u da kullanabilir. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ErlikBorcu.Application\ErlikBorcu.Application.csproj" />
+    <ProjectReference Include="..\ErlikBorcu.Infrastructure\ErlikBorcu.Infrastructure.csproj" />
     <ProjectReference Include="..\..\core\ErlikBorcu.Core\ErlikBorcu.Core.csproj" />
   </ItemGroup>
 
