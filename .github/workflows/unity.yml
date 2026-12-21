@@ -91,7 +91,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        targetPlatform: [Android, StandaloneWindows64]
+        # backend yalnızca önbellek anahtarı içindir; asıl ayar ProjectSettings.asset'tedir.
+        # Biri değişince diğerini de değiştir.
+        include:
+          - targetPlatform: Android
+            backend: il2cpp
+          - targetPlatform: StandaloneWindows64
+            backend: mono
     steps:
       # Android editör imajı büyük; kullanılmayan hazır araçları silip yer aç.
       - name: Disk aç
@@ -102,8 +108,8 @@ jobs:
       - uses: actions/cache@v6.1.0
         with:
           path: client/Library
-          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('client/Assets/**', 'client/Packages/**', 'client/ProjectSettings/**') }}
-          restore-keys: Library-${{ matrix.targetPlatform }}-
+          key: Library-${{ matrix.targetPlatform }}-${{ matrix.backend }}-${{ hashFiles('client/Assets/**', 'client/Packages/**', 'client/ProjectSettings/**') }}
+          restore-keys: Library-${{ matrix.targetPlatform }}-${{ matrix.backend }}-
       - uses: game-ci/unity-builder@v6.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -118,6 +124,17 @@ jobs:
           buildsPath: build
           androidExportType: androidPackage
           versioning: None
+      - name: APK yalnızca ARM64 ve IL2CPP mi
+        if: matrix.targetPlatform == 'Android'
+        run: |
+          apk=$(find build/Android -name '*.apk' | head -n 1)
+          libs=$(unzip -Z1 "$apk" | grep '^lib/')
+          echo "$libs"
+          grep -qx 'lib/arm64-v8a/libil2cpp.so' <<< "$libs"
+          if grep -qv '^lib/arm64-v8a/' <<< "$libs"; then
+            echo "::error::APK'da ARM64 dışında mimari var."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: BlackAnvil-${{ matrix.targetPlatform }}

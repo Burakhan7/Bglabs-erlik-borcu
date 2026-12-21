@@ -37,6 +37,15 @@ namespace ErlikBorcu.Client.Tests
         }
 
         [Test]
+        public void Android_UsesArm64Il2CppAndPlayTargetApi()
+        {
+            Assert.AreEqual(ScriptingImplementation.IL2CPP, PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android));
+            Assert.AreEqual(AndroidArchitecture.ARM64, PlayerSettings.Android.targetArchitectures);
+            Assert.AreEqual(26, (int)PlayerSettings.Android.minSdkVersion);
+            Assert.AreEqual(36, (int)PlayerSettings.Android.targetSdkVersion);
+        }
+
+        [Test]
         public void Core_MatchesReferenceValues() => Assert.IsTrue(CoreSmokeTest.CoreMatchesReference());
     }
 }
