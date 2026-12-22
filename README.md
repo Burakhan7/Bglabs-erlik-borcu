@@ -88,15 +88,15 @@ dotnet run --project tools/ErlikBorcu.ContentBuilder -- validate   # yalnızca d
 dotnet run --project tools/ErlikBorcu.ContentBuilder -- build      # doğrula + content/dist/content.json
 ```
 
-Çıkış kodu 0 ise geçti, 1 ise kural ihlali var, 2 ise kullanım hatası. Hata satırları
-`dosya:satır: [kural] açıklama` biçimindedir. CI, `core-server` işinde `validate` çalıştırır;
+Çıkış kodu 0 ise geçti (uyarı olabilir), 1 ise hata düzeyinde ihlal var, 2 ise kullanım hatası.
+Satırlar `dosya:satır: [kural] açıklama` biçimindedir; uyarılarda açıklamanın başında `uyarı:` yazar. CI, `core-server` işinde `validate` çalıştırır;
 geçmezse `build-test` kırmızı olur. Paket zaman damgası taşımaz: `contentVersion`, CSV'lerin
 hash'inden gelir, yani aynı CSV'ler her zaman aynı paketi üretir.
 
 | Kural | Ne denetler |
 |---|---|
 | `satir-uzunlugu` | Replik ve oyuncunun okuduğu metinlerde (`metin`, `lore_metni`, `dilek`, `koken_metni`) bir satır en fazla 90 karakter |
-| `replik-sayisi` | `replikler.csv`'de her tetikleyici için en az 5 replik |
+| `replik-sayisi` | `replikler.csv`'de her tetikleyici için en az 5 replik. **Şimdilik uyarı**; F3-11'de hataya çevrilecek |
 | `sozluk` | Metinlerde, adlarda, `mekanik_notu`'nda ve sözlük tanımlarında geçen özel adlar `sozluk.csv`'de olmalı |
 | `zorunlu-sutun` | Zorunlu sütunlar boş değil |
 | `kimlik-bicimi`, `benzersiz-kimlik` | Kimlik tablonun önekiyle başlar (`soz_0001`) ve tablosunda tektir |
@@ -107,13 +107,17 @@ hash'inden gelir, yani aynı CSV'ler her zaman aynı paketi üretir.
 
 **Özel ad nasıl bulunur:** Sözlük terimleri ve muaf sözcükler metinden çıkarılır, ekli biçimleri de
 (`Goldblack’s`, `Tamu’da`). Kalanlardan büyük harfle başlayan her sözcük adaydır. Cümle başındaki sözcük
-aday sayılmaz, iki istisna dışında: kesme işaretiyle ek almışsa ya da çok sözcüklü bir terimin parçasıysa
-(`Sage`, `Crow`). Sözlük tanımlarının sonundaki "Eski Türkçe adı: X." notu denetlenmez.
+aday sayılmaz, üç istisna dışında: kesme işaretiyle ek almışsa (`Ötüken’de`), ardından sayı geliyorsa
+(`Kat 1’in`) ya da çok sözcüklü bir terimin parçasıysa (`Sage`, `Crow`). Sözlük tanımlarının sonundaki "Eski Türkçe adı: X." notu denetlenmez.
 
 **Muafiyet listesi:** Büyük harfle yazılan ama özel ad olmayan sözcükler
 [tools/ErlikBorcu.ContentBuilder/exemptions.txt](tools/ErlikBorcu.ContentBuilder/exemptions.txt)
 dosyasına girer, satır başına bir tane (şu an `Oath Ring`, `Staff`, `Hammer`). Gerçek bir özel ad buraya
 değil, sözlüğe eklenir.
+
+**Kural düzeyleri:** [tools/ErlikBorcu.ContentBuilder/rule-levels.txt](tools/ErlikBorcu.ContentBuilder/rule-levels.txt)
+her kuralı `hata` ya da `uyari` yapar (`replik-sayisi = uyari`). Listede olmayan kural hatadır. Uyarı
+çıktıda ve PR'da görünür ama CI'ı kırmaz. F3-11'de `replik-sayisi` satırı `hata` yapılacak.
 
 ## Unity istemcisi (client/)
 

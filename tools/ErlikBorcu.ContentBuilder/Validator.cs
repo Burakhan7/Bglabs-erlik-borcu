@@ -77,7 +77,10 @@ public static class Validator
         return new LoadResult(tables, errors);
     }
 
-    public static List<ValidationError> Validate(LoadResult loaded, IEnumerable<string> exemptions)
+    public static List<ValidationError> Validate(
+        LoadResult loaded,
+        IEnumerable<string> exemptions,
+        IReadOnlyDictionary<string, Severity>? levels = null)
     {
         var errors = new List<ValidationError>(loaded.Errors);
         var byName = loaded.Tables.ToDictionary(t => t.Schema.Name);
@@ -199,6 +202,7 @@ public static class Validator
         }
 
         return errors
+            .Select(e => levels != null && levels.TryGetValue(e.Rule, out var level) ? e with { Severity = level } : e)
             .OrderBy(e => Array.FindIndex(Schema.Tables, t => e.File.EndsWith(t.FileName, StringComparison.Ordinal)))
             .ThenBy(e => e.Line)
             .ToList();

@@ -21,10 +21,17 @@ public sealed class Row
 
 public sealed record Table(TableSchema Schema, string Path, string[] Header, byte[] Bytes, List<Row> Rows);
 
-/// <summary>Bir kurala uymayan satır.</summary>
-public sealed record ValidationError(string File, int Line, string Rule, string Message)
+public enum Severity
 {
-    public override string ToString() => $"{File}:{Line}: [{Rule}] {Message}";
+    Error,
+    Warning,
+}
+
+/// <summary>Bir kurala uymayan satır. Düzeyi kural düzeyleri dosyası belirler.</summary>
+public sealed record ValidationError(string File, int Line, string Rule, string Message, Severity Severity = Severity.Error)
+{
+    public override string ToString() =>
+        $"{File}:{Line}: [{Rule}] {(Severity == Severity.Warning ? "uyarı: " : "")}{Message}";
 }
 
 public static class Rules
@@ -38,4 +45,40 @@ public static class Rules
     public const string IdFormat = "kimlik-bicimi";
     public const string UniqueId = "benzersiz-kimlik";
     public const string Reference = "baglanti";
+
+    public static readonly string[] All =
+    {
+        Csv, Header, LineLength, LinesPerTrigger, Glossary, Required, IdFormat, UniqueId, Reference,
+    };
+
+    /// <summary>"kural = hata|uyari" satırlarını okur; listede olmayan kural hatadır.</summary>
+    public static Dictionary<string, Severity> ReadLevels(IEnumerable<string> lines)
+    {
+        var levels = new Dictionary<string, Severity>(StringComparer.Ordinal);
+        var number = 0;
+        foreach (var raw in lines)
+        {
+            number++;
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var parts = line.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (parts.Length != 2 || !All.Contains(parts[0]))
+            {
+                throw new FormatException($"{number}. satır: \"{line}\" geçerli bir \"kural = düzey\" değil. Kurallar: {string.Join(", ", All)}");
+            }
+
+            levels[parts[0]] = parts[1] switch
+            {
+                "hata" => Severity.Error,
+                "uyari" => Severity.Warning,
+                _ => throw new FormatException($"{number}. satır: düzey \"{parts[1]}\" olamaz; hata ya da uyari yaz."),
+            };
+        }
+
+        return levels;
+    }
 }

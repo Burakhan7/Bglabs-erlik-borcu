@@ -8,8 +8,9 @@ namespace ErlikBorcu.ContentBuilder;
 ///
 /// 1. Sözlük terimleri ve muaf sözcükler metinden silinir (en uzunu önce; "Goldblack’s" gibi ekli biçimler de).
 /// 2. Kalan sözcüklerden büyük harfle başlayanlar aday olur; ancak cümle başındaki sözcük aday sayılmaz,
-///    çünkü Türkçede cümle başı büyük harfle yazılır. İki istisna: kesme işaretiyle ek almışsa ("Kat’ta")
-///    ya da çok sözcüklü bir sözlük teriminin parçasıysa ("Sage", "Crow") cümle başında da adaydır.
+///    çünkü Türkçede cümle başı büyük harfle yazılır. Üç istisna, cümle başında da aday sayılır: kesme
+///    işaretiyle ek almışsa ("Ötüken’de"), ardından sayı geliyorsa ("Kat 1’in") ya da çok sözcüklü bir
+///    sözlük teriminin parçasıysa ("Sage", "Crow").
 /// 3. Yan yana adaylar tek öbek olarak raporlanır.
 /// </summary>
 public sealed class ProperNounScanner
@@ -78,7 +79,8 @@ public sealed class ProperNounScanner
             }
 
             var hasSuffix = i + 1 < s.Length && IsApostrophe(s[i]) && char.IsLetter(s[i + 1]);
-            var candidate = !IsSentenceStart(s, start) || hasSuffix || _termParts.Contains(word);
+            var numbered = i + 1 < s.Length && s[i] == ' ' && char.IsDigit(s[i + 1]);
+            var candidate = !IsSentenceStart(s, start) || hasSuffix || numbered || _termParts.Contains(word);
             if (!candidate)
             {
                 Flush();

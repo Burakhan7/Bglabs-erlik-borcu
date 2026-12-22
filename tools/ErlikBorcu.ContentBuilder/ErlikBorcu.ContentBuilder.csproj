@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <None Include="exemptions.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="rule-levels.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

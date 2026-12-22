@@ -19,7 +19,7 @@ tek bir JSON paketine çevirir (ana README › İçerik paketi).
 - **Enum değerleri** küçük harf ve ASCII yazılır: `hikayeli`, `avci`, `destan`.
 - **Metin kuralları** (F0-07 doğrulayıcısı denetler): bir replik en fazla 90 karakter; metinlerde
   sözlükte olmayan özel ad ya da terim yok; her tetikleyici için en az 5 replik (bu şablonda henüz
-  yalnızca örnek satırlar var).
+  yalnızca örnek satırlar var; bu yüzden F3-11'e kadar yalnızca uyarı verir).
 
 | Önek | Tablo |
 |---|---|

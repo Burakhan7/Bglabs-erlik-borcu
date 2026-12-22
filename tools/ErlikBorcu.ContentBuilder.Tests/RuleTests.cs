@@ -103,6 +103,18 @@ public class RuleTests
     }
 
     [Fact]
+    public void Glossary_SentenceStartTermWithNumber_PassesOnlyWhenTermIsInGlossary()
+    {
+        using var content = new TestContent();
+        content.Replace("sozluk.csv", "soz_0009,Kat,yer,Tamu’nun bir katı.,Layer\n", "");
+        // Geçerli veride "Kat 1’in efendisi." cümle başında; ardından sayı geldiği için yine aday.
+        Assert.Contains("\"Kat\"", Single(content.Validate(), Rules.Glossary).Message);
+
+        content.Append("sozluk.csv", "soz_0009,Kat,yer,Tamu’nun bir katı.,Layer");
+        Assert.Empty(content.Validate());
+    }
+
+    [Fact]
     public void Glossary_ExemptWordFails_WhenNotExempt()
     {
         using var content = new TestContent();
