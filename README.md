@@ -235,7 +235,10 @@ sırası hem sayısı sonucu değiştirir. Etiketin değeri adının ASCII baytl
 bütün loot'u ve reroll'ları önceden görebilirdi. Bunu kod da zorlar: `KolSeed` ile `SeasonSeed` sınıftır,
 kurucuları ve `Value` alanları `internal`'dır. `InternalsVisibleTo` yalnızca sunucudaki `ErlikBorcu.Domain`'e
 (ve Core testlerine) açıktır. Kökleri yalnızca `ErlikBorcu.Domain.Seeds.RootSeeds` üretir, saklanan
-değerden geri kurar ve saklamak için okur. Unity tarafı kök oluşturamaz. Kökün altındaki seed'ler (örneğin
+değerden geri kurar ve saklamak için okur. Unity tarafı kök oluşturamaz. `InternalsVisibleTo` imzasız bir
+adı eşlediği için CI'daki core-dll-sync işi bu listeyi Core kaynağından okur ve `client/` altında aynı adı
+(büyük/küçük harf gözetmeden) taşıyan bir asmdef bulursa kırılır
+(`python3 .github/scripts/check_internals_visible_to.py`). Kökün altındaki seed'ler (örneğin
 `BossSeed`) sunucu gönderirse istemcide `new BossSeed(değer)` ile kurulabilir.
 
 Testlerdeki sabit değerler (test vektörleri) bağımsız bir Python referansından üretildi ve bilerek kodda
