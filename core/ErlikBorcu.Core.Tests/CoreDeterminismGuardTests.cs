@@ -1,5 +1,5 @@
 using System.Reflection;
-using ErlikBorcu.Core;
+using ErlikBorcu.Core.Random;
 
 namespace ErlikBorcu.Core.Tests;
 
@@ -10,7 +10,7 @@ namespace ErlikBorcu.Core.Tests;
 /// </summary>
 public class CoreDeterminismGuardTests
 {
-    private static readonly Assembly CoreAssembly = typeof(DeterministicRandom).Assembly;
+    private static readonly Assembly CoreAssembly = typeof(XorShift128Plus).Assembly;
 
     private static readonly Type[] BannedTypes = { typeof(float), typeof(double), typeof(DateTime), typeof(DateTimeOffset) };
 
