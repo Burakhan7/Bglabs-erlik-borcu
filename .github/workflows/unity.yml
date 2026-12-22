@@ -72,7 +72,9 @@ jobs:
           cliVersion: ${{ env.GAMECI_CLI_VERSION }}
           projectPath: client
           testMode: all
-          coverageEnabled: false
+          # coverageEnabled: false verilmez: unity-test-runner v4.4.1 bunu CLI'ın reddettiği
+          # --no-coverageEnabled argümanına çeviriyor ve test Unity açılmadan kırılıyor
+          # (game-ci/unity-test-runner#355). Kapsam paketi kurulu olmadığı için Unity bu ayarı yok sayar.
           artifactsPath: unity-test-results
           checkName: Unity test sonuçları
       - uses: actions/upload-artifact@v7.0.2
