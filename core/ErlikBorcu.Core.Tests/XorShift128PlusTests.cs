@@ -120,6 +120,45 @@ public class XorShift128PlusTests
     }
 
     [Fact]
+    public void NextLongInclusive_HitsBothEndsOfTheClosedInterval()
+    {
+        var rng = new XorShift128Plus(4);
+        var seen = new bool[7];
+        for (var i = 0; i < 10_000; i++)
+        {
+            var v = rng.NextLongInclusive(-3, 3);
+            Assert.InRange(v, -3, 3);
+            seen[v + 3] = true;
+        }
+
+        Assert.All(seen, Assert.True);
+    }
+
+    [Fact]
+    public void NextLongInclusive_SinglePointAndFullRange()
+    {
+        var rng = new XorShift128Plus(4);
+        var copy = XorShift128Plus.FromState(rng.State);
+
+        Assert.Equal(42, rng.NextLongInclusive(42, 42));
+        copy.NextULong(); // tek noktalı aralık da bir çekiş harcar (NextInt gibi): çağrı sayısı değerden bağımsız
+        Assert.Equal((long)copy.NextULong(), rng.NextLongInclusive(long.MinValue, long.MaxValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => rng.NextLongInclusive(1, 0));
+    }
+
+    [Fact]
+    public void NextLongInclusive_IsNextBelowOfTheRangeSize()
+    {
+        // min + NextBelow(max − min + 1): reddetme yöntemi NextInt ile aynı; Python referansı bunu kopyalar.
+        var a = new XorShift128Plus(9);
+        var b = new XorShift128Plus(9);
+        for (var i = 0; i < 1000; i++)
+        {
+            Assert.Equal(30_000 + b.NextInt(0, 50_001), a.NextLongInclusive(30_000, 80_000));
+        }
+    }
+
+    [Fact]
     public void NextUInt_IsUpperHalfOfNextULong()
     {
         var a = new XorShift128Plus(9);

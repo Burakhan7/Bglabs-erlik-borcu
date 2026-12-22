@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "contentVersion": "7e57000000f1",
+  "contentHash": "7e57000000f10400000000000000000000000000000000000000000000000000",
+  "sources": [],
+  "tables": {
+    "esyalar": [
+      { "id": "item_0001", "ad": "First Blade", "yuva": "silah", "nadirlik": "ata", "iz_turu": "ata", "iz_sahibi": "soz_0001", "set_id": "set_0001", "lore_metni": "Test." },
+      { "id": "item_0002", "ad": "First Mail", "yuva": "zirh", "nadirlik": "ata", "iz_turu": "ata", "iz_sahibi": "soz_0001", "set_id": "set_0001", "lore_metni": "Test." },
+      { "id": "item_0003", "ad": "First Ring", "yuva": "yuzuk", "nadirlik": "ata", "iz_turu": "ata", "iz_sahibi": "soz_0001", "set_id": "set_0001", "lore_metni": "Test." },
+      { "id": "item_0004", "ad": "Second Ring", "yuva": "yuzuk", "nadirlik": "ata", "iz_turu": "ata", "iz_sahibi": "soz_0002", "set_id": "set_0002", "lore_metni": "Test." },
+      { "id": "item_0005", "ad": "First Epic Blade", "yuva": "silah", "nadirlik": "destan", "iz_turu": "ata", "iz_sahibi": "soz_0001", "set_id": "", "lore_metni": "Test." },
+      { "id": "item_0006", "ad": "Ninth Epic Mail", "yuva": "zirh", "nadirlik": "destan", "iz_turu": "ata", "iz_sahibi": "soz_0003", "set_id": "", "lore_metni": "Test." },
+      { "id": "item_0007", "ad": "Hero Blade", "yuva": "silah", "nadirlik": "nadir", "iz_turu": "kahraman", "iz_sahibi": "hero_0001", "set_id": "", "lore_metni": "Test." }
+    ],
+    "affixler": [
+      { "id": "affix_0001", "ad": "Keen", "rol": "hasar", "deger_min": "3", "deger_max": "8", "izin_verilen_yuvalar": "silah|yuzuk", "nadirlik_agirligi": "100" },
+      { "id": "affix_0002", "ad": "Sturdy", "rol": "dayaniklilik", "deger_min": "4", "deger_max": "10", "izin_verilen_yuvalar": "zirh", "nadirlik_agirligi": "100" },
+      { "id": "affix_0003", "ad": "Nimble", "rol": "hiz", "deger_min": "1", "deger_max": "4", "izin_verilen_yuvalar": "zirh|yuzuk", "nadirlik_agirligi": "60" },
+      { "id": "affix_0004", "ad": "Brutal", "rol": "hasar", "deger_min": "10", "deger_max": "25", "izin_verilen_yuvalar": "silah", "nadirlik_agirligi": "30" },
+      { "id": "affix_0005", "ad": "Swift", "rol": "hiz", "deger_min": "2", "deger_max": "6", "izin_verilen_yuvalar": "silah|zirh|yuzuk", "nadirlik_agirligi": "45" },
+      { "id": "affix_0006", "ad": "Dead", "rol": "hasar", "deger_min": "1", "deger_max": "1", "izin_verilen_yuvalar": "silah", "nadirlik_agirligi": "0" },
+      { "id": "affix_0007", "ad": "Even", "rol": "dayaniklilik", "deger_min": "5", "deger_max": "5", "izin_verilen_yuvalar": "yuzuk", "nadirlik_agirligi": "20" }
+    ],
+    "katlar": [
+      { "id": "kat_0001", "sira": "1", "ad": "First Layer", "bolge": "tamu", "dusman_havuzu": "dhv_0001", "boss_id": "boss_0001" },
+      { "id": "kat_0002", "sira": "5", "ad": "Fifth Layer", "bolge": "tamu", "dusman_havuzu": "dhv_0002", "boss_id": "boss_0002" },
+      { "id": "kat_0003", "sira": "9", "ad": "Ninth Layer", "bolge": "tamu", "dusman_havuzu": "dhv_0003", "boss_id": "boss_0003" }
+    ],
+    "bosslar": [
+      { "id": "boss_0001", "ad": "First Lord", "kat_id": "kat_0001", "sozluk_id": "soz_0001", "set_id": "set_0001", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0001" },
+      { "id": "boss_0002", "ad": "Fifth Lord", "kat_id": "kat_0002", "sozluk_id": "soz_0002", "set_id": "set_0002", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0002" },
+      { "id": "boss_0003", "ad": "Ninth Lord", "kat_id": "kat_0003", "sozluk_id": "soz_0003", "set_id": "set_0003", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0003" }
+    ],
+    "kahramanlar": [
+      { "id": "hero_0001", "ad": "Maren", "tur": "hikayeli", "sinif": "kam", "meslek": "şifacı", "dilek": "Test.", "koken_metni": "Test." },
+      { "id": "hero_0002", "ad": "Aldric", "tur": "hikayeli", "sinif": "alp", "meslek": "asker", "dilek": "Test.", "koken_metni": "Test." }
+    ],
+    "replikler": [
+      { "id": "rep_0001", "konusan": "soz_0004", "tetikleyici": "on_item_melt", "kosul": "", "agirlik": "10", "bekleme_sn": "0", "metin": "Test.", "kanon_etiketleri": "kural1" }
+    ],
+    "sozluk": [
+      { "id": "soz_0001", "terim": "First Lord", "tur": "ata", "tanim": "Test.", "ingilizce_karsilik": "First Lord" },
+      { "id": "soz_0002", "terim": "Fifth Lord", "tur": "ata", "tanim": "Test.", "ingilizce_karsilik": "Fifth Lord" },
+      { "id": "soz_0003", "terim": "Ninth Lord", "tur": "ata", "tanim": "Test.", "ingilizce_karsilik": "Ninth Lord" },
+      { "id": "soz_0004", "terim": "Crow", "tur": "karakter", "tanim": "Test.", "ingilizce_karsilik": "Crow" }
+    ]
+  }
+}

@@ -294,6 +294,43 @@ Test vektörleri `tools/reference/fixed_point_ref.py`'den gelir (`python3 tools/
 tekil işlemler, iki 10 000 adımlık rastgele zincirin özeti (biri tam 64 bit aralığında, taşmalar dahil) ve
 stat örnekleri.
 
+### Eşyalar (ErlikBorcu.Core.Items)
+
+`new ItemGenerator(paket).Generate(kat, rng)` bir değişmez `ItemInstance` üretir. Üretici seed türetmez: RNG
+çağıran taraftan gelir. Sefer dakikası için `SeferSeed.Minute(d).CreateRandom()`, derin sefer loot'u için
+`DeepSeed.Minute(d).CreateRandom()` kullanılır. Çekiş sırası sabittir ve Python referansı
+(`tools/reference/item_generation_ref.py`) aynı sırayı izler:
+
+1. Kimlik: `NextULong()`. Aynı RNG durumu aynı kimliği verir; F1-05'teki `reroll_seed` bu kimliği kullanır.
+2. Nadirlik: katın sırasına göre ağırlık tablosundan (`ItemBalance`) seçilir.
+3. Ancestral ise katın atasının set parçalarından biri seçilir. İçerikte o setin parçası yoksa sonuç Epic olur
+   ve bu adımda çekiş yapılmaz.
+4. Epic ise ve içerikte katın atasına ait elle yazılmış Epic eşya varsa onlardan biri seçilir; yoksa genel bir Epic
+   üretilir.
+5. Yuva: taban eşyanın yuvası; taban eşya yoksa üç yuvadan biri eşit olasılıkla.
+6. Affix'ler: nadirliğe göre adet kadar, yuvaya izinli ve ağırlığı 0'dan büyük havuzdan `nadirlik_agirligi`
+   ile, tekrarsız. Değer `NextLongInclusive(min.Raw, max.Raw)` ile çekilir; aralık iki uçta da kapalıdır.
+
+Affix'ler stat'a `Percent` değiştiricisi olarak katılır (`ToModifiers()`), ardından
+`StatCalculator.Compute`'a verilir.
+
+- **İz:** Tamu'dan yeni düşen eşyanın izi, düştüğü katın atasıdır ve okunmamış başlar.
+  - `WithHeroTrace(kahraman)` kahraman izini ekler (F1-06 bağlar). `WithTracesRead()` izleri okunmuş yapar.
+  - `AsHeirloom()` eşyayı Heirloom işaretler (Redescent). `ForSuccession(kuşak)` eşyayı Heirloom yapar ve izini
+    önceki Erlik ile değiştirir.
+  - Sayı sınırları (3 ve 1) F2'de sunucudadır.
+  - `JourneymanMayMelt(nadirlik)`, Örs Kalfası'nın bir eşyayı eritip eritemeyeceğini söyler. Kalfa set parçasına,
+    Heirloom'a, Epic'e ve okunmamış izli eşyaya dokunmaz.
+- **Set:** `SetCatalog` içerikten kurulur.
+  - Her boss'un `set_id`'si katının Ata setidir; `esyalar`'da o `set_id`'yi taşıyan eşyalar setin parçalarıdır ve
+    Ancestral olmalıdır.
+  - `SetCollection` düşmüş parçaları tutan değişmez bir koleksiyondur. `IsComplete(set)` Black Maiden koşulunu sorar.
+  - `ItemInstance.IsSetPiece` eşyanın set parçası olup olmadığını söyler. Setin +5 Blackening etkisi burada değil,
+    F1-10'dadır.
+
+`ItemBalance`'taki nadirlik ağırlıkları ve affix sayıları yer tutucudur (denge değeri, F1-12'de ayarlanacak).
+Testler, gerçek içerikten bağımsız olarak `core/ErlikBorcu.Core.Tests/TestData/item-pack.json` ile kurulur.
+
 ## Çalışma akışı
 
 - `main` korumalıdır: doğrudan push yoktur; her değişiklik PR ile ve CI kontrolü geçtikten sonra girer.

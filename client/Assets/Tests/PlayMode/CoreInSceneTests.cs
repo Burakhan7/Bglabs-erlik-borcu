@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -18,6 +19,7 @@ namespace ErlikBorcu.Client.Tests
             Assert.IsNotNull(smokeTest);
             Assert.IsTrue(smokeTest.Passed, smokeTest.Message);
             StringAssert.Contains("İçerik ", smokeTest.Message);
+            Assert.AreEqual(3, smokeTest.Message.Split('\n').Count(l => l.StartsWith("Eşya ")), smokeTest.Message);
         }
     }
 }
