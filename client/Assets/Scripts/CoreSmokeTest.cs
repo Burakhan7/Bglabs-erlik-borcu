@@ -1,20 +1,20 @@
-using ErlikBorcu.Core;
+using ErlikBorcu.Core.Random;
 using UnityEngine;
 
 namespace ErlikBorcu.Client
 {
     /// <summary>
     /// Test sahnelerinde ErlikBorcu.Core DLL'ini çağırır; sonucu SplitMix64 referans değerleriyle
-    /// karşılaştırıp ekrana ve konsola yazar.
+    /// karşılaştırıp ekrana ve konsola yazar. IL2CPP build'inde de aynı değerleri vermelidir.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
-        // core/ErlikBorcu.Core.Tests/DeterministicRandomTests.cs ile aynı değerler (seed = 0).
+        // core/ErlikBorcu.Core.Tests/XorShift128PlusTests.cs ile aynı değerler (xorshift128+, seed = 0).
         private static readonly ulong[] Expected =
         {
-            0xE220A8397B1DCDAFUL,
-            0x6E789E6AA1B965F4UL,
-            0x06C45D188009454FUL,
+            0x509946A41CD733A3UL,
+            0x020EE24BB357EE47UL,
+            0x5FB8E9CD63BB975EUL,
         };
 
         public bool Passed { get; private set; }
@@ -23,10 +23,10 @@ namespace ErlikBorcu.Client
 
         public static bool CoreMatchesReference()
         {
-            var rng = new DeterministicRandom(0);
+            var rng = new XorShift128Plus(0);
             foreach (var expected in Expected)
             {
-                if (rng.NextUInt64() != expected)
+                if (rng.NextULong() != expected)
                 {
                     return false;
                 }

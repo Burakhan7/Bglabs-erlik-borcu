@@ -191,7 +191,27 @@ Determinizm için `ErlikBorcu.Core` içinde şunlar **yasaktır**:
 - `DateTime.Now` / `DateTime.UtcNow` — zaman dışarıdan parametre olarak verilir.
 - `UnityEngine` — çekirdek Unity'ye bağlı olamaz.
 
-`ErlikBorcu.Core.Tests` içindeki koruma testleri bu kuralların bir kısmını otomatik denetler.
+`ErlikBorcu.Core.Tests` bunları iki yoldan denetler: derlenmiş imzalar (yansıma) ve kaynak taraması
+(metot gövdeleri dahil; `System.Random`, `Guid.NewGuid` ve `Stopwatch` da yasak).
+
+### Rastgelelik ve seed hiyerarşisi
+
+Bütün rastgelelik `ErlikBorcu.Core.Random.XorShift128Plus` üzerinden gelir: yalnızca tamsayı API'si
+(`NextULong`, `NextUInt`, `NextInt`, `NextBool`, `Chance(pay, payda)`), durumu `State` ile alınır ve
+`FromState` ile kaldığı yerden sürer. Seed'ler beş düzeylidir ve her düzeyin kendi türü vardır:
+
+```csharp
+var reroll = new AccountSeed(hesapSeed)   // hesap
+    .Lineage(kusak)                        // kuşak
+    .Descent(inis)                         // iniş
+    .Expedition(sefer)                     // sefer
+    .Reroll(reroll);                       // reroll
+var rng = reroll.CreateRandom();
+```
+
+Bir düzey yalnızca bir altını türetebilir; yanlış düzeyde türetme derlenmez. Testlerdeki sabit değerler
+(test vektörleri) bilerek kodda yazılıdır: üreteç ya da türetme formülü değişirse kırılırlar, çünkü o zaman
+kayıtlı oyunlar ve yeniden oynatmalar da bozulur.
 
 ## Çalışma akışı
 
