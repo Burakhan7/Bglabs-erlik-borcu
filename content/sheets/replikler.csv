@@ -2,4 +2,4 @@ id,konusan,tetikleyici,kosul,agirlik,bekleme_sn,metin,kanon_etiketleri
 rep_0001,soz_0003,on_item_melt,hitap==er,10,0,Gördün mü? Bir satır daha ödendi.,kural6|kural8
 rep_0002,soz_0012,pre_boss,inis_sayisi==1,10,0,Sen de mi borcu ödemeye geldin? Ben de öyle başladım.,kural4
 rep_0003,soz_0003,on_expedition_return,olu_sayisi>=1,10,3600,Kahramanların döndü. Biri dönmedi.,kural11
-rep_0004,soz_0003,on_item_melt,,10,0,Bu replik denemedir ve doksan karakter sınırını bilerek aşar; CI bunu yakalamalı, sonra geri alınacak.,kural6
+rep_0004,soz_0003,on_item_melt,,10,0,"Bu replik denemedir ve doksan karakter sınırını bilerek aşar; CI bunu yakalamalı, sonra geri alınacak.",kural6
