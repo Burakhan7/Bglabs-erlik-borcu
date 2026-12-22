@@ -17,6 +17,7 @@ namespace ErlikBorcu.Client.Tests
             var smokeTest = Object.FindAnyObjectByType<CoreSmokeTest>();
             Assert.IsNotNull(smokeTest);
             Assert.IsTrue(smokeTest.Passed, smokeTest.Message);
+            StringAssert.Contains("İçerik ", smokeTest.Message);
         }
     }
 }

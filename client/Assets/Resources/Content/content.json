@@ -1,0 +1,447 @@
+{
+  "formatVersion": 1,
+  "contentVersion": "d58f2d658760",
+  "contentHash": "d58f2d6587600ec40fea2e995e4e2f9bb9c087d33a22609c5c1267430ba19452",
+  "sources": [
+    {
+      "file": "esyalar.csv",
+      "sha256": "3521a0bfd2f6194791c5004f403293f6c634620c50a05bdd678d1f2ca0e7d69f"
+    },
+    {
+      "file": "affixler.csv",
+      "sha256": "dff1bc85c3d99957eb6e2b5fadeb6837de829b2c9c8b33b6a02d9ed3d6a270d5"
+    },
+    {
+      "file": "katlar.csv",
+      "sha256": "b1d82ab369aa0ff978c57dc41e1d885497a476a5082681295a6c1a36d667ad65"
+    },
+    {
+      "file": "bosslar.csv",
+      "sha256": "cceaee7def3e412626e3bca29fee042ee34dcb618cdadcade32ebc49ae4b68a7"
+    },
+    {
+      "file": "kahramanlar.csv",
+      "sha256": "bced2fd31a53407450afd02626834b7ba79c5419d497470367d174969684d3ab"
+    },
+    {
+      "file": "replikler.csv",
+      "sha256": "a27e1ce19766a64bd4a8c1c171f7715dc7652340eca2fbbf25bef3de7b586753"
+    },
+    {
+      "file": "sozluk.csv",
+      "sha256": "42bb8b77a8e2da8e3fd6121e6610a26652907f15f6c0198e0f8b27ff85f059d8"
+    }
+  ],
+  "tables": {
+    "esyalar": [
+      {
+        "id": "item_0001",
+        "ad": "Goldblack’s Oath Ring",
+        "yuva": "yuzuk",
+        "nadirlik": "ata",
+        "iz_turu": "ata",
+        "iz_sahibi": "soz_0012",
+        "set_id": "set_0001",
+        "lore_metni": "Goldblack bu yüzüğü bir sözle taktı. Söz eridi, yüzük kaldı."
+      },
+      {
+        "id": "item_0002",
+        "ad": "the Lie-Tongued Sage’s Staff",
+        "yuva": "silah",
+        "nadirlik": "ata",
+        "iz_turu": "ata",
+        "iz_sahibi": "soz_0013",
+        "set_id": "set_0002",
+        "lore_metni": "Sage her sözleşmeyi bu asayla mühürledi. Kahraman yalnızca bilmesi gerekeni okudu."
+      },
+      {
+        "id": "item_0003",
+        "ad": "the Silent Erlik’s Hammer",
+        "yuva": "silah",
+        "nadirlik": "destan",
+        "iz_turu": "ata",
+        "iz_sahibi": "soz_0015",
+        "set_id": "",
+        "lore_metni": "Black Anvil’in başında, yarım kalmış bir darbenin ortasında düştü. Sapı hâlâ sıcak."
+      }
+    ],
+    "affixler": [
+      {
+        "id": "affix_0001",
+        "ad": "Keen",
+        "rol": "hasar",
+        "deger_min": "3",
+        "deger_max": "8",
+        "izin_verilen_yuvalar": "silah|yuzuk",
+        "nadirlik_agirligi": "100"
+      },
+      {
+        "id": "affix_0002",
+        "ad": "Sturdy",
+        "rol": "dayaniklilik",
+        "deger_min": "4",
+        "deger_max": "10",
+        "izin_verilen_yuvalar": "zirh",
+        "nadirlik_agirligi": "100"
+      },
+      {
+        "id": "affix_0003",
+        "ad": "Nimble",
+        "rol": "hiz",
+        "deger_min": "1",
+        "deger_max": "4",
+        "izin_verilen_yuvalar": "zirh|yuzuk",
+        "nadirlik_agirligi": "60"
+      }
+    ],
+    "katlar": [
+      {
+        "id": "kat_0001",
+        "sira": "1",
+        "ad": "Golden Pit",
+        "bolge": "tamu",
+        "dusman_havuzu": "dhv_0001",
+        "boss_id": "boss_0001"
+      },
+      {
+        "id": "kat_0002",
+        "sira": "2",
+        "ad": "Whispering Library",
+        "bolge": "tamu",
+        "dusman_havuzu": "dhv_0002",
+        "boss_id": "boss_0002"
+      },
+      {
+        "id": "kat_0003",
+        "sira": "3",
+        "ad": "Salt Pass",
+        "bolge": "tamu",
+        "dusman_havuzu": "dhv_0003",
+        "boss_id": "boss_0003"
+      }
+    ],
+    "bosslar": [
+      {
+        "id": "boss_0001",
+        "ad": "Goldblack",
+        "kat_id": "kat_0001",
+        "sozluk_id": "soz_0012",
+        "set_id": "set_0001",
+        "mekanik_notu": "Takımın taşıdığı koru çalar, çaldıkça büyür. Savaştan önce eritip harcayan kolay geçer.",
+        "ganimet_havuzu": "ghv_0001"
+      },
+      {
+        "id": "boss_0002",
+        "ad": "the Lie-Tongued Sage",
+        "kat_id": "kat_0002",
+        "sozluk_id": "soz_0013",
+        "set_id": "set_0002",
+        "mekanik_notu": "Kahramanlara yalan fısıldar. Güveni düşük kahraman emir dinlemez.",
+        "ganimet_havuzu": "ghv_0002"
+      },
+      {
+        "id": "boss_0003",
+        "ad": "the Weeping Lord",
+        "kat_id": "kat_0003",
+        "sozluk_id": "soz_0014",
+        "set_id": "set_0003",
+        "mekanik_notu": "Kapıyı açmak için takımdan bir kurban ister. Reddedilirse savaş kurbansız ve daha zor oynanır.",
+        "ganimet_havuzu": "ghv_0003"
+      }
+    ],
+    "kahramanlar": [
+      {
+        "id": "hero_0001",
+        "ad": "Maren",
+        "tur": "hikayeli",
+        "sinif": "kam",
+        "meslek": "şifacı",
+        "dilek": "Ölen çocuğunu geri istiyor.",
+        "koken_metni": "Kapıya bir kundak beziyle geldi. Bezi kimseye bırakmıyor."
+      },
+      {
+        "id": "hero_0002",
+        "ad": "Aldric",
+        "tur": "hikayeli",
+        "sinif": "alp",
+        "meslek": "asker",
+        "dilek": "Borcunun silinmesini istiyor.",
+        "koken_metni": "Kılıcını kapının önüne bıraktı, sonra geri dönüp aldı."
+      },
+      {
+        "id": "hero_0003",
+        "ad": "",
+        "tur": "sablon",
+        "sinif": "avci",
+        "meslek": "çoban",
+        "dilek": "{dilek_havuzu}",
+        "koken_metni": "Sürüsünü kıtlıkta yitirdi. Kaybettiğini geri istiyor."
+      }
+    ],
+    "replikler": [
+      {
+        "id": "rep_0001",
+        "konusan": "soz_0003",
+        "tetikleyici": "on_item_melt",
+        "kosul": "hitap==er",
+        "agirlik": "10",
+        "bekleme_sn": "0",
+        "metin": "Gördün mü? Bir satır daha ödendi.",
+        "kanon_etiketleri": "kural6|kural8"
+      },
+      {
+        "id": "rep_0002",
+        "konusan": "soz_0012",
+        "tetikleyici": "pre_boss",
+        "kosul": "inis_sayisi==1",
+        "agirlik": "10",
+        "bekleme_sn": "0",
+        "metin": "Sen de mi borcu ödemeye geldin? Ben de öyle başladım.",
+        "kanon_etiketleri": "kural4"
+      },
+      {
+        "id": "rep_0003",
+        "konusan": "soz_0003",
+        "tetikleyici": "on_expedition_return",
+        "kosul": "olu_sayisi>=1",
+        "agirlik": "10",
+        "bekleme_sn": "3600",
+        "metin": "Kahramanların döndü. Biri dönmedi.",
+        "kanon_etiketleri": "kural11"
+      }
+    ],
+    "sozluk": [
+      {
+        "id": "soz_0001",
+        "terim": "Erlik",
+        "tur": "karakter",
+        "tanim": "the Blackblood’un her kuşağında örsü taşıyan tek mirasçının unvanı; oyuncu.",
+        "ingilizce_karsilik": "Erlik"
+      },
+      {
+        "id": "soz_0002",
+        "terim": "Er",
+        "tur": "karakter",
+        "tanim": "Oyuncunun unvanı almadan önceki adı.",
+        "ingilizce_karsilik": "Er"
+      },
+      {
+        "id": "soz_0003",
+        "terim": "the Black Crow",
+        "tur": "karakter",
+        "tanim": "Ancestral Yard’da Erlik’e eşlik eden, kuru mizahlı karga. Kısaca Crow. Eski Türkçe adı: Kara Karga.",
+        "ingilizce_karsilik": "the Black Crow"
+      },
+      {
+        "id": "soz_0004",
+        "terim": "Black Anvil",
+        "tur": "nesne",
+        "tanim": "Kolun örsü; eritilen her şeyin izini alır. Eski Türkçe adı: Kara Örs.",
+        "ingilizce_karsilik": "Black Anvil"
+      },
+      {
+        "id": "soz_0005",
+        "terim": "Ledger of Debt",
+        "tur": "nesne",
+        "tanim": "Kolun borcunu ve hafızasını tutan defter. Eski Türkçe adı: Borç Defteri.",
+        "ingilizce_karsilik": "Ledger of Debt"
+      },
+      {
+        "id": "soz_0006",
+        "terim": "Tamu",
+        "tur": "yer",
+        "tanim": "Dokuz katlı yeraltı; kahramanların indiği zindan.",
+        "ingilizce_karsilik": "Tamu"
+      },
+      {
+        "id": "soz_0007",
+        "terim": "Ancestral Yard",
+        "tur": "yer",
+        "tanim": "the Blackblood’un avlusu; her dönüşün yapıldığı merkez. Eski Türkçe adı: Ata Yurdu.",
+        "ingilizce_karsilik": "Ancestral Yard"
+      },
+      {
+        "id": "soz_0008",
+        "terim": "the Blackblood",
+        "tur": "kavram",
+        "tanim": "the First Erlik’in soyu; her oyuncu bir kolunun mirasçısıdır. Eski Türkçe adı: Kara Soy.",
+        "ingilizce_karsilik": "the Blackblood"
+      },
+      {
+        "id": "soz_0009",
+        "terim": "kor",
+        "tur": "kaynak",
+        "tanim": "Eritmeden gelen malzeme; reroll ve yükseltmenin yakıtı.",
+        "ingilizce_karsilik": "Embers"
+      },
+      {
+        "id": "soz_0010",
+        "terim": "iz",
+        "tur": "kavram",
+        "tanim": "Bir eşyanın bir ataya ya da ölmüş bir kahramana ait olduğunu gösteren işaret.",
+        "ingilizce_karsilik": "Mark"
+      },
+      {
+        "id": "soz_0011",
+        "terim": "kormos",
+        "tur": "dusman",
+        "tanim": "Kahramanların Tamu’da karşılaştığı sıradan düşmanlar.",
+        "ingilizce_karsilik": "Kormos"
+      },
+      {
+        "id": "soz_0012",
+        "terim": "Goldblack",
+        "tur": "ata",
+        "tanim": "Kat 1’in efendisi olan atanın Tamu unvanı. Eski Türkçe adı: Altun Kara.",
+        "ingilizce_karsilik": "Goldblack"
+      },
+      {
+        "id": "soz_0013",
+        "terim": "the Lie-Tongued Sage",
+        "tur": "ata",
+        "tanim": "Kat 2’nin efendisi olan atanın Tamu unvanı. Eski Türkçe adı: Yalan Dilli Bilge.",
+        "ingilizce_karsilik": "the Lie-Tongued Sage"
+      },
+      {
+        "id": "soz_0014",
+        "terim": "the Weeping Lord",
+        "tur": "ata",
+        "tanim": "Kat 3’ün efendisi olan atanın Tamu unvanı. Eski Türkçe adı: Ağlayan Bey.",
+        "ingilizce_karsilik": "the Weeping Lord"
+      },
+      {
+        "id": "soz_0015",
+        "terim": "the Silent Erlik",
+        "tur": "ata",
+        "tanim": "Er’in babası; Kat 8’de bekleyen ata. Eski Türkçe adı: Sessiz Erlik.",
+        "ingilizce_karsilik": "the Silent Erlik"
+      },
+      {
+        "id": "soz_0016",
+        "terim": "Golden Pit",
+        "tur": "yer",
+        "tanim": "Kat 1; erimiş altından bir göl. Eski Türkçe adı: Altın Çukur.",
+        "ingilizce_karsilik": "Golden Pit"
+      },
+      {
+        "id": "soz_0017",
+        "terim": "Whispering Library",
+        "tur": "yer",
+        "tanim": "Kat 2; duvarları sözleşmelerle kaplı kitaplık. Eski Türkçe adı: Fısıltı Kitaplığı.",
+        "ingilizce_karsilik": "Whispering Library"
+      },
+      {
+        "id": "soz_0018",
+        "terim": "Salt Pass",
+        "tur": "yer",
+        "tanim": "Kat 3; duvarları tuz kristalleriyle kaplı geçit. Eski Türkçe adı: Tuzlu Geçit.",
+        "ingilizce_karsilik": "Salt Pass"
+      },
+      {
+        "id": "soz_0019",
+        "terim": "Vanguard",
+        "tur": "sinif",
+        "tanim": "Ön saf kahraman sınıfı. Eski Türkçe adı: Alp.",
+        "ingilizce_karsilik": "Vanguard"
+      },
+      {
+        "id": "soz_0020",
+        "terim": "Hunter",
+        "tur": "sinif",
+        "tanim": "Uzaktan savaşan kahraman sınıfı. Eski Türkçe adı: Avcı.",
+        "ingilizce_karsilik": "Hunter"
+      },
+      {
+        "id": "soz_0021",
+        "terim": "Shaman",
+        "tur": "sinif",
+        "tanim": "Büyü ve iyileştirme yapan kahraman sınıfı. Eski Türkçe adı: Kam.",
+        "ingilizce_karsilik": "Shaman"
+      },
+      {
+        "id": "soz_0022",
+        "terim": "Wolf",
+        "tur": "sinif",
+        "tanim": "Hız ve tuzak kahraman sınıfı. Eski Türkçe adı: Kurt.",
+        "ingilizce_karsilik": "Wolf"
+      },
+      {
+        "id": "soz_0023",
+        "terim": "Epic",
+        "tur": "nadirlik",
+        "tanim": "Dördüncü nadirlik basamağı; lore’u elle yazılır. Eski Türkçe adı: Destan.",
+        "ingilizce_karsilik": "Epic"
+      },
+      {
+        "id": "soz_0024",
+        "terim": "Ancestral",
+        "tur": "nadirlik",
+        "tanim": "Beşinci nadirlik basamağı; bir atanın set parçası. Eski Türkçe adı: Ata.",
+        "ingilizce_karsilik": "Ancestral"
+      },
+      {
+        "id": "soz_0025",
+        "terim": "Maren",
+        "tur": "karakter",
+        "tanim": "Hikâyeli kahraman. Eski Türkçe adı: Elçin.",
+        "ingilizce_karsilik": "Maren"
+      },
+      {
+        "id": "soz_0026",
+        "terim": "Aldric",
+        "tur": "karakter",
+        "tanim": "Hikâyeli kahraman. Eski Türkçe adı: Tokay.",
+        "ingilizce_karsilik": "Aldric"
+      },
+      {
+        "id": "soz_0027",
+        "terim": "Keen",
+        "tur": "kavram",
+        "tanim": "Hasar affix’i. Eski Türkçe adı: Keskin.",
+        "ingilizce_karsilik": "Keen"
+      },
+      {
+        "id": "soz_0028",
+        "terim": "Sturdy",
+        "tur": "kavram",
+        "tanim": "Dayanıklılık affix’i. Eski Türkçe adı: Sağlam.",
+        "ingilizce_karsilik": "Sturdy"
+      },
+      {
+        "id": "soz_0029",
+        "terim": "Nimble",
+        "tur": "kavram",
+        "tanim": "Hız affix’i. Eski Türkçe adı: Çevik.",
+        "ingilizce_karsilik": "Nimble"
+      },
+      {
+        "id": "soz_0030",
+        "terim": "the First Erlik",
+        "tur": "karakter",
+        "tanim": "Soyun ilk atası; Kat 9’un efendisi. Eski Türkçe adı: İlk Erlik.",
+        "ingilizce_karsilik": "the First Erlik"
+      },
+      {
+        "id": "soz_0031",
+        "terim": "Crow",
+        "tur": "karakter",
+        "tanim": "the Black Crow’un metinlerde geçen kısa adı. Kısa ad: the Black Crow.",
+        "ingilizce_karsilik": "Crow"
+      },
+      {
+        "id": "soz_0032",
+        "terim": "Sage",
+        "tur": "ata",
+        "tanim": "the Lie-Tongued Sage’in metinlerde geçen kısa adı. Kısa ad: the Lie-Tongued Sage.",
+        "ingilizce_karsilik": "Sage"
+      },
+      {
+        "id": "soz_0033",
+        "terim": "Kat",
+        "tur": "yer",
+        "tanim": "Tamu’nun dokuz katından biri; numarasıyla yazılır (Kat 1).",
+        "ingilizce_karsilik": "Layer"
+      }
+    ]
+  }
+}

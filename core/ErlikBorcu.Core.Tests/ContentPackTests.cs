@@ -1,0 +1,378 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using ErlikBorcu.Core.Content;
+using ErlikBorcu.Core.Numerics;
+using ErlikBorcu.Core.Stats;
+using Builder = ErlikBorcu.ContentBuilder;
+
+namespace ErlikBorcu.Core.Tests;
+
+public class ContentPackTests
+{
+    /// <summary>Unity'nin okuduğu kopya; ContentBuilder çıktısıyla bayt bayt aynı olmalı.</summary>
+    internal const string UnityCopy = "client/Assets/Resources/Content/content.json";
+
+    private static readonly Lazy<byte[]> RealPackBytes = new(BuildRealPack);
+
+    private static string RealJson => Encoding.UTF8.GetString(RealPackBytes.Value);
+
+    // ---- Repodaki gerçek CSV'ler ----
+
+    [Fact]
+    public void RealPack_Loads_AndEveryTableHasTheCsvRowCount()
+    {
+        var pack = ContentPack.Load(RealPackBytes.Value);
+        var csv = Builder.Validator.Load(Path.Combine(Repo.Root, "content", "sheets"), "content/sheets").Tables
+            .ToDictionary(t => t.Schema.Name, t => t.Rows.Count);
+
+        Assert.Equal(7, csv.Count);
+        Assert.Equal(csv["esyalar"], pack.Items.Count);
+        Assert.Equal(csv["affixler"], pack.Affixes.Count);
+        Assert.Equal(csv["katlar"], pack.Layers.Count);
+        Assert.Equal(csv["bosslar"], pack.Bosses.Count);
+        Assert.Equal(csv["kahramanlar"], pack.Heroes.Count);
+        Assert.Equal(csv["replikler"], pack.Barks.Count);
+        Assert.Equal(csv["sozluk"], pack.Glossary.Count);
+        Assert.All(csv.Values, n => Assert.True(n > 0));
+    }
+
+    [Fact]
+    public void RealPack_ExposesVersionHashAndSources()
+    {
+        var pack = ContentPack.Load(RealJson);
+        var json = JsonNode.Parse(RealJson)!;
+
+        Assert.Equal(1, pack.FormatVersion);
+        Assert.Equal((string)json["contentHash"]!, pack.ContentHash);
+        Assert.Equal((string)json["contentVersion"]!, pack.ContentVersion);
+        Assert.Equal(64, pack.ContentHash.Length);
+        Assert.Equal(pack.ContentHash[..12], pack.ContentVersion);
+        Assert.Equal(7, pack.Sources.Count);
+        Assert.Contains(pack.Sources, s => s.File == "esyalar.csv" && s.Sha256.Length == 64);
+    }
+
+    [Fact]
+    public void RealPack_ResolvesReferencesBetweenTables()
+    {
+        var pack = ContentPack.Load(RealJson);
+
+        foreach (var item in pack.Items)
+        {
+            Assert.Equal(item.TraceKind == TraceKind.Ancestor, item.TraceAncestor != null);
+            Assert.Equal(item.TraceKind == TraceKind.Hero, item.TraceHero != null);
+            Assert.Same(item, pack.GetItem(item.Id));
+        }
+
+        foreach (var layer in pack.Layers)
+        {
+            Assert.Same(pack.GetBoss(layer.BossId), layer.Boss);
+            Assert.Same(layer, layer.Boss.Layer);
+        }
+
+        foreach (var boss in pack.Bosses)
+        {
+            Assert.Equal(GlossaryKind.Ancestor, boss.Glossary.Kind);
+            Assert.Same(pack.GetGlossary(boss.Glossary.Id), boss.Glossary);
+        }
+
+        Assert.All(pack.Barks, b => Assert.Same(pack.GetGlossary(b.Speaker.Id), b.Speaker));
+
+        var ring = pack.GetItem(new ItemId("item_0001"));
+        Assert.Equal(ItemSlot.Ring, ring.Slot);
+        Assert.Equal(Rarity.Ancestral, ring.Rarity);
+        Assert.Equal(new GlossaryId("soz_0012"), ring.TraceAncestor!.Id);
+        Assert.Equal(new SetId("set_0001"), ring.SetId);
+        Assert.Null(pack.GetItem(new ItemId("item_0003")).SetId);
+
+        var template = pack.GetHero(new HeroId("hero_0003"));
+        Assert.Equal(HeroKind.Template, template.Kind);
+        Assert.Null(template.Name);
+        Assert.Equal(HeroClass.Hunter, template.Class);
+    }
+
+    [Fact]
+    public void RealPack_AffixRolesMapToStatTypes_AndValuesArePercentPoints()
+    {
+        var pack = ContentPack.Load(RealJson);
+        var csv = Builder.Validator.Load(Path.Combine(Repo.Root, "content", "sheets"), "content/sheets").Tables
+            .Single(t => t.Schema.Name == "affixler").Rows;
+        var roles = new Dictionary<string, StatType>
+        {
+            ["hasar"] = StatType.Damage, ["dayaniklilik"] = StatType.Toughness, ["hiz"] = StatType.Speed,
+        };
+
+        foreach (var row in csv)
+        {
+            var affix = pack.GetAffix(new AffixId(row["id"]));
+            Assert.Equal(roles[row["rol"]], affix.Stat);
+            // Tam yüzde puanı → kesir: 1 puan = 0.01 = 10 000 ham değer.
+            Assert.Equal(long.Parse(row["deger_min"]) * 10_000, affix.ValueMin.Raw);
+            Assert.Equal(long.Parse(row["deger_max"]) * 10_000, affix.ValueMax.Raw);
+        }
+    }
+
+    [Fact]
+    public void UnityCopy_IsUpToDate()
+    {
+        var path = Path.Combine(Repo.Root, UnityCopy);
+        Assert.True(File.Exists(path), $"{UnityCopy} yok.");
+        Assert.True(
+            RealPackBytes.Value.AsSpan().SequenceEqual(File.ReadAllBytes(path)),
+            $"{UnityCopy} güncel değil. Yeniden üret: dotnet run --project tools/ErlikBorcu.ContentBuilder -- build --out {UnityCopy}");
+    }
+
+    // ---- Kesirli değerler Fixed'e ----
+
+    [Theory]
+    [InlineData("3", "8", 30_000L, 80_000L)]           // %3–%8
+    [InlineData("15", "100", 150_000L, 1_000_000L)]    // %15–%100
+    [InlineData("-5", "0", -50_000L, 0L)]              // −%5–%0
+    [InlineData("1", "250", 10_000L, 2_500_000L)]      // %1–%250
+    public void AffixPercentPoints_ConvertToFixedRaw(string min, string max, long rawMin, long rawMax)
+    {
+        var pack = ContentPack.Load(Mutate(j =>
+        {
+            j["tables"]!["affixler"]![0]!["deger_min"] = min;
+            j["tables"]!["affixler"]![0]!["deger_max"] = max;
+        }));
+
+        var affix = pack.GetAffix(new AffixId((string)JsonNode.Parse(RealJson)!["tables"]!["affixler"]![0]!["id"]!));
+        Assert.Equal(rawMin, affix.ValueMin.Raw);
+        Assert.Equal(rawMax, affix.ValueMax.Raw);
+        Assert.Equal(Fixed.FromPercent(long.Parse(min)), affix.ValueMin);
+    }
+
+    // ---- Determinizm ----
+
+    [Fact]
+    public void LoadingTwice_GivesTheSameResult()
+    {
+        Assert.Equal(Dump(ContentPack.Load(RealJson)), Dump(ContentPack.Load(RealPackBytes.Value)));
+    }
+
+    [Fact]
+    public void RowOrderInThePack_DoesNotChangeTheResult()
+    {
+        var reversed = Mutate(j =>
+        {
+            foreach (var table in j["tables"]!.AsObject().ToArray())
+            {
+                var rows = table.Value!.AsArray().Select(r => r!.DeepClone()).Reverse().ToArray();
+                j["tables"]![table.Key] = new JsonArray(rows);
+            }
+        });
+
+        Assert.Equal(Dump(ContentPack.Load(RealJson)), Dump(ContentPack.Load(reversed)));
+        Assert.Equal(
+            ContentPack.Load(RealJson).Items.Select(i => i.Id.Value).OrderBy(v => v, StringComparer.Ordinal),
+            ContentPack.Load(reversed).Items.Select(i => i.Id.Value));
+    }
+
+    // ---- Açık hatalar ----
+
+    [Fact]
+    public void BrokenReference_IsAClearError()
+    {
+        var e = LoadFails(j => j["tables"]!["bosslar"]![0]!["sozluk_id"] = "soz_9999");
+        Assert.Contains("bosslar, 1. satır", e.Message);
+        Assert.Contains("'sozluk_id'", e.Message);
+        Assert.Contains("kırık başvuru", e.Message);
+        Assert.Contains("soz_9999", e.Message);
+
+        e = LoadFails(j => j["tables"]!["katlar"]![1]!["boss_id"] = "boss_0404");
+        Assert.Contains("katlar, 2. satır", e.Message);
+        Assert.Contains("boss_0404", e.Message);
+
+        e = LoadFails(j => j["tables"]!["esyalar"]![0]!["iz_sahibi"] = "soz_0404");
+        Assert.Contains("'iz_sahibi'", e.Message);
+
+        e = LoadFails(j => j["tables"]!["replikler"]![0]!["konusan"] = "soz_0404");
+        Assert.Contains("'konusan'", e.Message);
+    }
+
+    [Fact]
+    public void MissingField_IsAClearError()
+    {
+        var e = LoadFails(j => j["tables"]!["esyalar"]![1]!.AsObject().Remove("nadirlik"));
+        Assert.Contains("esyalar, 2. satır", e.Message);
+        Assert.Contains("'nadirlik'", e.Message);
+        Assert.Contains("eksik alan", e.Message);
+
+        e = LoadFails(j => j["tables"]!["affixler"]![0]!["deger_min"] = "");
+        Assert.Contains("'deger_min'", e.Message);
+        Assert.Contains("boş olamaz", e.Message);
+
+        e = LoadFails(j => j.AsObject().Remove("contentHash"));
+        Assert.Contains("contentHash", e.Message);
+
+        e = LoadFails(j => j["tables"]!.AsObject().Remove("katlar"));
+        Assert.Contains("'katlar' tablosu yok", e.Message);
+    }
+
+    [Fact]
+    public void UnknownRarity_IsAClearError()
+    {
+        var e = LoadFails(j => j["tables"]!["esyalar"]![0]!["nadirlik"] = "efsane");
+        Assert.Contains("'nadirlik'", e.Message);
+        Assert.Contains("bilinmeyen değer \"efsane\"", e.Message);
+        Assert.Contains("ata, destan, islenmis, nadir, siradan", e.Message);
+    }
+
+    [Theory]
+    [InlineData("affixler", "rol", "zeka")]
+    [InlineData("affixler", "izin_verilen_yuvalar", "silah|kalkan")]
+    [InlineData("esyalar", "yuva", "kask")]
+    [InlineData("kahramanlar", "sinif", "buyucu")]
+    [InlineData("katlar", "bolge", "cennet")]
+    [InlineData("sozluk", "tur", "renk")]
+    public void UnknownEnumValues_AreClearErrors(string table, string column, string value)
+    {
+        var e = LoadFails(j => j["tables"]![table]![0]![column] = value);
+        Assert.Contains($"{table}, 1. satır", e.Message);
+        Assert.Contains($"'{column}'", e.Message);
+    }
+
+    [Fact]
+    public void OtherInvalidContent_IsAClearError()
+    {
+        Assert.Contains("yinelenen kimlik", LoadFails(j =>
+            j["tables"]!["esyalar"]![1]!["id"] = (string)j["tables"]!["esyalar"]![0]!["id"]!).Message);
+        Assert.Contains("ItemId 'item_…' biçiminde", LoadFails(j => j["tables"]!["esyalar"]![0]!["id"] = "esya_1").Message);
+        Assert.Contains("tamsayı olmalı", LoadFails(j => j["tables"]!["affixler"]![0]!["deger_min"] = "2.5").Message);
+        Assert.Contains("deger_min'den küçük", LoadFails(j =>
+        {
+            j["tables"]!["affixler"]![0]!["deger_min"] = "9";
+            j["tables"]!["affixler"]![0]!["deger_max"] = "3";
+        }).Message);
+        Assert.Contains("'ata' türünde olmalı", LoadFails(j => j["tables"]!["bosslar"]![0]!["sozluk_id"] = "soz_0001").Message);
+        Assert.Contains("katının boss'u", LoadFails(j =>
+        {
+            j["tables"]!["bosslar"]![0]!["kat_id"] = (string)j["tables"]!["katlar"]![1]!["id"]!;
+        }).Message);
+        Assert.Contains("hikâyeli kahramanın adı", LoadFails(j => j["tables"]!["kahramanlar"]![0]!["ad"] = "").Message);
+        Assert.Contains("biçimi 2", LoadFails(j => j["formatVersion"] = 2).Message);
+        Assert.Contains("contentVersion", LoadFails(j => j["contentVersion"] = "000000000000").Message);
+    }
+
+    [Fact]
+    public void InvalidJson_IsAClearErrorWithPosition()
+    {
+        var e = Assert.Throws<ContentPackException>(() => ContentPack.Load("{\n  \"formatVersion\": 1,\n  \"x\": [1, 2,]\n}"));
+        Assert.Contains("JSON 3:", e.Message);
+
+        Assert.Throws<ContentPackException>(() => ContentPack.Load(new byte[] { 0x7B, 0xFF, 0x7D }));
+    }
+
+    [Fact]
+    public void Lookups_ForMissingIds()
+    {
+        var pack = ContentPack.Load(RealJson);
+        Assert.Throws<KeyNotFoundException>(() => pack.GetItem(new ItemId("item_9999")));
+        Assert.False(pack.TryGetBoss(new BossId("boss_9999"), out _));
+        Assert.True(pack.TryGetLayer(pack.Layers[0].Id, out var layer));
+        Assert.Same(pack.Layers[0], layer);
+        Assert.Throws<ArgumentException>(() => new HeroId("item_0001"));
+        Assert.Throws<ArgumentException>(() => new HeroId("hero_"));
+    }
+
+    // ---- Yardımcılar ----
+
+    private static ContentPackException LoadFails(Action<JsonNode> change) =>
+        Assert.Throws<ContentPackException>(() => ContentPack.Load(Mutate(change)));
+
+    private static string Mutate(Action<JsonNode> change)
+    {
+        var node = JsonNode.Parse(RealJson)!;
+        change(node);
+        return node.ToJsonString();
+    }
+
+    private static byte[] BuildRealPack()
+    {
+        var output = Path.Combine(Path.GetTempPath(), $"erlik-content-{Guid.NewGuid():N}.json");
+        var tool = Path.Combine(Repo.Root, "tools", "ErlikBorcu.ContentBuilder");
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var code = Builder.Program.Run(
+            new[]
+            {
+                "build", "--sheets", Path.Combine(Repo.Root, "content", "sheets"), "--out", output,
+                "--exemptions", Path.Combine(tool, "exemptions.txt"), "--rule-levels", Path.Combine(tool, "rule-levels.txt"),
+            },
+            stdout,
+            stderr);
+        Assert.True(code == Builder.Program.Ok, $"ContentBuilder build başarısız ({code}):\n{stdout}\n{stderr}");
+        try
+        {
+            return File.ReadAllBytes(output);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
+    }
+
+    /// <summary>Paketteki her şeyin kanonik metni: iki yükleme aynıysa bu metin de aynıdır.</summary>
+    internal static string Dump(ContentPack p)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"{p.FormatVersion} {p.ContentVersion} {p.ContentHash}");
+        foreach (var s in p.Sources)
+        {
+            sb.AppendLine($"source {s.File} {s.Sha256}");
+        }
+
+        foreach (var g in p.Glossary)
+        {
+            sb.AppendLine($"glossary {g.Id}|{g.Term}|{g.Kind}|{g.Definition}|{g.EnglishTerm}");
+        }
+
+        foreach (var h in p.Heroes)
+        {
+            sb.AppendLine($"hero {h.Id}|{h.Name}|{h.Kind}|{h.Class}|{h.Profession}|{h.Wish}|{h.Origin}");
+        }
+
+        foreach (var i in p.Items)
+        {
+            sb.AppendLine($"item {i.Id}|{i.Name}|{i.Slot}|{i.Rarity}|{i.TraceKind}|{i.TraceAncestor?.Id}|{i.TraceHero?.Id}|{i.SetId}|{i.Lore}");
+        }
+
+        foreach (var a in p.Affixes)
+        {
+            sb.AppendLine($"affix {a.Id}|{a.Name}|{a.Stat}|{a.ValueMin.Raw}|{a.ValueMax.Raw}|{string.Join(",", a.AllowedSlots)}|{a.RarityWeight}");
+        }
+
+        foreach (var l in p.Layers)
+        {
+            sb.AppendLine($"layer {l.Id}|{l.Order}|{l.Name}|{l.Region}|{l.EnemyPoolId}|{l.Boss.Id}");
+        }
+
+        foreach (var b in p.Bosses)
+        {
+            sb.AppendLine($"boss {b.Id}|{b.Name}|{b.Layer.Id}|{b.Glossary.Id}|{b.SetId}|{b.MechanicNote}|{b.LootPoolId}");
+        }
+
+        foreach (var r in p.Barks)
+        {
+            sb.AppendLine($"bark {r.Id}|{r.Speaker.Id}|{r.Trigger}|{r.Condition}|{r.Weight}|{r.CooldownSeconds}|{r.Text}|{string.Join(",", r.CanonTags)}");
+        }
+
+        return sb.ToString();
+    }
+}
+
+internal static class Repo
+{
+    internal static readonly string Root = Find();
+
+    private static string Find()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "ErlikBorcu.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("ErlikBorcu.sln bulunamadı.");
+    }
+}
