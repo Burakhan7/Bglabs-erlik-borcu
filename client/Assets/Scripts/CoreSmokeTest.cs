@@ -1,11 +1,13 @@
+using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
+using ErlikBorcu.Core.Stats;
 using UnityEngine;
 
 namespace ErlikBorcu.Client
 {
     /// <summary>
-    /// Test sahnelerinde ErlikBorcu.Core DLL'ini çağırır; sonucu SplitMix64 referans değerleriyle
-    /// karşılaştırıp ekrana ve konsola yazar. IL2CPP build'inde de aynı değerleri vermelidir.
+    /// Test sahnelerinde ErlikBorcu.Core DLL'ini çağırır; sonucu referans değerleriyle (xorshift128+, sabit
+    /// nokta, stat sırası) karşılaştırıp ekrana ve konsola yazar. IL2CPP build'inde de aynı değerleri vermelidir.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
@@ -32,7 +34,31 @@ namespace ErlikBorcu.Client
                 }
             }
 
-            return true;
+            return FixedMatchesReference();
+        }
+
+        // core/ErlikBorcu.Core.Tests/FixedTests.cs ve StatCalculatorTests.cs ile aynı değerler.
+        private static bool FixedMatchesReference()
+        {
+            if (Fixed.FromRatio(2, 3).Raw != 666_667 || Fixed.FromRatio(-2, 3).Raw != -666_667)
+            {
+                return false;
+            }
+
+            // 128 bitlik ara çarpım.
+            if ((Fixed.FromRaw(3_037_000_499_975_000L) * Fixed.FromInt(3)).Raw != 9_111_001_499_925_000L)
+            {
+                return false;
+            }
+
+            // Her çarpan adımında yuvarlama, geliş sırasından bağımsız: 0.999999.
+            var mods = new[]
+            {
+                StatModifier.Multiplier(StatType.Damage, Fixed.FromInt(3)),
+                StatModifier.Multiplier(StatType.Damage, Fixed.FromRatio(1, 7)),
+                StatModifier.Multiplier(StatType.Damage, Fixed.FromRatio(1, 3)),
+            };
+            return StatCalculator.Compute(StatType.Damage, Fixed.FromInt(7), mods).Raw == 999_999;
         }
 
         private void Start()
