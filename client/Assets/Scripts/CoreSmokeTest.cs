@@ -49,8 +49,11 @@ namespace ErlikBorcu.Client
             $"İçerik {pack.ContentVersion}: {pack.Items.Count} eşya, {pack.Affixes.Count} affix, {pack.Layers.Count} kat, " +
             $"{pack.Bosses.Count} boss, {pack.Heroes.Count} kahraman, {pack.Barks.Count} replik, {pack.Glossary.Count} sözlük";
 
-        /// <summary>Duman testindeki eşyaların RNG seed'leri. İstemci seed türetmez; burada yalnızca sabit değerler.</summary>
-        public static readonly ulong[] SmokeItemSeeds = { 1UL, 2UL, 3UL };
+        /// <summary>
+        /// Duman testindeki eşyaların RNG seed'leri. İstemci seed türetmez; burada yalnızca sabit değerler.
+        /// Bugünkü içerikle Kat 1'de Rare, Kat 2'de Wrought, Kat 3'te Epic eşya verirler (hepsi affix'li).
+        /// </summary>
+        public static readonly ulong[] SmokeItemSeeds = { 15UL, 3UL, 18UL };
 
         /// <summary>Her seed için ilk kattan başlayarak sırayla bir kattan bir eşya üretir; satır başına bir eşya.</summary>
         public static IReadOnlyList<string> SmokeItems(ContentPack pack)
