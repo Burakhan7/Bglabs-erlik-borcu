@@ -119,6 +119,24 @@ değil, sözlüğe eklenir.
 her kuralı `hata` ya da `uyari` yapar (`replik-sayisi = uyari`). Listede olmayan kural hatadır. Uyarı
 çıktıda ve PR'da görünür ama CI'ı kırmaz. F3-11'de `replik-sayisi` satırı `hata` yapılacak.
 
+### Paketi okumak (ErlikBorcu.Core.Content)
+
+`ContentPack.Load(json)` paketi tipli, değişmez modellere çevirir: `Item`, `Affix`, `Layer` (kat), `Boss`,
+`Hero`, `Bark` (replik), `GlossaryEntry` (sözlük). Kimlikler tiplidir (`ItemId`, `LayerId`…), CSV'deki
+Türkçe anahtarlar enum'a çevrilir (`ata` → `Rarity.Ancestral`, `hasar` → `StatType.Damage`), affix değer
+aralığı (tam yüzde puanı) `Fixed.FromPercent` ile `Fixed`'e geçer. Tablolar arası başvurular yüklerken
+çözülür; eksik alan, bilinmeyen değer ya da kırık başvuru tabloyu, satırı ve alanı söyleyen bir
+`ContentPackException` verir. Erişim kimlikle (`GetItem(id)`, `TryGetItem`) ya da kimliğe göre sıralı
+listelerle olur; `ContentVersion`, `ContentHash` ve `Sources` dışarı açıktır. JSON'u Core'un kendi küçük
+okuyucusu ayrıştırır (yansıma ve dış bağımlılık yok, IL2CPP'de de çalışır; yalnızca tamsayı sayılar).
+
+Unity paketi `client/Assets/Resources/Content/content.json`'dan okur. CSV'ler değişince bu kopyayı da
+yenile; güncel değilse `ErlikBorcu.Core.Tests` (dolayısıyla `build-test`) kırılır:
+
+```bash
+dotnet run --project tools/ErlikBorcu.ContentBuilder -- build --out client/Assets/Resources/Content/content.json
+```
+
 ## Unity istemcisi (client/)
 
 Unity Hub'da `client/` klasörünü ekle; editör sürümü `client/ProjectSettings/ProjectVersion.txt`

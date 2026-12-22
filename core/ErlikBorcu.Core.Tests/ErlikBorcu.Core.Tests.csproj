@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ErlikBorcu.Core\ErlikBorcu.Core.csproj" />
+    <!-- İçerik testleri paketi repodaki gerçek CSV'lerden ContentBuilder ile üretir. -->
+    <ProjectReference Include="..\..\tools\ErlikBorcu.ContentBuilder\ErlikBorcu.ContentBuilder.csproj" />
   </ItemGroup>
 
 </Project>

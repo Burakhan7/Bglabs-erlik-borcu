@@ -151,6 +151,9 @@ public class ProgramTests
         Assert.Equal(File.ReadAllBytes(a), File.ReadAllBytes(b));
         Assert.NotEqual(Version(a), Version(c));
 
+        // Satır sonu her platformda LF: Windows'ta üretilen paket Linux'takiyle aynı bayttır.
+        Assert.DoesNotContain((byte)'\r', File.ReadAllBytes(a));
+
         static string Version(string path) =>
             JsonDocument.Parse(File.ReadAllBytes(path)).RootElement.GetProperty("contentVersion").GetString()!;
     }

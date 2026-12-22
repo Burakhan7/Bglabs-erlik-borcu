@@ -49,6 +49,22 @@ namespace ErlikBorcu.Client.Tests
         public void Core_MatchesReferenceValues() => Assert.IsTrue(CoreSmokeTest.CoreMatchesReference());
 
         [Test]
+        public void Content_LoadsFromResources_WithEveryTable()
+        {
+            var pack = CoreSmokeTest.LoadContent();
+            Assert.AreEqual(ErlikBorcu.Core.Content.ContentPack.SupportedFormatVersion, pack.FormatVersion);
+            Assert.AreEqual(12, pack.ContentVersion.Length);
+            Assert.Greater(pack.Items.Count, 0);
+            Assert.Greater(pack.Affixes.Count, 0);
+            Assert.Greater(pack.Layers.Count, 0);
+            Assert.Greater(pack.Bosses.Count, 0);
+            Assert.Greater(pack.Heroes.Count, 0);
+            Assert.Greater(pack.Barks.Count, 0);
+            Assert.Greater(pack.Glossary.Count, 0);
+            StringAssert.StartsWith("İçerik " + pack.ContentVersion + ":", CoreSmokeTest.ContentSummary(pack));
+        }
+
+        [Test]
         public void Client_CannotCreateOrReadRootSeeds()
         {
             // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.
