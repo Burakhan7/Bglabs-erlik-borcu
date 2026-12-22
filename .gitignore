@@ -76,3 +76,7 @@ $RECYCLE.BIN/
 !.env.example
 !.env.staging.example
 appsettings.*.local.json
+
+# Python
+__pycache__/
+*.pyc
