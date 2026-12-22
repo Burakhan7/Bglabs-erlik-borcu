@@ -60,7 +60,28 @@ public static class PackageWriter
         }
 
         stream.WriteByte((byte)'\n');
-        return stream.ToArray();
+        return NormalizeNewLines(stream.ToArray());
+    }
+
+    /// <summary>
+    /// Girintili Utf8JsonWriter satır sonu olarak Environment.NewLine yazar (Windows'ta CRLF). Paket her
+    /// platformda bayt bayt aynı olsun diye LF'ye çevrilir. Metin değerlerindeki satır sonları kaçışlı
+    /// (\r, \n) yazıldığı için ham CR yalnızca girintiden gelir.
+    /// </summary>
+    private static byte[] NormalizeNewLines(byte[] json)
+    {
+        var result = new List<byte>(json.Length);
+        for (var i = 0; i < json.Length; i++)
+        {
+            if (json[i] == (byte)'\r' && i + 1 < json.Length && json[i + 1] == (byte)'\n')
+            {
+                continue;
+            }
+
+            result.Add(json[i]);
+        }
+
+        return result.ToArray();
     }
 
     private static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
