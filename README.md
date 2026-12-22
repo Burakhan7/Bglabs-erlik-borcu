@@ -187,7 +187,7 @@ Ayrıntı: [GameCI aktivasyon](https://game.ci/docs/github/activation).
 
 Determinizm için `ErlikBorcu.Core` içinde şunlar **yasaktır**:
 
-- `float` / `double` — sayılar tamsayı ya da sabit noktalıdır.
+- `float` / `double` / `decimal` — sayılar tamsayı ya da sabit noktalıdır (`Fixed`).
 - `DateTime.Now` / `DateTime.UtcNow` — zaman dışarıdan parametre olarak verilir.
 - `UnityEngine` — çekirdek Unity'ye bağlı olamaz.
 
@@ -244,6 +244,27 @@ adı eşlediği için CI'daki core-dll-sync işi bu listeyi Core kaynağından o
 Testlerdeki sabit değerler (test vektörleri) bağımsız bir Python referansından üretildi ve bilerek kodda
 yazılıdır: üreteç, `H` ya da etiketler değişirse kırılırlar, çünkü o zaman kayıtlı oyunlar ve yeniden
 oynatmalar da bozulur.
+
+### Sayılar ve statlar
+
+Kesirli her değer `ErlikBorcu.Core.Numerics.Fixed` ile tutulur: `long` tabanlı, ondalık ölçekli sabit nokta.
+Ölçek `Fixed.Scale = 1_000_000` (1.0 = 1 000 000 ham değer); tek tanım yeri orasıdır.
+
+| Konu | Kural |
+|---|---|
+| Yuvarlama | Tek kural: en yakına, yarımda sıfırdan uzağa (2.5 → 3, −2.5 → −3). Çarpma, bölme, oran ve `RoundToLong` kullanır; toplama ve çıkarma kesindir. |
+| Taşma | Sessiz değil: sığmayan sonuç `OverflowException`, sıfıra bölme `DivideByZeroException`. Çarpma ve bölmenin ara sonucu 128 bittir; yalnızca sonuç sığmazsa taşar. |
+| Dönüşüm | `FromInt`, `FromRaw`, `FromRatio(pay, payda)`, `FromPermille` (binde bir), `FromPercent` (yüzde puanı). float, double ve decimal'den dönüşüm yoktur. |
+
+Statlar `ErlikBorcu.Core.Stats.StatCalculator.Compute(stat, taban, değiştiriciler)` ile hesaplanır.
+Sıra sabittir: önce bütün `Flat`'ler eklenir, sonra `Percent`'ler toplanıp bir kez uygulanır
+(`× (1 + toplam)`), sonra `Multiplier`'lar tek tek çarpılır. Her adım aynı kuralla yuvarlanır.
+Değiştiricilerin geliş sırası sonucu değiştirmez: her grup ham değere göre sıralanıp uygulanır
+(yuvarlama yüzünden çarpanların sırası yoksa sonucu değiştirebilirdi).
+
+Test vektörleri `tools/reference/fixed_point_ref.py`'den gelir (`python3 tools/reference/fixed_point_ref.py`):
+tekil işlemler, iki 10 000 adımlık rastgele zincirin özeti (biri tam 64 bit aralığında, taşmalar dahil) ve
+stat örnekleri.
 
 ## Çalışma akışı
 

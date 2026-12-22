@@ -10,8 +10,8 @@ public class CoreSourceGuardTests
 {
     private static readonly (string Name, Regex Pattern)[] Banned =
     {
-        ("kayan noktalı tür", new Regex(@"\b(float|double|Single|Double|MathF)\b")),
-        ("kayan noktalı sabit", new Regex(@"\b\d+\.\d+([eE][+-]?\d+)?[fFdDmM]?\b|\b\d+[fFdD]\b")),
+        ("kayan noktalı ya da decimal tür", new Regex(@"\b(float|double|decimal|Single|Double|Decimal|MathF)\b")),
+        ("kayan noktalı ya da decimal sabit", new Regex(@"\b\d+\.\d+([eE][+-]?\d+)?[fFdDmM]?\b|\b\d+[fFdDmM]\b")),
         ("saat", new Regex(@"\bDateTime(Offset)?\s*\.\s*(Now|UtcNow|Today)\b|\bEnvironment\s*\.\s*TickCount|\bStopwatch\b")),
         ("UnityEngine", new Regex(@"\bUnityEngine\b")),
         ("System.Random / Guid.NewGuid", new Regex(@"\bnew\s+(System\s*\.\s*)?Random\s*\(|\bGuid\s*\.\s*NewGuid\b")),
@@ -72,6 +72,11 @@ public class CoreSourceGuardTests
     [InlineData("var r = new System.Random();")]
     [InlineData("var g = Guid.NewGuid();")]
     [InlineData("var f = MathF.Sqrt(2);")]
+    [InlineData("decimal m = 0;")]
+    [InlineData("var m = 10m;")]
+    [InlineData("var m = 1.5M;")]
+    [InlineData("var m = System.Decimal.One;")]
+    [InlineData("static long F(long x) { var t = (decimal)x; return (long)t; }")]
     public void Scanner_CatchesBannedUsage(string code)
     {
         Assert.NotEmpty(FindViolations(code));
@@ -84,6 +89,8 @@ public class CoreSourceGuardTests
     [InlineData("const ulong G = 0x9E3779B97F4A7C15UL;")]
     [InlineData("var rng = new XorShift128Plus(1); var n = rng.NextInt(0, 10);")]
     [InlineData("namespace ErlikBorcu.Core.Random { }")]
+    [InlineData("var x = Int128Math.MulDivRound(a, 1_000_000, d);")]
+    [InlineData("// decimal yok")]
     public void Scanner_IgnoresCommentsStringsAndAllowedCode(string code)
     {
         Assert.Empty(FindViolations(code));

@@ -5,14 +5,14 @@ namespace ErlikBorcu.Core.Tests;
 
 /// <summary>
 /// ErlikBorcu.Core kurallarını derlenmiş derleme üzerinden denetler:
-/// Unity'ye ya da başka bir projeye başvuru yok, imzalarda float/double/DateTime yok.
+/// Unity'ye ya da başka bir projeye başvuru yok, imzalarda float/double/decimal/DateTime yok.
 /// (Metot gövdelerindeki kullanım burada yakalanmaz; o kod incelemesine ve ileride bir analizöre kalır.)
 /// </summary>
 public class CoreDeterminismGuardTests
 {
     private static readonly Assembly CoreAssembly = typeof(XorShift128Plus).Assembly;
 
-    private static readonly Type[] BannedTypes = { typeof(float), typeof(double), typeof(DateTime), typeof(DateTimeOffset) };
+    private static readonly Type[] BannedTypes = { typeof(float), typeof(double), typeof(decimal), typeof(DateTime), typeof(DateTimeOffset) };
 
     [Fact]
     public void Core_ReferencesOnlyTheBaseLibrary()
