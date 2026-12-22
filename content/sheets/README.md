@@ -2,8 +2,8 @@
 
 Oyunun metinleri ve içerik verileri kodda değil, bu tablolarda durur. Böylece metin yazmak kodu beklemez.
 Tabloların kaynağı Google Sheets'teki **Erlik Borcu — İçerik** dosyasıdır. Her sekme buraya
-`<sekme>.csv` adıyla UTF-8 CSV olarak dışa aktarılır. İleride ContentBuilder (F0-07) bu CSV'leri
-doğrular ve `content_v{N}.json` paketine çevirir.
+`<sekme>.csv` adıyla UTF-8 CSV olarak dışa aktarılır. ContentBuilder bu CSV'leri doğrular ve
+tek bir JSON paketine çevirir (ana README › İçerik paketi).
 
 > **Repo herkese açıktır (public).** Bu tablolara gizli ekonomi değeri (Blackening değişimleri, mağaza
 > fiyatları, sunucu oranları), anahtar, parola ya da jeton konmaz. İçerik paketi istemciye de gittiği
@@ -19,7 +19,7 @@ doğrular ve `content_v{N}.json` paketine çevirir.
 - **Enum değerleri** küçük harf ve ASCII yazılır: `hikayeli`, `avci`, `destan`.
 - **Metin kuralları** (F0-07 doğrulayıcısı denetler): bir replik en fazla 90 karakter; metinlerde
   sözlükte olmayan özel ad ya da terim yok; her tetikleyici için en az 5 replik (bu şablonda henüz
-  yalnızca örnek satırlar var).
+  yalnızca örnek satırlar var; bu yüzden F3-11'e kadar yalnızca uyarı verir).
 
 | Önek | Tablo |
 |---|---|

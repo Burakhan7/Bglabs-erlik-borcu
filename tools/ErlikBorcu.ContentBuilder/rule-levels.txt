@@ -1,0 +1,5 @@
+# Kural düzeyleri. Satır başına "kural = hata" ya da "kural = uyari". Listede olmayan kural hatadır.
+# Uyarı çıktıda görünür ama çıkış kodunu bozmaz, yani CI'ı kırmaz.
+
+# Şablonda her tetikleyicinin tek örnek repliği var. F3-11'de (ilk içerik görevi) hataya çevrilecek.
+replik-sayisi = uyari

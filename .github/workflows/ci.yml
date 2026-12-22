@@ -54,6 +54,10 @@ jobs:
         env:
           ERLIK_API_URL: http://127.0.0.1:8080
         run: dotnet test --no-build --configuration Release --verbosity normal
+      - name: İçerik tablolarını doğrula
+        # Testler kırılsa da çalışır; iki sonucu birden görmek için.
+        if: success() || failure()
+        run: dotnet run --project tools/ErlikBorcu.ContentBuilder --no-build --configuration Release -- validate
       - name: API günlüğü
         if: failure()
         run: cat api.log || true
