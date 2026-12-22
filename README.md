@@ -130,6 +130,16 @@ aralığı (tam yüzde puanı) `Fixed.FromPercent` ile `Fixed`'e geçer. Tablola
 listelerle olur; `ContentVersion`, `ContentHash` ve `Sources` dışarı açıktır. JSON'u Core'un kendi küçük
 okuyucusu ayrıştırır (yansıma ve dış bağımlılık yok, IL2CPP'de de çalışır; yalnızca tamsayı sayılar).
 
+Nadirlik basamakları, düşükten yükseğe (onaylı adlar):
+
+| CSV (`nadirlik`) | Kod (`Rarity`) |
+|---|---|
+| `siradan` | `Common` |
+| `islenmis` | `Wrought` |
+| `nadir` | `Rare` |
+| `destan` | `Epic` |
+| `ata` | `Ancestral` |
+
 Unity paketi `client/Assets/Resources/Content/content.json`'dan okur. CSV'ler değişince bu kopyayı da
 yenile; güncel değilse `ErlikBorcu.Core.Tests` (dolayısıyla `build-test`) kırılır:
 
