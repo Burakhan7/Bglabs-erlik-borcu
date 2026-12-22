@@ -15,6 +15,9 @@ coverage*.xml
 coverage*.json
 .vs/
 
+# ---------- İçerik paketi (ContentBuilder çıktısı) ----------
+content/dist/
+
 # ---------- Unity (client/) ----------
 client/**/[Ll]ibrary/
 client/**/[Tt]emp/

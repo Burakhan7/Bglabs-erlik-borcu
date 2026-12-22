@@ -22,7 +22,10 @@ söyler: istemci yalnızca niyet gönderir, sonucu sunucu hesaplar.
 │   └── ErlikBorcu.Api.Tests/       # /health testleri (Docker isteyenler Category=Docker)
 ├── client/                     # Unity 6 LTS istemcisi (2D URP)
 ├── content/
-│   └── sheets/                 # Tasarım CSV'leri (F0-06)
+│   ├── sheets/                 # Tasarım CSV'leri
+│   └── dist/                   # Üretilen içerik paketi (git'e girmez)
+├── tools/
+│   └── ErlikBorcu.ContentBuilder/  # CSV doğrulayıcı ve paketleyici (+ .Tests)
 └── ops/                        # docker-compose ve işletim dosyaları
 ```
 
@@ -74,6 +77,43 @@ docker compose -f ops/docker-compose.yml down      # durdurur; veriyi de silmek 
   `ConnectionStrings__Redis` ortam değişkenleri gerekir.
 
 Staging sunucusu (`https://erlik-staging.sonoyun.space`): [ops/deploy-staging.md](ops/deploy-staging.md).
+
+## İçerik paketi
+
+`tools/ErlikBorcu.ContentBuilder`, `content/sheets/*.csv` dosyalarını doğrular ve tek bir JSON paketine
+çevirir. Deponun kökünden:
+
+```bash
+dotnet run --project tools/ErlikBorcu.ContentBuilder -- validate   # yalnızca doğrula
+dotnet run --project tools/ErlikBorcu.ContentBuilder -- build      # doğrula + content/dist/content.json
+```
+
+Çıkış kodu 0 ise geçti, 1 ise kural ihlali var, 2 ise kullanım hatası. Hata satırları
+`dosya:satır: [kural] açıklama` biçimindedir. CI, `core-server` işinde `validate` çalıştırır;
+geçmezse `build-test` kırmızı olur. Paket zaman damgası taşımaz: `contentVersion`, CSV'lerin
+hash'inden gelir, yani aynı CSV'ler her zaman aynı paketi üretir.
+
+| Kural | Ne denetler |
+|---|---|
+| `satir-uzunlugu` | Replik ve oyuncunun okuduğu metinlerde (`metin`, `lore_metni`, `dilek`, `koken_metni`) bir satır en fazla 90 karakter |
+| `replik-sayisi` | `replikler.csv`'de her tetikleyici için en az 5 replik |
+| `sozluk` | Metinlerde, adlarda, `mekanik_notu`'nda ve sözlük tanımlarında geçen özel adlar `sozluk.csv`'de olmalı |
+| `zorunlu-sutun` | Zorunlu sütunlar boş değil |
+| `kimlik-bicimi`, `benzersiz-kimlik` | Kimlik tablonun önekiyle başlar (`soz_0001`) ve tablosunda tektir |
+| `baglanti` | Başka tabloya verilen kimlik var olmalı (`konusan`, `boss_id`, `kat_id`, `sozluk_id`, `iz_sahibi`) |
+| `baslik`, `csv` | Sütunlar eksiksiz, dosya okunabilir UTF-8 CSV |
+
+`set_`, `dhv_` ve `ghv_` başvuruları, tabloları açılana kadar (F1) denetlenmez.
+
+**Özel ad nasıl bulunur:** Sözlük terimleri ve muaf sözcükler metinden çıkarılır, ekli biçimleri de
+(`Goldblack’s`, `Tamu’da`). Kalanlardan büyük harfle başlayan her sözcük adaydır. Cümle başındaki sözcük
+aday sayılmaz, iki istisna dışında: kesme işaretiyle ek almışsa ya da çok sözcüklü bir terimin parçasıysa
+(`Sage`, `Crow`). Sözlük tanımlarının sonundaki "Eski Türkçe adı: X." notu denetlenmez.
+
+**Muafiyet listesi:** Büyük harfle yazılan ama özel ad olmayan sözcükler
+[tools/ErlikBorcu.ContentBuilder/exemptions.txt](tools/ErlikBorcu.ContentBuilder/exemptions.txt)
+dosyasına girer, satır başına bir tane (şu an `Oath Ring`, `Staff`, `Hammer`). Gerçek bir özel ad buraya
+değil, sözlüğe eklenir.
 
 ## Unity istemcisi (client/)
 

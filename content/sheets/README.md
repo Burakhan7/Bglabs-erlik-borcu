@@ -2,8 +2,8 @@
 
 Oyunun metinleri ve içerik verileri kodda değil, bu tablolarda durur. Böylece metin yazmak kodu beklemez.
 Tabloların kaynağı Google Sheets'teki **Erlik Borcu — İçerik** dosyasıdır. Her sekme buraya
-`<sekme>.csv` adıyla UTF-8 CSV olarak dışa aktarılır. İleride ContentBuilder (F0-07) bu CSV'leri
-doğrular ve `content_v{N}.json` paketine çevirir.
+`<sekme>.csv` adıyla UTF-8 CSV olarak dışa aktarılır. ContentBuilder bu CSV'leri doğrular ve
+tek bir JSON paketine çevirir (ana README › İçerik paketi).
 
 > **Repo herkese açıktır (public).** Bu tablolara gizli ekonomi değeri (Blackening değişimleri, mağaza
 > fiyatları, sunucu oranları), anahtar, parola ya da jeton konmaz. İçerik paketi istemciye de gittiği

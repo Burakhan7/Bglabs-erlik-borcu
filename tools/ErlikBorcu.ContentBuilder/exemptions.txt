@@ -1,0 +1,6 @@
+# Sözlük kuralından muaf tutulan sözcükler ve sözcük öbekleri. Satır başına bir tane; # ile başlayan
+# satırlar yorumdur. Büyük harfle yazılan ama özel ad olmayan genel sözcükler buraya girer.
+# Bir sözcüğü buraya eklemeden önce düşün: gerçekten özel bir adsa sözlüğe (sozluk.csv) girmeli.
+Oath Ring
+Staff
+Hammer
