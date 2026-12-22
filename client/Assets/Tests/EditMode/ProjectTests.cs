@@ -47,5 +47,17 @@ namespace ErlikBorcu.Client.Tests
 
         [Test]
         public void Core_MatchesReferenceValues() => Assert.IsTrue(CoreSmokeTest.CoreMatchesReference());
+
+        [Test]
+        public void Client_CannotCreateOrReadRootSeeds()
+        {
+            // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.
+            foreach (var root in new[] { typeof(ErlikBorcu.Core.Random.KolSeed), typeof(ErlikBorcu.Core.Random.SeasonSeed) })
+            {
+                Assert.IsTrue(root.IsClass, root.Name);
+                Assert.IsEmpty(root.GetConstructors(), root.Name);
+                Assert.IsNull(root.GetProperty("Value"), root.Name);
+            }
+        }
     }
 }

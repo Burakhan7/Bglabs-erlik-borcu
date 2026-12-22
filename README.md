@@ -198,20 +198,52 @@ Determinizm için `ErlikBorcu.Core` içinde şunlar **yasaktır**:
 
 Bütün rastgelelik `ErlikBorcu.Core.Random.XorShift128Plus` üzerinden gelir: yalnızca tamsayı API'si
 (`NextULong`, `NextUInt`, `NextInt`, `NextBool`, `Chance(pay, payda)`), durumu `State` ile alınır ve
-`FromState` ile kaldığı yerden sürer. Seed'ler beş düzeylidir ve her düzeyin kendi türü vardır:
+`FromState` ile kaldığı yerden sürer.
 
-```csharp
-var reroll = new AccountSeed(hesapSeed)   // hesap
-    .Lineage(kusak)                        // kuşak
-    .Descent(inis)                         // iniş
-    .Expedition(sefer)                     // sefer
-    .Reroll(reroll);                       // reroll
-var rng = reroll.CreateRandom();
+Seed'ler Teknik Mimari'deki ağacı izler. Her dalın kendi türü vardır ve bir tür yalnızca ağaçtaki
+çocuklarını türetebilir; yanlış dalda türetme derlenmez.
+
+```
+KolSeed (kök, yalnızca sunucu)
+├─ Gen(kuşak_no)                       GenSeed
+│  ├─ Descent(iniş_no)                 DescentSeed     0 = ilk iniş, her Yeniden İniş +1
+│  │  ├─ Sefer(sefer_id)               SeferSeed
+│  │  │  └─ Minute(dakika_no)          MinuteSeed      öldürme, loot, eşya üretimi
+│  │  ├─ Deep(derin_sefer_id)          DeepSeed
+│  │  │  ├─ CreateDeathRandom()                        ölüm zarı (%6)
+│  │  │  ├─ CreateVictimRandom()                       takımdan kim ölür
+│  │  │  └─ Minute(dakika_no)          MinuteSeed      loot
+│  │  └─ Boss(kat_no, oturum_no)       BossSeed
+│  └─ Bark(gün_no)                     BarkSeed        replik seçimi
+├─ Reroll(item_id, reroll_sayısı)      RerollSeed
+└─ Door(gün_no)                        DoorSeed        günlük şablon ve kadro alt sınırı kahramanları
+
+SeasonSeed (sezon başına sunucu sabiti, yalnızca sunucu)
+├─ Raid(hafta_no, ocak_id)             RaidSeed
+└─ Pvp(maç_id)                         PvpSeed
 ```
 
-Bir düzey yalnızca bir altını türetebilir; yanlış düzeyde türetme derlenmez. Testlerdeki sabit değerler
-(test vektörleri) bilerek kodda yazılıdır: üreteç ya da türetme formülü değişirse kırılırlar, çünkü o zaman
-kayıtlı oyunlar ve yeniden oynatmalar da bozulur.
+```csharp
+var rng = kol.Gen(kusak).Descent(inis).Sefer(seferId).Minute(dakika).CreateRandom();
+```
+
+Her dal tek bir fonksiyonla türetilir: `SeedHash.H(üst, SeedTag, params ulong[])`. Önce etiket, sonra
+parametre sayısı, sonra parametreler sırayla SplitMix64 ile karıştırılır; bu yüzden hem parametrelerin
+sırası hem sayısı sonucu değiştirir. Etiketin değeri adının ASCII baytlarıdır (`GEN` = `0x47454E`).
+
+**`KolSeed` istemciye asla gitmez.** Hesap açılınca sunucuda CSPRNG ile üretilir. İstemci kökü bilseydi
+bütün loot'u ve reroll'ları önceden görebilirdi. Bunu kod da zorlar: `KolSeed` ile `SeasonSeed` sınıftır,
+kurucuları ve `Value` alanları `internal`'dır. `InternalsVisibleTo` yalnızca sunucudaki `ErlikBorcu.Domain`'e
+(ve Core testlerine) açıktır. Kökleri yalnızca `ErlikBorcu.Domain.Seeds.RootSeeds` üretir, saklanan
+değerden geri kurar ve saklamak için okur. Unity tarafı kök oluşturamaz. `InternalsVisibleTo` imzasız bir
+adı eşlediği için CI'daki core-dll-sync işi bu listeyi Core kaynağından okur ve `client/` altında aynı adı
+(büyük/küçük harf gözetmeden) taşıyan bir asmdef bulursa kırılır
+(`python3 .github/scripts/check_internals_visible_to.py`). Kökün altındaki seed'ler (örneğin
+`BossSeed`) sunucu gönderirse istemcide `new BossSeed(değer)` ile kurulabilir.
+
+Testlerdeki sabit değerler (test vektörleri) bağımsız bir Python referansından üretildi ve bilerek kodda
+yazılıdır: üreteç, `H` ya da etiketler değişirse kırılırlar, çünkü o zaman kayıtlı oyunlar ve yeniden
+oynatmalar da bozulur.
 
 ## Çalışma akışı
 

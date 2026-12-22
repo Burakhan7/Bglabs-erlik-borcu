@@ -72,6 +72,10 @@ jobs:
       - uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: 8.0.x
+      # Core'un InternalsVisibleTo listesindeki bir adı (harf farkı gözetmeden) taşıyan Unity asmdef'i, kök
+      # seed'lerin internal kurucusuna erişebilirdi. Liste kaynaktan okunur.
+      - name: Unity asmdef adları Core'un internal'larını görmesin
+        run: python3 .github/scripts/check_internals_visible_to.py
       - name: Core'u derle, depodaki Unity DLL'iyle karşılaştır
         run: |
           committed=$(sha256sum "$DLL" | cut -d' ' -f1)
