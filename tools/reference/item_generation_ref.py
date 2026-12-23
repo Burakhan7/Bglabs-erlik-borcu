@@ -98,7 +98,25 @@ def load(path):
     }
 
 
-def generate(pack, layer, rng):
+def roll_affixes(pack, slot, count, rng, excluded=()):
+    """AffixPools.Roll: (affix_id, ham değer) listesi; excluded havuza girmez (reroll'da kilitliler)."""
+    slot_key = [k for k, v in SLOT_KEYS.items() if v == slot][0]
+    pool = [a for a in pack["affixes"] if int(a["nadirlik_agirligi"]) > 0
+            and slot_key in a["izin_verilen_yuvalar"].split("|") and a["id"] not in excluded]
+    rolled = []
+    while len(rolled) < count and pool:
+        r = rng.next_int(sum(int(a["nadirlik_agirligi"]) for a in pool))
+        index = 0
+        while r >= int(pool[index]["nadirlik_agirligi"]):
+            r -= int(pool[index]["nadirlik_agirligi"])
+            index += 1
+        a = pool.pop(index)
+        raw = rng.next_long_inclusive(int(a["deger_min"]) * 10_000, int(a["deger_max"]) * 10_000)
+        rolled.append((a["id"], raw))
+    return rolled
+
+
+def generate_item(pack, layer, rng):
     item_id = rng.next_ulong()
     weights = RARITY_WEIGHTS[int(layer["sira"]) - 1]
     r = rng.next_int(sum(weights))
@@ -123,23 +141,23 @@ def generate(pack, layer, rng):
             base = epics[rng.next_int(len(epics))]
 
     slot = SLOT_KEYS[base["yuva"]] if base else rng.next_int(3)
-    slot_key = [k for k, v in SLOT_KEYS.items() if v == slot][0]
-    pool = [a for a in pack["affixes"] if int(a["nadirlik_agirligi"]) > 0 and slot_key in a["izin_verilen_yuvalar"].split("|")]
-    rolled = []
-    while len(rolled) < AFFIX_COUNT[rarity] and pool:
-        r = rng.next_int(sum(int(a["nadirlik_agirligi"]) for a in pool))
-        index = 0
-        while r >= int(pool[index]["nadirlik_agirligi"]):
-            r -= int(pool[index]["nadirlik_agirligi"])
-            index += 1
-        a = pool.pop(index)
-        raw = rng.next_long_inclusive(int(a["deger_min"]) * 10_000, int(a["deger_max"]) * 10_000)
-        rolled.append(f"{a['id']}={raw}")
+    return {
+        "id": item_id, "rarity": rarity, "slot": slot, "base": base, "ancestor": ancestor, "layer": layer,
+        "affixes": roll_affixes(pack, slot, AFFIX_COUNT[rarity], rng), "rerolls": 0,
+    }
 
+
+def describe(item):
+    base = item["base"]
     return "|".join([
-        f"{item_id:016x}", RARITIES[rarity], SLOTS[slot], base["id"] if base else "-",
-        (base["set_id"] or "-") if base else "-", ancestor, ",".join(rolled),
+        f"{item['id']:016x}", RARITIES[item["rarity"]], SLOTS[item["slot"]], base["id"] if base else "-",
+        (base["set_id"] or "-") if base else "-", item["ancestor"],
+        ",".join(f"{a}={raw}" for a, raw in item["affixes"]),
     ])
+
+
+def generate(pack, layer, rng):
+    return describe(generate_item(pack, layer, rng))
 
 
 # (kat sırası listede, dakika): kol 20261222, kuşak 0, iniş 0, sefer 1. İlk beşi bütün dalları kapsar:

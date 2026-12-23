@@ -79,6 +79,17 @@ namespace ErlikBorcu.Client.Tests
         }
 
         [Test]
+        public void SmokeAnvil_FiresExcessiveRerollOnce_ThenMelts()
+        {
+            var lines = CoreSmokeTest.SmokeAnvil(CoreSmokeTest.LoadContent());
+            Assert.AreEqual(3, lines.Count, string.Join("\n", lines));
+            StringAssert.Contains("21. reroll", lines[0]);
+            StringAssert.Contains("ExcessiveReroll", lines[0]);
+            StringAssert.StartsWith("Örs: 21 reroll", lines[1]);
+            StringAssert.Contains("eşya yok oldu", lines[2]);
+        }
+
+        [Test]
         public void Client_CannotCreateOrReadRootSeeds()
         {
             // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using ErlikBorcu.Core.Content;
-using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
 
 namespace ErlikBorcu.Core.Items
@@ -23,36 +22,19 @@ namespace ErlikBorcu.Core.Items
     /// </summary>
     public sealed class ItemGenerator
     {
-        private static readonly ItemSlot[] Slots = { ItemSlot.Weapon, ItemSlot.Armor, ItemSlot.Ring };
+        private static readonly ItemSlot[] Slots = AffixPools.Slots;
 
         private readonly ContentPack _pack;
-        private readonly Dictionary<ItemSlot, List<Affix>> _affixesBySlot = new Dictionary<ItemSlot, List<Affix>>();
+        private readonly AffixPools _affixes;
         private readonly Dictionary<GlossaryId, List<Item>> _epicByAncestor = new Dictionary<GlossaryId, List<Item>>();
 
         public ItemGenerator(ContentPack pack)
         {
             _pack = pack ?? throw new ArgumentNullException(nameof(pack));
             Sets = SetCatalog.FromContent(pack);
+            _affixes = new AffixPools(pack);
 
-            foreach (var slot in Slots)
-            {
-                _affixesBySlot.Add(slot, new List<Affix>());
-            }
-
-            // pack.Affixes ve pack.Items kimliğe göre sıralı: havuzlar da sıralı kalır.
-            foreach (var affix in pack.Affixes)
-            {
-                if (affix.RarityWeight <= 0)
-                {
-                    continue; // ağırlığı 0 olan affix çıkmaz
-                }
-
-                foreach (var slot in affix.AllowedSlots)
-                {
-                    _affixesBySlot[slot].Add(affix);
-                }
-            }
-
+            // pack.Items kimliğe göre sıralı: adaylar da sıralı kalır.
             foreach (var item in pack.Items)
             {
                 if (item.Rarity == Rarity.Epic && !item.SetId.HasValue && item.TraceAncestor != null)
@@ -112,7 +94,7 @@ namespace ErlikBorcu.Core.Items
             }
 
             var slot = baseItem?.Slot ?? Slots[rng.NextInt(Slots.Length)];
-            var affixes = RollAffixes(slot, ItemBalance.AffixCount(rarity), rng);
+            var affixes = _affixes.Roll(slot, ItemBalance.AffixCount(rarity), rng);
 
             return ItemInstance.Create(id, layer.Id, baseItem, slot, rarity, affixes, ItemTrace.FromAncestor(ancestor.Id), baseItem?.SetId);
         }
@@ -138,35 +120,6 @@ namespace ErlikBorcu.Core.Items
             }
 
             throw new InvalidOperationException("Nadirlik ağırlıkları tutarsız.");
-        }
-
-        private List<RolledAffix> RollAffixes(ItemSlot slot, int count, XorShift128Plus rng)
-        {
-            var pool = new List<Affix>(_affixesBySlot[slot]);
-            var rolled = new List<RolledAffix>(count);
-            while (rolled.Count < count && pool.Count > 0)
-            {
-                var total = 0;
-                foreach (var affix in pool)
-                {
-                    total = checked(total + affix.RarityWeight);
-                }
-
-                var r = rng.NextInt(total);
-                var index = 0;
-                while (r >= pool[index].RarityWeight)
-                {
-                    r -= pool[index].RarityWeight;
-                    index++;
-                }
-
-                var chosen = pool[index];
-                pool.RemoveAt(index); // aynı affix iki kez çıkmaz
-                var raw = rng.NextLongInclusive(chosen.ValueMin.Raw, chosen.ValueMax.Raw);
-                rolled.Add(new RolledAffix(chosen, Fixed.FromRaw(raw)));
-            }
-
-            return rolled;
         }
     }
 }
