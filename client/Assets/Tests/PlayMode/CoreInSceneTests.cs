@@ -20,6 +20,8 @@ namespace ErlikBorcu.Client.Tests
             Assert.IsTrue(smokeTest.Passed, smokeTest.Message);
             StringAssert.Contains("İçerik ", smokeTest.Message);
             Assert.AreEqual(3, smokeTest.Message.Split('\n').Count(l => l.StartsWith("Eşya ")), smokeTest.Message);
+            StringAssert.Contains("ExcessiveReroll", smokeTest.Message);
+            StringAssert.Contains("eritildi", smokeTest.Message);
         }
     }
 }
