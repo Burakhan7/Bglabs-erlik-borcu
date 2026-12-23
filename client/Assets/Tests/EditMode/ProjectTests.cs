@@ -65,6 +65,20 @@ namespace ErlikBorcu.Client.Tests
         }
 
         [Test]
+        public void SmokeItems_AreThreeDeterministicItemsWithRarityAndAffixes()
+        {
+            var pack = CoreSmokeTest.LoadContent();
+            var first = CoreSmokeTest.SmokeItems(pack);
+            Assert.AreEqual(3, first.Count);
+            CollectionAssert.AreEqual(first, CoreSmokeTest.SmokeItems(CoreSmokeTest.LoadContent()));
+            foreach (var line in first)
+            {
+                StringAssert.StartsWith("Eşya ", line);
+                Assert.IsTrue(System.Enum.GetNames(typeof(ErlikBorcu.Core.Content.Rarity)).Any(r => line.Contains(" " + r + " ")), line);
+            }
+        }
+
+        [Test]
         public void Client_CannotCreateOrReadRootSeeds()
         {
             // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.

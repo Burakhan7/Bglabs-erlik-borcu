@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using ErlikBorcu.Core.Content;
+using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
 using ErlikBorcu.Core.Stats;
@@ -10,7 +13,8 @@ namespace ErlikBorcu.Client
     /// <summary>
     /// Test sahnelerinde ErlikBorcu.Core DLL'ini çağırır; sonucu referans değerleriyle (xorshift128+, sabit
     /// nokta, stat sırası) karşılaştırıp ekrana ve konsola yazar. IL2CPP build'inde de aynı değerleri vermelidir.
-    /// Ardından içerik paketini (Resources/Content/content.json) yükler ve tabloların satır sayısını yazar.
+    /// Ardından içerik paketini (Resources/Content/content.json) yükler, tabloların satır sayısını yazar ve
+    /// paketten sabit RNG'lerle 3 eşya üretip nadirliklerini ve affix'lerini yazar.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
@@ -44,6 +48,35 @@ namespace ErlikBorcu.Client
         public static string ContentSummary(ContentPack pack) =>
             $"İçerik {pack.ContentVersion}: {pack.Items.Count} eşya, {pack.Affixes.Count} affix, {pack.Layers.Count} kat, " +
             $"{pack.Bosses.Count} boss, {pack.Heroes.Count} kahraman, {pack.Barks.Count} replik, {pack.Glossary.Count} sözlük";
+
+        /// <summary>
+        /// Duman testindeki eşyaların RNG seed'leri. İstemci seed türetmez; burada yalnızca sabit değerler.
+        /// Bugünkü içerikle Kat 1'de Rare, Kat 2'de Wrought, Kat 3'te Epic eşya verirler (hepsi affix'li).
+        /// </summary>
+        public static readonly ulong[] SmokeItemSeeds = { 15UL, 3UL, 18UL };
+
+        /// <summary>Her seed için ilk kattan başlayarak sırayla bir kattan bir eşya üretir; satır başına bir eşya.</summary>
+        public static IReadOnlyList<string> SmokeItems(ContentPack pack)
+        {
+            var generator = new ItemGenerator(pack);
+            var lines = new List<string>();
+            for (var i = 0; i < SmokeItemSeeds.Length; i++)
+            {
+                var layer = pack.Layers[i % pack.Layers.Count];
+                lines.Add(DescribeItem(generator.Generate(layer, new XorShift128Plus(SmokeItemSeeds[i]))));
+            }
+
+            return lines;
+        }
+
+        public static string DescribeItem(ItemInstance item)
+        {
+            var affixes = item.Affixes.Count == 0
+                ? "affix yok"
+                : string.Join(", ", item.Affixes.Select(a => $"{a.Affix.Name} {a.Affix.Stat} +{a.Value * Fixed.FromInt(100)}%"));
+            var name = item.BaseItem?.Name ?? item.Slot.ToString();
+            return $"Eşya {item.Id}: {item.Rarity} {name} ({item.SourceLayer}) — {affixes}";
+        }
 
         public static bool CoreMatchesReference()
         {
@@ -90,7 +123,12 @@ namespace ErlikBorcu.Client
 
             try
             {
-                Message += "\n" + ContentSummary(LoadContent());
+                var pack = LoadContent();
+                Message += "\n" + ContentSummary(pack);
+                foreach (var line in SmokeItems(pack))
+                {
+                    Message += "\n" + line;
+                }
             }
             catch (Exception e) when (e is ContentPackException)
             {

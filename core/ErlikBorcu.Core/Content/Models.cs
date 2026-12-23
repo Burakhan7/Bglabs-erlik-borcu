@@ -11,7 +11,7 @@ namespace ErlikBorcu.Core.Content
     public enum Rarity
     {
         Common = 0,
-        Crafted = 1,
+        Wrought = 1,
         Rare = 2,
         Epic = 3,
         Ancestral = 4,

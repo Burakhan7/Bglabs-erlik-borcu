@@ -218,6 +218,21 @@ public class ContentPackTests
         Assert.Contains("ata, destan, islenmis, nadir, siradan", e.Message);
     }
 
+    [Fact]
+    public void Rarity_UsesTheApprovedNamesInOrder()
+    {
+        // Onaylı ad listesi: İşlenmiş = Wrought. Sayısal değerler kayıtlı veride kullanılır, değişmez.
+        Assert.Equal(new[] { "Common", "Wrought", "Rare", "Epic", "Ancestral" }, Enum.GetNames(typeof(Rarity)));
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, Enum.GetValues(typeof(Rarity)).Cast<int>().ToArray());
+
+        var keys = new[] { ("siradan", Rarity.Common), ("islenmis", Rarity.Wrought), ("nadir", Rarity.Rare), ("destan", Rarity.Epic), ("ata", Rarity.Ancestral) };
+        foreach (var (key, rarity) in keys)
+        {
+            var pack = ContentPack.Load(Mutate(j => j["tables"]!["esyalar"]![2]!["nadirlik"] = key));
+            Assert.Equal(rarity, pack.GetItem(new ItemId((string)JsonNode.Parse(RealJson)!["tables"]!["esyalar"]![2]!["id"]!)).Rarity);
+        }
+    }
+
     [Theory]
     [InlineData("affixler", "rol", "zeka")]
     [InlineData("affixler", "izin_verilen_yuvalar", "silah|kalkan")]

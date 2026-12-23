@@ -22,7 +22,7 @@ namespace ErlikBorcu.Core.Content
 
         // CSV'deki Türkçe anahtarlar → kod değerleri.
         private static readonly Dictionary<string, Rarity> RarityKeys = Map(
-            ("siradan", Rarity.Common), ("islenmis", Rarity.Crafted), ("nadir", Rarity.Rare),
+            ("siradan", Rarity.Common), ("islenmis", Rarity.Wrought), ("nadir", Rarity.Rare),
             ("destan", Rarity.Epic), ("ata", Rarity.Ancestral));
 
         private static readonly Dictionary<string, ItemSlot> SlotKeys = Map(

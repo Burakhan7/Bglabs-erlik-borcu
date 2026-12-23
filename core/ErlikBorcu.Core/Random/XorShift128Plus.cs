@@ -83,6 +83,25 @@ namespace ErlikBorcu.Core.Random
             return (int)(minInclusive + (long)NextBelow(range));
         }
 
+        /// <summary>
+        /// <b>Kapalı</b> aralıkta, [minInclusive, maxInclusive], modulo yanlılığı olmayan tamsayı; iki uç da
+        /// çıkabilir. Aralık 64 bitin tamamıysa tek çekiş doğrudan kullanılır. Reddetme yöntemi
+        /// <see cref="NextInt(int, int)"/> ile aynıdır.
+        /// </summary>
+        public long NextLongInclusive(long minInclusive, long maxInclusive)
+        {
+            if (maxInclusive < minInclusive)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxInclusive), "maxInclusive, minInclusive'den küçük olamaz.");
+            }
+
+            unchecked
+            {
+                ulong range = (ulong)(maxInclusive - minInclusive) + 1UL;
+                return range == 0 ? (long)NextULong() : (long)((ulong)minInclusive + NextBelow(range));
+            }
+        }
+
         /// <summary>Yazı tura: en üst bit.</summary>
         public bool NextBool() => (NextULong() >> 63) != 0;
 
