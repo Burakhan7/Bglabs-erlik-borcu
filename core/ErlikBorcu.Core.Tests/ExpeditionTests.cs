@@ -19,17 +19,17 @@ public class ExpeditionTests
 
     private static SeferSeed Sefer(ulong n) => Kol.Gen(0).Descent(0).Sefer(n);
 
-    private static ItemInstance Drop(int layer, ulong minute) =>
+    internal static ItemInstance Drop(int layer, ulong minute) =>
         new ItemGenerator(P).Generate(P.Layers[layer], Sefer(1).Minute(minute).CreateRandom());
 
-    private static ExpeditionMember Member(int hero, HeroClass c, bool injured = false, params ItemInstance[] items) =>
+    internal static ExpeditionMember Member(int hero, HeroClass c, bool injured = false, params ItemInstance[] items) =>
         new(new HeroId($"hero_{hero:D4}"), c, items, injured);
 
     private static ExpeditionPlan Plan(int layer, int minutes, ulong sefer, params ExpeditionMember[] team) =>
         new(P, P.Layers[layer], team, minutes, Depth.Zero, Sefer(sefer), Fixed.One);
 
     /// <summary>tools/reference/expedition_ref.py'nin satır biçimi.</summary>
-    private static string Line(ExpeditionState s)
+    internal static string Line(ExpeditionState s)
     {
         var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             string.Join("\n", s.Loot.Select(ItemGeneratorTests.Describe))))).ToLowerInvariant()[..16];
@@ -83,7 +83,7 @@ public class ExpeditionTests
     }
 
     private static ExpeditionPlan WithDepth(ExpeditionPlan p, int basisPoints) =>
-        new(p.Pack, p.Layer, p.Team, p.DurationMinutes, Depth.FromBasisPoints(basisPoints), p.Seed, p.EmberMultiplier);
+        new(p.Pack, p.Layer, p.Team, p.DurationMinutes, Depth.FromBasisPoints(basisPoints), p.Seed!.Value, p.EmberMultiplier);
 
     // ---- Determinizm ----
 
