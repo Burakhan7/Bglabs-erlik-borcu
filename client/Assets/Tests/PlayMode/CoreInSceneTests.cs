@@ -25,6 +25,7 @@ namespace ErlikBorcu.Client.Tests
             StringAssert.Contains("kormos", smokeTest.Message);
             StringAssert.Contains("kalan bütçe 1080 dk", smokeTest.Message);
             StringAssert.Contains("Derin sefer: 20 sefer, ", smokeTest.Message);
+            StringAssert.Contains("Boss Goldblack: ", smokeTest.Message);
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ErlikBorcu.Core.Anvil;
+using ErlikBorcu.Core.Combat;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Expeditions;
 using ErlikBorcu.Core.Expeditions.DailyBudget;
@@ -22,7 +23,8 @@ namespace ErlikBorcu.Client
     /// 21 kez reroll edip olayı ve son affix'leri, sonra eritip kor miktarını yazar. En sonda içerikteki kahramanlarla
     /// 30 dakikalık bir sıradan sefer koşup öldürme, loot sayısı, kor ve derinliği yazar; ardından bir kuyruğa 3 Yol
     /// Tütsüsü kullanıp kalan günlük bütçeyi yazar. Sonra aynı takımla art arda 20 derin sefer (her biri elle başlatılıp
-    /// 120 dakika sonra toplanır) koşup ölüm sayısını ve toplam loot'u yazar.
+    /// 120 dakika sonra toplanır) koşup ölüm sayısını ve toplam loot'u yazar. En sonda Goldblack'e karşı otomatik bir
+    /// boss savaşı oynayıp kaydı yeniden oynatır; tur sayısını, sonucu ve hash'i yazar.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
@@ -204,6 +206,28 @@ namespace ErlikBorcu.Client
                    $"kuyruk bütçesi {board.Queues[0].BudgetRemaining(SmokeQueueUtcSeconds)} dk";
         }
 
+        /// <summary>
+        /// Goldblack'e (Kat 1 boss'u) karşı içerikteki kahramanlarla otomatik boss savaşı. Otomatik oyuncu girdi kaydı
+        /// üretir, kayıt yeniden oynatıcıdan geçer (F2-06'da sunucunun yapacağı gibi). boss_seed sunucudadır; burada
+        /// sabit bir değer: BossSeed(2026).
+        /// </summary>
+        public static string SmokeBoss(ContentPack pack)
+        {
+            var boss = BattleBalance.For(pack.Bosses[0]);
+            var initial = BattleState.Create(boss, SmokeExpedition(pack).Plan.Team, Fixed.One);
+            var seed = new BossSeed(2026UL);
+            var log = AutoPlayer.Play(seed, initial);
+            var replay = BattleReplay.Run(seed, initial, BattleLog.Decode(BattleLog.Encode(log)));
+            if (!replay.IsValid)
+            {
+                return $"Boss {boss.Name}: kayıt reddedildi ({replay.Error} @{replay.ErrorIndex})";
+            }
+
+            var result = replay.Result;
+            return $"Boss {boss.Name}: {result.Outcome}, {result.Rounds} tur, {log.Count} girdi, " +
+                   $"ayakta {result.Survivors.Count}/{initial.Heroes.Count}, hash {result.Hash.Substring(0, 16)}";
+        }
+
         public static string DescribeItem(ItemInstance item)
         {
             var affixes = item.Affixes.Count == 0
@@ -260,7 +284,7 @@ namespace ErlikBorcu.Client
             {
                 var pack = LoadContent();
                 Message += "\n" + ContentSummary(pack);
-                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))).Concat(SmokeIncense(pack)).Append(SmokeDeep(pack)))
+                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))).Concat(SmokeIncense(pack)).Append(SmokeDeep(pack)).Append(SmokeBoss(pack)))
                 {
                     Message += "\n" + line;
                 }

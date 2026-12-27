@@ -130,6 +130,18 @@ namespace ErlikBorcu.Client.Tests
         }
 
         [Test]
+        public void SmokeBoss_AutoBattleAgainstGoldblack_ReplaysDeterministically()
+        {
+            var pack = CoreSmokeTest.LoadContent();
+            var line = CoreSmokeTest.SmokeBoss(pack);
+            StringAssert.StartsWith("Boss Goldblack: ", line);
+            StringAssert.Contains(" tur, ", line);
+            StringAssert.Contains("hash ", line);
+            StringAssert.DoesNotContain("reddedildi", line);
+            Assert.AreEqual(line, CoreSmokeTest.SmokeBoss(pack));
+        }
+
+        [Test]
         public void Client_CannotCreateOrReadRootSeeds()
         {
             // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.
