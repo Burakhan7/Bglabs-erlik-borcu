@@ -4,6 +4,7 @@ using System.Linq;
 using ErlikBorcu.Core.Anvil;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Expeditions;
+using ErlikBorcu.Core.Expeditions.DailyBudget;
 using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
@@ -18,7 +19,8 @@ namespace ErlikBorcu.Client
     /// Ardından içerik paketini (Resources/Content/content.json) yükler, tabloların satır sayısını yazar ve
     /// paketten sabit RNG'lerle 3 eşya üretip nadirliklerini ve affix'lerini yazar. Son olarak bir eşyayı Kara Örs'te
     /// 21 kez reroll edip olayı ve son affix'leri, sonra eritip kor miktarını yazar. En sonda içerikteki kahramanlarla
-    /// 30 dakikalık bir sıradan sefer koşup öldürme, loot sayısı, kor ve derinliği yazar.
+    /// 30 dakikalık bir sıradan sefer koşup öldürme, loot sayısı, kor ve derinliği yazar; ardından bir kuyruğa 3 Yol
+    /// Tütsüsü kullanıp kalan günlük bütçeyi yazar.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
@@ -129,6 +131,32 @@ namespace ErlikBorcu.Client
             $"{state.Loot.Count} loot, {state.Embers} kor, derinlik {state.Depth}" +
             (state.IsDefeated ? ", yenilgi" : "") + (state.BossGateOpen ? ", boss kapısı açık" : "");
 
+        /// <summary>
+        /// Duman testindeki kuyruğun saati: 2026-12-28 08:00 TR (05:00 UTC), Unix UTC saniye. Gerçek saat sunucudan
+        /// gelir (cihaz saati kullanılmaz); burada sabit bir an.
+        /// </summary>
+        public const long SmokeQueueUtcSeconds = 1798434000L;
+
+        /// <summary>Kuyrukta duman seferini başlatır, aynı anda 3 tütsü kullanır, sonuçları ve kalan bütçeyi yazar.</summary>
+        public static IReadOnlyList<string> SmokeIncense(ContentPack pack)
+        {
+            var plan = SmokeExpedition(pack).Plan;
+            var longPlan = new ExpeditionPlan(pack, plan.Layer, plan.Team, 24 * 60, Depth.Zero, plan.Seed, Fixed.One);
+            var now = SmokeQueueUtcSeconds;
+            var queue = ExpeditionQueue.Create(now).Start(longPlan, now, false);
+            var lines = new List<string>();
+            for (var i = 0; i < 3; i++)
+            {
+                var result = queue.UseIncense(now, false);
+                queue = result.Queue;
+                lines.Add($"Tütsü {i + 1}: {result.Status}, {result.MinutesCompleted} dk");
+            }
+
+            lines.Add($"Kuyruk: {GameDay.FromUtcSeconds(now)}, sefer {queue.Expedition!.MinutesElapsed} dk, " +
+                      $"kalan bütçe {queue.BudgetRemaining(now)} dk");
+            return lines;
+        }
+
         public static string DescribeItem(ItemInstance item)
         {
             var affixes = item.Affixes.Count == 0
@@ -185,7 +213,7 @@ namespace ErlikBorcu.Client
             {
                 var pack = LoadContent();
                 Message += "\n" + ContentSummary(pack);
-                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))))
+                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))).Concat(SmokeIncense(pack)))
                 {
                     Message += "\n" + line;
                 }
