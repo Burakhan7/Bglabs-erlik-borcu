@@ -14,6 +14,14 @@
   </PropertyGroup>
 
   <!--
+    Determinizm senaryo setinin içerik paketi (F1-11): test paketi DLL'e gömülür, böylece .NET, IL2CPP oyuncusu ve
+    Android aynı veriyle koşar. Paket değişirse core/determinism/golden.txt da bilinçli olarak güncellenir.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="../ErlikBorcu.Core.Tests/TestData/item-pack.json" LogicalName="ErlikBorcu.Core.Determinism.scenario-pack.json" />
+  </ItemGroup>
+
+  <!--
     DLL'i Unity istemcisine kopyalar. Yalnızca açıkça istendiğinde çalışır:
       dotnet build core/ErlikBorcu.Core -c Release -p:SyncUnity=true
     Commit kimliği ve yerel yollar DLL'e gömülmez; aynı kaynak gereksiz fark üretmez.

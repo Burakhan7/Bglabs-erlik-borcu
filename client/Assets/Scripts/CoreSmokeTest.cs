@@ -336,10 +336,25 @@ namespace ErlikBorcu.Client
             }
         }
 
+        /// <summary>Geliştirici düğmesi: F1-11 determinizm setini koşar; hash ekrana ve logcat'e (DETERMINISM_HASH=) yazılır.</summary>
+        public string RunDeterminism()
+        {
+            var line = DeterminismRunner.Run(out _);
+            Message += "\n" + line;
+            Debug.Log(line, this);
+            return line;
+        }
+
         private void OnGUI()
         {
             var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 30), wordWrap = true };
-            GUI.Label(new Rect(16, 16, Screen.width - 32, Screen.height / 2f), Message, style);
+            GUI.Label(new Rect(16, 16, Screen.width - 32, Screen.height * 0.75f), Message, style);
+            var button = new GUIStyle(GUI.skin.button) { fontSize = style.fontSize };
+            var height = Mathf.Max(48, Screen.height / 14f);
+            if (GUI.Button(new Rect(16, Screen.height - height - 16, Screen.width - 32, height), "Determinizm testi (1000 senaryo)", button))
+            {
+                RunDeterminism();
+            }
         }
     }
 }

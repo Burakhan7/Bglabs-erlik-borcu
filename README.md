@@ -189,9 +189,10 @@ Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `
 | `build-test` | Üstteki ikisi geçtiyse geçer (branch korumasındaki zorunlu kontrol) | Her PR, `main`'e push |
 | `unity-gate` | Unity işleri koşsun mu, karar verir | Her PR, `main`'e push |
 | `unity-test` | EditMode ve PlayMode testleri | PR'da `client/`, `core/` veya `unity.yml` değişince; `main`'e push |
-| `unity-build` | Android APK ve Windows EXE; çıktılar 7 gün saklanır | `unity-test` ile aynı |
+| `unity-build` | Android APK, Windows EXE ve Linux IL2CPP oyuncusu (determinizm karşılaştırması); çıktılar 7 gün saklanır | `unity-test` ile aynı |
 
-Çıktılar: Actions > ilgili `unity` çalışması > Artifacts (`BlackAnvil-Android`, `BlackAnvil-StandaloneWindows64`).
+Çıktılar: Actions > ilgili `unity` çalışması > Artifacts (`BlackAnvil-Android`, `BlackAnvil-StandaloneWindows64`,
+`BlackAnvil-StandaloneLinux64`, `determinism-il2cpp`).
 
 ### Unity lisansını ekle (bir kez)
 
@@ -503,6 +504,32 @@ Sıra tabanlıdır. PC'de oyuncu elle, mobilde otomatik oyuncu oynar; ikisi de a
     boss savaşını etkiler. Güven 0'da hiçbir şey değişmez.
 
 Test vektörü `tools/reference/lineage_ref.py`'den gelir (`TestData/lineage-vector.txt`).
+
+### Determinizm testi (ErlikBorcu.Core.Determinism)
+
+`DeterminismSuite` sabit kök seed'den 1 000 simülasyon koşar: sıradan ve derin sefer, boss savaşı (otomatik oyuncu ve
+yeniden oynatıcı), eşya üretimi, reroll ve eritme, günlük bütçe ve tütsü, Karalık ve güven olay dizileri. İçerik,
+Core'a gömülü test paketidir; oyunun gerçek içeriği değişince hash değişmez.
+
+- **Kanonik kayıt:** `NNNN|Tür|yük`, UTF-8. Tamsayılar ondalık, mantıksal değerler 0/1, yok değer `-`.
+  - Set hash'i, her kaydın sonuna `\n` eklenip birleştirilmesinin Core SHA-256'sıdır.
+- **Altın dosya:** `core/determinism/golden.txt`; set hash'i ve senaryo başına 16 haneli özet.
+  - .NET testi (`DeterminismSuiteTests`) farkta ilk farklı senaryonun numarasını ve türünü yazar.
+  - Kurallar ya da set bilinçli değişirse dosya yeniden üretilir:
+    `ERLIK_WRITE_GOLDEN=1 dotnet test core/ErlikBorcu.Core.Tests --filter DeterminismSuiteTests`.
+    Neden değiştiği PR açıklamasına yazılır.
+- **IL2CPP (CI):** `unity-build`'in Linux işi IL2CPP oyuncusunu derler ve
+  `-batchmode -nographics -determinism` ile koşar; hash altın hash'ten farklıysa iş kırılır.
+- **Python:** `tools/reference/determinism_ref.py` 150 senaryoluk alt kümenin hash'ini bağımsız hesaplar; CI karşılaştırır.
+
+**Telefonda doğrulama (Android, elle):**
+
+1. `unity-build`'in `BlackAnvil-Android` APK'sını kur ve oyunu aç.
+2. Ekranın altındaki **Determinizm testi (1000 senaryo)** düğmesine bas. Birkaç saniye sonra ekrana
+   `Determinizm: 1000 senaryo, … ms, hash <64 hane>` satırı düşer.
+3. Aynı hash logcat'te de görünür: `adb logcat -s Unity | grep DETERMINISM_HASH=`.
+4. Hash'i `core/determinism/golden.txt`'teki `suite` satırıyla karşılaştır. Aynıysa telefon da sunucuyla aynı sonucu
+   üretiyor demektir; farklıysa PR'a hash'i ve cihaz modelini yaz.
 
 ## Çalışma akışı
 

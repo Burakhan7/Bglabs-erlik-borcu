@@ -1,5 +1,7 @@
 using System.Collections;
+using System.IO;
 using System.Linq;
+using ErlikBorcu.Core.Determinism;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -27,6 +29,24 @@ namespace ErlikBorcu.Client.Tests
             StringAssert.Contains("Derin sefer: 20 sefer, ", smokeTest.Message);
             StringAssert.Contains("Boss Goldblack: ", smokeTest.Message);
             StringAssert.Contains("Karalık kademesi: Erlik", smokeTest.Message);
+        }
+
+        /// <summary>F1-11: geliştirici düğmesinin koştuğu set, Unity'nin Mono'sunda da altın hash'i verir.</summary>
+        [UnityTest]
+        public IEnumerator DeterminismButton_MatchesGolden()
+        {
+            yield return SceneManager.LoadSceneAsync("TestPortrait");
+            yield return null;
+
+            var smokeTest = Object.FindAnyObjectByType<CoreSmokeTest>();
+            var line = smokeTest.RunDeterminism();
+            StringAssert.Contains("Determinizm: 1000 senaryo", smokeTest.Message);
+
+            DeterminismRunner.Run(out var report);
+            var golden = File.ReadAllText(Path.Combine(Application.dataPath, "..", "..", "core", "determinism", "golden.txt"));
+            var mismatch = report.CompareTo(golden);
+            Assert.IsNull(mismatch, mismatch?.ToString());
+            StringAssert.Contains("hash " + report.Hash, line);
         }
     }
 }
