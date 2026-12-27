@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ErlikBorcu.Core.Anvil;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Numerics;
@@ -14,7 +15,8 @@ namespace ErlikBorcu.Client
     /// Test sahnelerinde ErlikBorcu.Core DLL'ini çağırır; sonucu referans değerleriyle (xorshift128+, sabit
     /// nokta, stat sırası) karşılaştırıp ekrana ve konsola yazar. IL2CPP build'inde de aynı değerleri vermelidir.
     /// Ardından içerik paketini (Resources/Content/content.json) yükler, tabloların satır sayısını yazar ve
-    /// paketten sabit RNG'lerle 3 eşya üretip nadirliklerini ve affix'lerini yazar.
+    /// paketten sabit RNG'lerle 3 eşya üretip nadirliklerini ve affix'lerini yazar. Son olarak bir eşyayı Kara Örs'te
+    /// 21 kez reroll edip olayı ve son affix'leri, sonra eritip kor miktarını yazar.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
@@ -66,6 +68,38 @@ namespace ErlikBorcu.Client
                 lines.Add(DescribeItem(generator.Generate(layer, new XorShift128Plus(SmokeItemSeeds[i]))));
             }
 
+            return lines;
+        }
+
+        /// <summary>Reroll duman testinin sayısı: 21. reroll Karalık olayını (ExcessiveReroll) üretir.</summary>
+        public const int SmokeRerolls = BlackAnvil.ExcessiveRerollThreshold + 1;
+
+        /// <summary>
+        /// Üçüncü duman eşyasını <see cref="SmokeRerolls"/> kez reroll eder, sonra eritir. Gerçek reroll_seed
+        /// sunucudadır (kol_seed istemcide yok); burada yaprak yerine sabit değerler: RerollSeed(1000 + sayaç).
+        /// </summary>
+        public static IReadOnlyList<string> SmokeAnvil(ContentPack pack)
+        {
+            var layer = pack.Layers[(SmokeItemSeeds.Length - 1) % pack.Layers.Count];
+            var item = new ItemGenerator(pack).Generate(layer, new XorShift128Plus(SmokeItemSeeds[SmokeItemSeeds.Length - 1]));
+            var anvil = new BlackAnvil(pack);
+            var lines = new List<string>();
+            long cost = 0;
+            for (var i = 0; i < SmokeRerolls; i++)
+            {
+                var result = anvil.Reroll(item, new RerollSeed(1000UL + (ulong)item.RerollCount).CreateRandom());
+                cost += result.Cost;
+                foreach (var e in result.Events)
+                {
+                    lines.Add($"Örs: {result.Item.RerollCount}. reroll → olay {e.Kind}");
+                }
+
+                item = result.Item;
+            }
+
+            lines.Add($"Örs: {item.RerollCount} reroll ({cost} kor) sonrası {DescribeItem(item)}");
+            var melt = anvil.Melt(item);
+            lines.Add($"Örs: eritildi, {melt.Embers} kor{(melt.ItemDestroyed ? ", eşya yok oldu" : "")}");
             return lines;
         }
 
@@ -125,7 +159,7 @@ namespace ErlikBorcu.Client
             {
                 var pack = LoadContent();
                 Message += "\n" + ContentSummary(pack);
-                foreach (var line in SmokeItems(pack))
+                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)))
                 {
                     Message += "\n" + line;
                 }

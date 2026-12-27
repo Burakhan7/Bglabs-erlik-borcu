@@ -331,6 +331,33 @@ Affix'ler stat'a `Percent` değiştiricisi olarak katılır (`ToModifiers()`), a
 `ItemBalance`'taki nadirlik ağırlıkları ve affix sayıları yer tutucudur (denge değeri, F1-12'de ayarlanacak).
 Testler, gerçek içerikten bağımsız olarak `core/ErlikBorcu.Core.Tests/TestData/item-pack.json` ile kurulur.
 
+### Kara Örs (ErlikBorcu.Core.Anvil)
+
+`new BlackAnvil(paket)` eritme ve reroll yapar. İşlemler saftır: girdi eşya değişmez. Örs kor bakiyesine ve
+Karalığa dokunmaz; sonucu döner, uygulamak sunucunun işidir (F2-05). Ak Örs aynı kuralları kullanır.
+
+- **Eritme:** `Melt(eşya)` bir `MeltResult` döner: verilen kor (`Embers`) ve eşyanın yok olduğu bilgisi.
+  - Kor miktarı eşyanın düştüğü kata ve nadirliğine göre `AnvilBalance`'tan gelir.
+  - Her eşya eritilebilir: Heirloom, set parçası ve okunmamış izli eşya dahil. Örs Kalfası'nın sınırları ayrıdır
+    (`JourneymanMayMelt`).
+  - Eşya eritmek Karalığı değiştirmez, bu yüzden olay üretilmez. Ölen kahramanı eritmek F1-10 ve F2-04'te.
+- **Reroll ("kaderi dövmek"):** `Reroll(eşya, rng, kilitliAffixler)` bir `RerollResult` döner: yeni eşya, kor bedeli
+  ve olaylar.
+  - Affix'ler ve değerleri, eşya üretimindeki çekişle (F1-04) yeniden çekilir. Nadirlik, taban eşya, yuva, kimlik,
+    izler ve Heirloom işareti aynı kalır.
+  - `ItemInstance.RerollCount` her reroll'da +1 olur.
+  - RNG seed türetilmeden verilir; sunucuda `kol.Reroll(eşya.Id.Value, (ulong)eşya.RerollCount).CreateRandom()`.
+    Sayaç ilerlemedikçe aynı yaprak aynı sonucu verir, yani uygulamayı kapatıp açmak sonucu değiştirmez.
+  - Kilitli affix (ileride Kırık Kalıp) değeriyle ve yerinde kalır ve havuza girmez. Şimdilik liste hep boş gelir.
+  - Common eşyanın affix'i yoktur, reroll edilemez (`CanReroll`).
+- **Karalık olayı:** Bir eşyanın 21. reroll'u bir kez `ExcessiveReroll` olayı üretir (kanon: 20'den fazla reroll,
+  eşya başına bir kez). Delta (+1) F1-10'da.
+- **Kuşak sayacı:** `GenerationRerolls` kuşak boyunca yapılan toplam reroll'u sayar. `ExceedsFatesmithThreshold`
+  500'ü aşınca doğru olur (kanon: o kuşağın eski Erlik'i Kat 4'e iner).
+
+`AnvilBalance`'taki eritme koru ve reroll bedeli yer tutucudur (denge değeri, F1-12'de ayarlanacak). Test vektörleri
+`tools/reference/anvil_ref.py`'den gelir.
+
 ## Çalışma akışı
 
 - `main` korumalıdır: doğrudan push yoktur; her değişiklik PR ile ve CI kontrolü geçtikten sonra girer.

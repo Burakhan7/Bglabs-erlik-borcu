@@ -137,7 +137,7 @@ namespace ErlikBorcu.Core.Items
     public sealed class ItemInstance
     {
         private ItemInstance(ItemInstanceId id, LayerId sourceLayer, Item? baseItem, ItemSlot slot, Rarity rarity,
-            IReadOnlyList<RolledAffix> affixes, IReadOnlyList<ItemTrace> traces, SetId? setId, bool isHeirloom)
+            IReadOnlyList<RolledAffix> affixes, IReadOnlyList<ItemTrace> traces, SetId? setId, bool isHeirloom, int rerollCount)
         {
             Id = id;
             SourceLayer = sourceLayer;
@@ -148,6 +148,7 @@ namespace ErlikBorcu.Core.Items
             Traces = traces;
             SetId = setId;
             IsHeirloom = isHeirloom;
+            RerollCount = rerollCount;
         }
 
         public ItemInstanceId Id { get; }
@@ -173,6 +174,12 @@ namespace ErlikBorcu.Core.Items
 
         public bool IsHeirloom { get; }
 
+        /// <summary>
+        /// Bu eşyaya şimdiye kadar yapılmış reroll sayısı; yeni eşyada 0, her reroll'da +1. Bir sonraki reroll'un
+        /// RNG'si bu değerle türetilir: reroll_seed = H(kol_seed, REROLL, item_id, RerollCount).
+        /// </summary>
+        public int RerollCount { get; }
+
         /// <summary>Ata seti parçası mı (giyme etkisi F1-10'da).</summary>
         public bool IsSetPiece => SetId.HasValue;
 
@@ -196,7 +203,7 @@ namespace ErlikBorcu.Core.Items
 
         internal static ItemInstance Create(ItemInstanceId id, LayerId sourceLayer, Item? baseItem, ItemSlot slot, Rarity rarity,
             List<RolledAffix> affixes, ItemTrace origin, SetId? setId) =>
-            new ItemInstance(id, sourceLayer, baseItem, slot, rarity, affixes.AsReadOnly(), Array.AsReadOnly(new[] { origin }), setId, false);
+            new ItemInstance(id, sourceLayer, baseItem, slot, rarity, affixes.AsReadOnly(), Array.AsReadOnly(new[] { origin }), setId, false, 0);
 
         /// <summary>
         /// Kahraman eşyayı taşıdığında izi eklenir (okunmamış). Son iz zaten bu kahramanınsa eşya değişmez.
@@ -211,7 +218,7 @@ namespace ErlikBorcu.Core.Items
             }
 
             var traces = new List<ItemTrace>(Traces) { trace };
-            return new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, traces.AsReadOnly(), SetId, IsHeirloom);
+            return new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, traces.AsReadOnly(), SetId, IsHeirloom, RerollCount);
         }
 
         /// <summary>Bütün izler okunmuş olur.</summary>
@@ -228,12 +235,12 @@ namespace ErlikBorcu.Core.Items
                 traces.Add(trace.AsRead());
             }
 
-            return new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, traces.AsReadOnly(), SetId, IsHeirloom);
+            return new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, traces.AsReadOnly(), SetId, IsHeirloom, RerollCount);
         }
 
         /// <summary>Heirloom işareti (Redescent'te kalacak eşya). Sayı sınırı (en fazla 3) sunucuda, F2'de.</summary>
         public ItemInstance AsHeirloom() =>
-            IsHeirloom ? this : new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, Traces, SetId, true);
+            IsHeirloom ? this : new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, Traces, SetId, true, RerollCount);
 
         /// <summary>
         /// Succession'da geçen Heirloom: işaretlenir ve izi önceki Erlik olur. Eski izler silinir, yeni iz
@@ -241,7 +248,11 @@ namespace ErlikBorcu.Core.Items
         /// </summary>
         public ItemInstance ForSuccession(int previousErlikGeneration) =>
             new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes,
-                Array.AsReadOnly(new[] { ItemTrace.FromPreviousErlik(previousErlikGeneration) }), SetId, true);
+                Array.AsReadOnly(new[] { ItemTrace.FromPreviousErlik(previousErlikGeneration) }), SetId, true, RerollCount);
+
+        /// <summary>Reroll sonucu: affix'ler değişir, sayaç +1; kimlik, nadirlik, taban eşya ve izler aynı kalır.</summary>
+        internal ItemInstance WithRerolledAffixes(List<RolledAffix> affixes) =>
+            new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, affixes.AsReadOnly(), Traces, SetId, IsHeirloom, checked(RerollCount + 1));
 
         /// <summary>Eşyanın stat katkısı, F1-02 değiştiricileri olarak (StatCalculator'a verilir).</summary>
         public IReadOnlyList<StatModifier> ToModifiers()
