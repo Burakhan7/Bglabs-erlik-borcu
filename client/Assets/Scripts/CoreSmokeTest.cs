@@ -5,6 +5,7 @@ using ErlikBorcu.Core.Anvil;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Expeditions;
 using ErlikBorcu.Core.Expeditions.DailyBudget;
+using ErlikBorcu.Core.Expeditions.Deep;
 using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
@@ -20,7 +21,8 @@ namespace ErlikBorcu.Client
     /// paketten sabit RNG'lerle 3 eşya üretip nadirliklerini ve affix'lerini yazar. Son olarak bir eşyayı Kara Örs'te
     /// 21 kez reroll edip olayı ve son affix'leri, sonra eritip kor miktarını yazar. En sonda içerikteki kahramanlarla
     /// 30 dakikalık bir sıradan sefer koşup öldürme, loot sayısı, kor ve derinliği yazar; ardından bir kuyruğa 3 Yol
-    /// Tütsüsü kullanıp kalan günlük bütçeyi yazar.
+    /// Tütsüsü kullanıp kalan günlük bütçeyi yazar. Sonra aynı takımla art arda 20 derin sefer (her biri elle başlatılıp
+    /// 120 dakika sonra toplanır) koşup ölüm sayısını ve toplam loot'u yazar.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
@@ -141,7 +143,7 @@ namespace ErlikBorcu.Client
         public static IReadOnlyList<string> SmokeIncense(ContentPack pack)
         {
             var plan = SmokeExpedition(pack).Plan;
-            var longPlan = new ExpeditionPlan(pack, plan.Layer, plan.Team, 24 * 60, Depth.Zero, plan.Seed, Fixed.One);
+            var longPlan = new ExpeditionPlan(pack, plan.Layer, plan.Team, 24 * 60, Depth.Zero, plan.Seed!.Value, Fixed.One);
             var now = SmokeQueueUtcSeconds;
             var queue = ExpeditionQueue.Create(now).Start(longPlan, now, false);
             var lines = new List<string>();
@@ -155,6 +157,42 @@ namespace ErlikBorcu.Client
             lines.Add($"Kuyruk: {GameDay.FromUtcSeconds(now)}, sefer {queue.Expedition!.MinutesElapsed} dk, " +
                       $"kalan bütçe {queue.BudgetRemaining(now)} dk");
             return lines;
+        }
+
+        /// <summary>Duman testindeki derin sefer sayısı.</summary>
+        public const int SmokeDeepCount = 20;
+
+        /// <summary>
+        /// İçerikteki kahramanlarla ilk katta 20 derin sefer: her biri yuvada elle başlatılır, 120 dakika sonra
+        /// toplanır. deep_seed sunucudadır; burada sabit değerler DeepSeed(2026 + i). Göm ya da erit kararı F2-04'te;
+        /// burada ölen kahraman sonraki seferde de takımdadır.
+        /// </summary>
+        public static string SmokeDeep(ContentPack pack)
+        {
+            var team = SmokeExpedition(pack).Plan.Team;
+            var board = new ExpeditionBoard(new[] { ExpeditionQueue.Create(SmokeQueueUtcSeconds) }, DeepSlot.Empty);
+            var now = SmokeQueueUtcSeconds;
+            int deaths = 0, loot = 0;
+            long kills = 0, embers = 0;
+            for (var i = 0; i < SmokeDeepCount; i++)
+            {
+                var plan = new DeepExpeditionPlan(pack, pack.Layers[0], team, Depth.Zero, new DeepSeed(2026UL + (ulong)i), Fixed.One);
+                var start = board.StartDeep(plan, now);
+                if (!start.Accepted)
+                {
+                    return $"Derin sefer {i + 1}: reddedildi ({start.Error})";
+                }
+
+                now += DeepRules.DurationMinutes * 60L;
+                board = start.Board.CollectDeep(now, out var result);
+                deaths += result.Died ? 1 : 0;
+                loot += result.Expedition.Loot.Count;
+                kills += result.Expedition.Kills;
+                embers += result.Expedition.Embers;
+            }
+
+            return $"Derin sefer: {SmokeDeepCount} sefer, {deaths} ölüm, {kills} kormos, {loot} loot, {embers} kor; " +
+                   $"tütsü {board.Deep.IncenseClosedReason}, kuyruk bütçesi {board.Queues[0].BudgetRemaining(SmokeQueueUtcSeconds)} dk";
         }
 
         public static string DescribeItem(ItemInstance item)
@@ -213,7 +251,7 @@ namespace ErlikBorcu.Client
             {
                 var pack = LoadContent();
                 Message += "\n" + ContentSummary(pack);
-                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))).Concat(SmokeIncense(pack)))
+                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))).Concat(SmokeIncense(pack)).Append(SmokeDeep(pack)))
                 {
                     Message += "\n" + line;
                 }

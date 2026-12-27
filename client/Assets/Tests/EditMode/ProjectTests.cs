@@ -117,6 +117,18 @@ namespace ErlikBorcu.Client.Tests
         }
 
         [Test]
+        public void SmokeDeep_RunsTwentyDeepExpeditions_WithoutTouchingTheBudget()
+        {
+            var pack = CoreSmokeTest.LoadContent();
+            var line = CoreSmokeTest.SmokeDeep(pack);
+            StringAssert.StartsWith("Derin sefer: 20 sefer, ", line);
+            StringAssert.Contains(" ölüm, ", line);
+            StringAssert.Contains("tütsü DeepExpedition", line);
+            StringAssert.EndsWith("kuyruk bütçesi 1440 dk", line);
+            Assert.AreEqual(line, CoreSmokeTest.SmokeDeep(pack));
+        }
+
+        [Test]
         public void Client_CannotCreateOrReadRootSeeds()
         {
             // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.

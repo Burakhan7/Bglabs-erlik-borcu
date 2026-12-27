@@ -115,6 +115,18 @@ namespace ErlikBorcu.Core.Expeditions
         /// </param>
         public ExpeditionPlan(ContentPack pack, Layer layer, IEnumerable<ExpeditionMember> team, int durationMinutes,
             Depth startDepth, SeferSeed seed, Fixed emberMultiplier)
+            : this(pack, layer, team, durationMinutes, startDepth, seed.Value, emberMultiplier, 1)
+        {
+            Seed = seed;
+        }
+
+        /// <summary>
+        /// Ortak kurucu. <paramref name="minuteRoot"/> dakika yapraklarının kökü: dakika RNG'si
+        /// H(minuteRoot, MINUTE, dakika). Sıradan seferde sefer_seed, derin seferde deep_seed (F1-08); iki dal da
+        /// aynı formülü kullanır. <paramref name="lootFactor"/> loot şansını ve koru çarpar (derin seferde 3).
+        /// </summary>
+        internal ExpeditionPlan(ContentPack pack, Layer layer, IEnumerable<ExpeditionMember> team, int durationMinutes,
+            Depth startDepth, ulong minuteRoot, Fixed emberMultiplier, int lootFactor)
         {
             Pack = pack ?? throw new ArgumentNullException(nameof(pack));
             if (layer == null)
@@ -177,7 +189,8 @@ namespace ErlikBorcu.Core.Expeditions
             Team = members.AsReadOnly();
             DurationMinutes = durationMinutes;
             StartDepth = startDepth;
-            Seed = seed;
+            MinuteRoot = minuteRoot;
+            LootFactor = lootFactor;
             EmberMultiplier = emberMultiplier;
             _generator = new ItemGenerator(pack);
 
@@ -208,7 +221,14 @@ namespace ErlikBorcu.Core.Expeditions
 
         public Depth StartDepth { get; }
 
-        public SeferSeed Seed { get; }
+        /// <summary>Sıradan seferin seed'i; derin seferde null (dakika yaprakları deep_seed'den gelir, F1-08).</summary>
+        public SeferSeed? Seed { get; }
+
+        /// <summary>Dakika yapraklarının kökü (sefer_seed ya da deep_seed değeri).</summary>
+        internal ulong MinuteRoot { get; }
+
+        /// <summary>Loot şansı ve kor çarpanı: sıradan seferde 1, derin seferde 3.</summary>
+        public int LootFactor { get; }
 
         public Fixed EmberMultiplier { get; }
 
@@ -233,7 +253,7 @@ namespace ErlikBorcu.Core.Expeditions
 
         /// <summary>
         /// Tek bir dakikanın sonucu (0'dan sayılır). Yalnızca o dakikanın yaprağını kullanır:
-        /// <c>Seed.Minute(dakika).CreateRandom()</c>. Çekiş sırası (tools/reference/expedition_ref.py ile aynı):
+        /// <c>Seed.Minute(dakika).CreateRandom()</c> (derin seferde <c>DeepSeed.Minute(dakika)</c>). Çekiş sırası (tools/reference/expedition_ref.py ile aynı):
         /// <list type="number">
         /// <item>öldürme: beklenen = 4 × min(güç, 3 × zorluk) / zorluk (Fixed, yuvarlanmış); tam kısım +
         /// Chance(kesir, 10⁶)</item>
@@ -248,7 +268,7 @@ namespace ErlikBorcu.Core.Expeditions
                 throw new ArgumentOutOfRangeException(nameof(minute), $"Dakika 0 ile {EffectiveMinutes - 1} arasında olmalı.");
             }
 
-            var rng = Seed.Minute((ulong)minute).CreateRandom();
+            var rng = new XorShift128Plus(SeedHash.H(MinuteRoot, SeedTag.Minute, (ulong)minute));
 
             var cap = Difficulty * ExpeditionBalance.KillPowerRatioCap;
             var effective = TeamPower < cap ? TeamPower : cap;
@@ -265,13 +285,13 @@ namespace ErlikBorcu.Core.Expeditions
             var loot = new List<ItemInstance>();
             for (var i = 0; i < kills; i++)
             {
-                if (rng.Chance(ExpeditionBalance.LootChancePerKillPermille, 1000))
+                if (rng.Chance(ExpeditionBalance.LootChancePerKillPermille * LootFactor, 1000))
                 {
                     loot.Add(_generator.Generate(Layer, rng));
                 }
             }
 
-            var embers = (Fixed.FromInt(checked(kills * ExpeditionBalance.EmbersPerKill(Layer.Order))) * EmberMultiplier).RoundToLong();
+            var embers = (Fixed.FromInt(checked(kills * ExpeditionBalance.EmbersPerKill(Layer.Order) * LootFactor)) * EmberMultiplier).RoundToLong();
             return new MinuteOutcome(minute, kills, loot.AsReadOnly(), embers, ExpeditionBalance.DepthPerMinute(Layer.Order));
         }
     }

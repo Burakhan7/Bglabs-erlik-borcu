@@ -412,6 +412,37 @@ Zaman her zaman sunucu saatinden gelir: Unix UTC saniye, cihaz saati hiç kullan
 
 Test vektörü `tools/reference/daily_budget_ref.py`'den gelir.
 
+### Derin sefer (ErlikBorcu.Core.Expeditions.Deep)
+
+Kanon değerleri `DeepRules`'tadır: 120 dakika, %6 ölüm (binde 60), 3 kat ganimet.
+
+- **Plan:** `DeepExpeditionPlan` sıradan seferin simülasyonunu kullanır.
+  - Dakika yaprağı `H(deep_seed, MINUTE, dakika)`.
+  - Öldürme sayısı aynı yapraklı sıradan seferle aynıdır. Öldürme başına loot şansı (binde 25 → 75) ve kor 3 kattır.
+  - Derinlik normal hızla artar.
+- **Ölüm zarı:** sefer başına bir kez, `H(deep_seed, DEATH, 0)` ile binde 60.
+  - Dakikalara, takım büyüklüğüne, güce, yaralılığa ve yenilgiye bağlı değildir.
+  - Ölüm varsa kurban `H(deep_seed, VICTIM, 0)` ile, kahraman kimliğine göre sıralı takımdan seçilir; giriş sırası
+    kurbanı değiştirmez.
+- **Sonuç:** `DeepExpeditionResult` şunları içerir:
+  - sefer durumu (öldürme, loot, kor, derinlik);
+  - ölen kahraman ve envantere dönen kuşamı;
+  - sağ dönenler (yenilgide yaralı, değilse iyileşmiş);
+  - ölüm varsa `PendingDecision = BuryOrMelt`. Karar F2-04'te, Karalık F1-10'da.
+- **Yenilgi:** sıradan seferdeki gibi; takım ⌊10 × güç / zorluk⌋ dakika savaşır ve yaralı döner. Yuva yine de 120 gerçek
+  dakika dolu kalır.
+- **Yuva:** `DeepSlot` tek yuvadır ve değişmezdir.
+  - Sefer başladıktan 120 gerçek dakika sonra biter. Çevrimdışı sınır ve günlük bütçe yoktur.
+  - Bitmiş ama toplanmamış sefer yuvayı tutar. Toplamak yeni sefer başlatmaz; her sefer elle başlatılır.
+  - Yol Tütsüsü kapalıdır (`RoadIncense.ClosedReasonFor(Deep)`).
+- **Pano:** `ExpeditionBoard` kuyrukları ve derin yuvayı birlikte tutar. Yuva kurallarının tek yeri burasıdır.
+  - Reddedilen başlatma pano değiştirmez. Sebepler: `DeepSlotOccupied`, `HeroOnDeepExpedition`,
+    `HeroOnOrdinaryExpedition`, `QueueBusy`.
+  - Kahraman, seferi toplanana kadar o sefere aittir.
+  - Derin yuva kuyruk sayısına girmez, sıradan kuyruklarla aynı anda yürür.
+
+Test vektörü `tools/reference/deep_ref.py`'den gelir.
+
 ## Çalışma akışı
 
 - `main` korumalıdır: doğrudan push yoktur; her değişiklik PR ile ve CI kontrolü geçtikten sonra girer.

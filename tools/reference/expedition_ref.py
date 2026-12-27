@@ -61,7 +61,10 @@ def power(pack, team):
     return sum(stat(pack, m, s) for m in team for s in range(3))
 
 
-def run(pack, layer, team, duration, start_depth, sefer, multiplier):
+def run(pack, layer, team, duration, start_depth, sefer, multiplier, minute_rng=None, loot_factor=1):
+    """Bir seferi koşar. Derin sefer (deep_ref.py) dakika yaprağını minute_rng ile, 3 katı loot_factor ile verir."""
+    if minute_rng is None:
+        minute_rng = lambda m: g.minute_rng(KOL, 0, 0, sefer, m)
     order = int(layer["sira"])
     p = power(pack, team)
     d = DIFFICULTY[order - 1] * SCALE
@@ -74,14 +77,14 @@ def run(pack, layer, team, duration, start_depth, sefer, multiplier):
     depth = start_depth
     loot = []
     for m in range(minutes):
-        rng = g.minute_rng(KOL, 0, 0, sefer, m)
+        rng = minute_rng(m)
         k = expected // SCALE + (1 if chance(rng, expected % SCALE, SCALE) else 0)
         for _ in range(k):
-            if chance(rng, LOOT_PERMILLE, 1000):
+            if chance(rng, LOOT_PERMILLE * loot_factor, 1000):
                 loot.append(g.generate_item(pack, layer, rng))
         kills += k
         # (Fixed.FromInt(öldürme × kor) × çarpan).RoundToLong()
-        embers += mdr(mdr(k * EMBERS_PER_KILL[order - 1] * SCALE, multiplier, SCALE), 1, SCALE)
+        embers += mdr(mdr(k * EMBERS_PER_KILL[order - 1] * loot_factor * SCALE, multiplier, SCALE), 1, SCALE)
         depth = min(FULL_DEPTH, depth + DEPTH_PER_MINUTE[order - 1])
 
     digest = hashlib.sha256("\n".join(g.describe(i) for i in loot).encode()).hexdigest()[:16]
