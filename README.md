@@ -315,7 +315,8 @@ Affix'ler stat'a `Percent` değiştiricisi olarak katılır (`ToModifiers()`), a
 `StatCalculator.Compute`'a verilir.
 
 - **İz:** Tamu'dan yeni düşen eşyanın izi, düştüğü katın atasıdır ve okunmamış başlar.
-  - `WithHeroTrace(kahraman)` kahraman izini ekler (F1-06 bağlar). `WithTracesRead()` izleri okunmuş yapar.
+  - Her eşya tek bir iz taşır (`Trace`). `WithHeroTrace(kahraman)` izi yalnızca eşyanın hiç izi yoksa yazar: ata izi
+    ya da önceki bir kahramanın izi ezilmez, ikinci iz eklenmez. `WithTraceRead()` izi okunmuş yapar.
   - `AsHeirloom()` eşyayı Heirloom işaretler (Redescent). `ForSuccession(kuşak)` eşyayı Heirloom yapar ve izini
     önceki Erlik ile değiştirir.
   - Sayı sınırları (3 ve 1) F2'de sunucudadır.
@@ -344,7 +345,7 @@ Karalığa dokunmaz; sonucu döner, uygulamak sunucunun işidir (F2-05). Ak Örs
 - **Reroll ("kaderi dövmek"):** `Reroll(eşya, rng, kilitliAffixler)` bir `RerollResult` döner: yeni eşya, kor bedeli
   ve olaylar.
   - Affix'ler ve değerleri, eşya üretimindeki çekişle (F1-04) yeniden çekilir. Nadirlik, taban eşya, yuva, kimlik,
-    izler ve Heirloom işareti aynı kalır.
+    iz ve Heirloom işareti aynı kalır.
   - `ItemInstance.RerollCount` her reroll'da +1 olur.
   - RNG seed türetilmeden verilir; sunucuda `kol.Reroll(eşya.Id.Value, (ulong)eşya.RerollCount).CreateRandom()`.
     Sayaç ilerlemedikçe aynı yaprak aynı sonucu verir, yani uygulamayı kapatıp açmak sonucu değiştirmez.
@@ -357,6 +358,35 @@ Karalığa dokunmaz; sonucu döner, uygulamak sunucunun işidir (F2-05). Ak Örs
 
 `AnvilBalance`'taki eritme koru ve reroll bedeli yer tutucudur (denge değeri, F1-12'de ayarlanacak). Test vektörleri
 `tools/reference/anvil_ref.py`'den gelir.
+
+### Sıradan sefer (ErlikBorcu.Core.Expeditions)
+
+`new ExpeditionPlan(paket, kat, takım, süre, başlangıçDerinliği, seferSeed, korÇarpanı)` sunucunun sakladığı anlık
+görüntüdür. Takımın her üyesi bir `ExpeditionMember`'dır: kahraman, sınıf, kuşam (yuva başına en fazla bir eşya) ve
+yaralı olup olmadığı.
+
+- **Takım gücü** planda bir kez hesaplanır ve sefer boyunca değişmez. Her kahramanın Damage, Toughness ve Speed
+  statları `StatCalculator`'dan geçer: sınıf tabanı, kuşamın affix'leri ve yaralıysa her stata `Multiplier 0.8`.
+  Takım gücü bu statların toplamıdır.
+- **Dakika:** her dakika yalnızca kendi yaprağını kullanır: `seferSeed.Minute(dakika).CreateRandom()`.
+  - Önce öldürülen kormos sayısı çekilir.
+  - Sonra her öldürme için loot şansı çekilir; tutarsa aynı RNG ile `ItemGenerator.Generate` çağrılır.
+  - Kor ve derinlik artışı RNG kullanmaz.
+- **Durum:** `plan.Start().Advance(n)` ya da `plan.Run()`. Dakika dakika ilerletmek ile tek seferde N dakika
+  hesaplamak aynı durumu verir; F2-03'teki `/sync` buna dayanır.
+- **Derinlik:** onbinde bir tamsayıyla tutulur (`Depth`, 10000 = %100). Yalnızca geçen süreyle artar; enerji yoktur.
+  - %100'de `BossGateOpen` açılır ve derinlik %100'ü geçmez.
+  - Kapı açılınca sefer sürer. Boss savaşı F1-09'da.
+- **Yenilgi:** güç katın zorluğunun altındaysa takım ⌊10 × güç / zorluk⌋ dakika (en az 1, en fazla süre) savaşır, sonra
+  sefer yenilgiyle biter.
+  - O dakikalarda kazanılanlar kalır.
+  - `ReturningTeam()` takımın tamamını döndürür, kimse ölmez. Yenilgide herkes yaralıdır; yenilgi yoksa yaralılar
+    iyileşir. Dönen kuşamda izsiz eşyalara kahraman izi yazılır; izli eşyanın izi değişmez.
+- **Kor çarpanı:** dakika başı kor bu çarpanla çarpılıp yuvarlanır. Şimdilik 1.0; Örs ısısı ve Kat 3 reddi sonraki
+  görevlerde hesaplanacak.
+
+`ExpeditionBalance`'taki değerler yer tutucudur (denge değeri, F1-12'de ayarlanacak); %20 yaralanma kanondur. Test
+vektörleri `tools/reference/expedition_ref.py`'den gelir.
 
 ## Çalışma akışı
 

@@ -90,6 +90,19 @@ namespace ErlikBorcu.Client.Tests
         }
 
         [Test]
+        public void SmokeExpedition_RunsThirtyMinutes_Deterministically()
+        {
+            var pack = CoreSmokeTest.LoadContent();
+            var state = CoreSmokeTest.SmokeExpedition(pack);
+            Assert.IsTrue(state.IsFinished);
+            Assert.AreEqual(CoreSmokeTest.SmokeExpeditionMinutes, state.MinutesElapsed, CoreSmokeTest.DescribeExpedition(state));
+            Assert.Greater(state.Kills, 0);
+            Assert.Greater(state.Depth.BasisPoints, 0);
+            Assert.AreEqual(CoreSmokeTest.DescribeExpedition(state), CoreSmokeTest.DescribeExpedition(CoreSmokeTest.SmokeExpedition(pack)));
+            StringAssert.StartsWith("Sefer ", CoreSmokeTest.DescribeExpedition(state));
+        }
+
+        [Test]
         public void Client_CannotCreateOrReadRootSeeds()
         {
             // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.

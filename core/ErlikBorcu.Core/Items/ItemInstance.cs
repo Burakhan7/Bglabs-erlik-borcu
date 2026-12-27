@@ -42,9 +42,9 @@ namespace ErlikBorcu.Core.Items
     }
 
     /// <summary>
-    /// Bir iz: eşyanın kimin elinden geçtiği. Ata izi ya Tamu'daki bir atadır (sözlük kaydı) ya da bu soyun
-    /// önceki bir Erlik'idir (kuşak numarası; Succession'da geçen Heirloom). Kahraman izi kahramanın kimliğidir.
-    /// Yeni iz okunmamıştır.
+    /// Bir iz: eşyanın sahibi. Kanon: her eşya tek bir iz taşır. Ata izi ya Tamu'daki bir atadır (sözlük kaydı)
+    /// ya da bu soyun önceki bir Erlik'idir (kuşak numarası; Succession'da geçen Heirloom). Kahraman izi kahramanın
+    /// kimliğidir. Yeni iz okunmamıştır.
     /// </summary>
     public readonly struct ItemTrace : IEquatable<ItemTrace>
     {
@@ -137,7 +137,7 @@ namespace ErlikBorcu.Core.Items
     public sealed class ItemInstance
     {
         private ItemInstance(ItemInstanceId id, LayerId sourceLayer, Item? baseItem, ItemSlot slot, Rarity rarity,
-            IReadOnlyList<RolledAffix> affixes, IReadOnlyList<ItemTrace> traces, SetId? setId, bool isHeirloom, int rerollCount)
+            IReadOnlyList<RolledAffix> affixes, ItemTrace? trace, SetId? setId, bool isHeirloom, int rerollCount)
         {
             Id = id;
             SourceLayer = sourceLayer;
@@ -145,7 +145,7 @@ namespace ErlikBorcu.Core.Items
             Slot = slot;
             Rarity = rarity;
             Affixes = affixes;
-            Traces = traces;
+            Trace = trace;
             SetId = setId;
             IsHeirloom = isHeirloom;
             RerollCount = rerollCount;
@@ -166,8 +166,13 @@ namespace ErlikBorcu.Core.Items
         /// <summary>Çekiliş sırasıyla; aynı affix iki kez yoktur.</summary>
         public IReadOnlyList<RolledAffix> Affixes { get; }
 
-        /// <summary>Eskiden yeniye izler; ilki eşyanın düştüğü katın atasıdır.</summary>
-        public IReadOnlyList<ItemTrace> Traces { get; }
+        /// <summary>
+        /// Eşyanın tek izi (kanon: her eşya bir iz taşır). Tamu'dan düşen eşyada düştüğü katın atasıdır. İzsiz eşyaya
+        /// ilk taşıyan kahramanın izi yazılır; var olan iz ezilmez. Yalnızca Succession izi önceki Erlik ile değiştirir.
+        /// </summary>
+        public ItemTrace? Trace { get; }
+
+        public bool HasTrace => Trace.HasValue;
 
         /// <summary>Ata setinin kimliği; set parçası değilse null.</summary>
         public SetId? SetId { get; }
@@ -183,76 +188,39 @@ namespace ErlikBorcu.Core.Items
         /// <summary>Ata seti parçası mı (giyme etkisi F1-10'da).</summary>
         public bool IsSetPiece => SetId.HasValue;
 
-        public bool HasUnreadTrace
-        {
-            get
-            {
-                foreach (var trace in Traces)
-                {
-                    if (!trace.IsRead)
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-        }
-
-        public ItemTrace LatestTrace => Traces[Traces.Count - 1];
+        public bool HasUnreadTrace => Trace.HasValue && !Trace.Value.IsRead;
 
         internal static ItemInstance Create(ItemInstanceId id, LayerId sourceLayer, Item? baseItem, ItemSlot slot, Rarity rarity,
-            List<RolledAffix> affixes, ItemTrace origin, SetId? setId) =>
-            new ItemInstance(id, sourceLayer, baseItem, slot, rarity, affixes.AsReadOnly(), Array.AsReadOnly(new[] { origin }), setId, false, 0);
+            List<RolledAffix> affixes, ItemTrace? origin, SetId? setId) =>
+            new ItemInstance(id, sourceLayer, baseItem, slot, rarity, affixes.AsReadOnly(), origin, setId, false, 0);
 
         /// <summary>
-        /// Kahraman eşyayı taşıdığında izi eklenir (okunmamış). Son iz zaten bu kahramanınsa eşya değişmez.
-        /// Sefer mantığı F1-06'da bağlanır.
+        /// Kahraman eşyayı taşıdığında izini yazar, ama yalnızca eşyanın hiç izi yoksa (okunmamış). Ata izi ya da
+        /// önceki bir kahramanın izi ezilmez ve ikinci iz eklenmez: izli eşyada aynı örnek döner. Sefer dönüşünde
+        /// çağrılır (F1-06).
         /// </summary>
-        public ItemInstance WithHeroTrace(HeroId hero)
-        {
-            var trace = ItemTrace.FromHero(hero);
-            if (LatestTrace.SameOwner(trace))
-            {
-                return this;
-            }
+        public ItemInstance WithHeroTrace(HeroId hero) =>
+            HasTrace ? this : new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, ItemTrace.FromHero(hero), SetId, IsHeirloom, RerollCount);
 
-            var traces = new List<ItemTrace>(Traces) { trace };
-            return new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, traces.AsReadOnly(), SetId, IsHeirloom, RerollCount);
-        }
-
-        /// <summary>Bütün izler okunmuş olur.</summary>
-        public ItemInstance WithTracesRead()
-        {
-            if (!HasUnreadTrace)
-            {
-                return this;
-            }
-
-            var traces = new List<ItemTrace>(Traces.Count);
-            foreach (var trace in Traces)
-            {
-                traces.Add(trace.AsRead());
-            }
-
-            return new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, traces.AsReadOnly(), SetId, IsHeirloom, RerollCount);
-        }
+        /// <summary>İz okunmuş olur. İzsiz ya da zaten okunmuş eşyada aynı örnek döner.</summary>
+        public ItemInstance WithTraceRead() =>
+            !HasUnreadTrace ? this : new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, Trace!.Value.AsRead(), SetId, IsHeirloom, RerollCount);
 
         /// <summary>Heirloom işareti (Redescent'te kalacak eşya). Sayı sınırı (en fazla 3) sunucuda, F2'de.</summary>
         public ItemInstance AsHeirloom() =>
-            IsHeirloom ? this : new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, Traces, SetId, true, RerollCount);
+            IsHeirloom ? this : new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes, Trace, SetId, true, RerollCount);
 
         /// <summary>
-        /// Succession'da geçen Heirloom: işaretlenir ve izi önceki Erlik olur. Eski izler silinir, yeni iz
-        /// okunmamıştır. Tek Heirloom sınırı sunucuda, F2'de.
+        /// Succession'da geçen Heirloom: işaretlenir ve izi önceki Erlik olur (kanon: "izi önceki Erlik olur"; izi
+        /// değiştiren tek kural budur). Yeni iz okunmamıştır. Tek Heirloom sınırı sunucuda, F2'de.
         /// </summary>
         public ItemInstance ForSuccession(int previousErlikGeneration) =>
             new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, Affixes,
-                Array.AsReadOnly(new[] { ItemTrace.FromPreviousErlik(previousErlikGeneration) }), SetId, true, RerollCount);
+                ItemTrace.FromPreviousErlik(previousErlikGeneration), SetId, true, RerollCount);
 
-        /// <summary>Reroll sonucu: affix'ler değişir, sayaç +1; kimlik, nadirlik, taban eşya ve izler aynı kalır.</summary>
+        /// <summary>Reroll sonucu: affix'ler değişir, sayaç +1; kimlik, nadirlik, taban eşya ve iz aynı kalır.</summary>
         internal ItemInstance WithRerolledAffixes(List<RolledAffix> affixes) =>
-            new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, affixes.AsReadOnly(), Traces, SetId, IsHeirloom, checked(RerollCount + 1));
+            new ItemInstance(Id, SourceLayer, BaseItem, Slot, Rarity, affixes.AsReadOnly(), Trace, SetId, IsHeirloom, checked(RerollCount + 1));
 
         /// <summary>Eşyanın stat katkısı, F1-02 değiştiricileri olarak (StatCalculator'a verilir).</summary>
         public IReadOnlyList<StatModifier> ToModifiers()

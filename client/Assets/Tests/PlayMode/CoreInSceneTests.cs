@@ -22,6 +22,7 @@ namespace ErlikBorcu.Client.Tests
             Assert.AreEqual(3, smokeTest.Message.Split('\n').Count(l => l.StartsWith("Eşya ")), smokeTest.Message);
             StringAssert.Contains("ExcessiveReroll", smokeTest.Message);
             StringAssert.Contains("eritildi", smokeTest.Message);
+            StringAssert.Contains("kormos", smokeTest.Message);
         }
     }
 }

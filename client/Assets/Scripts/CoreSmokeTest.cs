@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ErlikBorcu.Core.Anvil;
 using ErlikBorcu.Core.Content;
+using ErlikBorcu.Core.Expeditions;
 using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
@@ -16,7 +17,8 @@ namespace ErlikBorcu.Client
     /// nokta, stat sırası) karşılaştırıp ekrana ve konsola yazar. IL2CPP build'inde de aynı değerleri vermelidir.
     /// Ardından içerik paketini (Resources/Content/content.json) yükler, tabloların satır sayısını yazar ve
     /// paketten sabit RNG'lerle 3 eşya üretip nadirliklerini ve affix'lerini yazar. Son olarak bir eşyayı Kara Örs'te
-    /// 21 kez reroll edip olayı ve son affix'leri, sonra eritip kor miktarını yazar.
+    /// 21 kez reroll edip olayı ve son affix'leri, sonra eritip kor miktarını yazar. En sonda içerikteki kahramanlarla
+    /// 30 dakikalık bir sıradan sefer koşup öldürme, loot sayısı, kor ve derinliği yazar.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
@@ -103,6 +105,30 @@ namespace ErlikBorcu.Client
             return lines;
         }
 
+        /// <summary>Duman seferinin süresi (dakika).</summary>
+        public const int SmokeExpeditionMinutes = 30;
+
+        /// <summary>
+        /// İçerikteki bütün kahramanlar, ilk katta 30 dakikalık bir sıradan sefer. Gerçek sefer_seed sunucudadır
+        /// (kol_seed istemcide yok); burada sabit bir değer: SeferSeed(2026).
+        /// </summary>
+        public static ExpeditionState SmokeExpedition(ContentPack pack)
+        {
+            var team = new List<ExpeditionMember>();
+            foreach (var hero in pack.Heroes)
+            {
+                team.Add(new ExpeditionMember(hero.Id, hero.Class, Array.Empty<ItemInstance>(), false));
+            }
+
+            var plan = new ExpeditionPlan(pack, pack.Layers[0], team, SmokeExpeditionMinutes, Depth.Zero, new SeferSeed(2026UL), Fixed.One);
+            return plan.Run();
+        }
+
+        public static string DescribeExpedition(ExpeditionState state) =>
+            $"Sefer {state.Plan.Layer.Id}, {state.MinutesElapsed} dk, güç {state.Plan.TeamPower}: {state.Kills} kormos, " +
+            $"{state.Loot.Count} loot, {state.Embers} kor, derinlik {state.Depth}" +
+            (state.IsDefeated ? ", yenilgi" : "") + (state.BossGateOpen ? ", boss kapısı açık" : "");
+
         public static string DescribeItem(ItemInstance item)
         {
             var affixes = item.Affixes.Count == 0
@@ -159,7 +185,7 @@ namespace ErlikBorcu.Client
             {
                 var pack = LoadContent();
                 Message += "\n" + ContentSummary(pack);
-                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)))
+                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))))
                 {
                     Message += "\n" + line;
                 }

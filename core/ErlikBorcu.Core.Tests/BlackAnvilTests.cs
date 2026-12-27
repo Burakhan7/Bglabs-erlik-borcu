@@ -157,7 +157,7 @@ public class BlackAnvilTests
             Assert.Equal(item.Slot, after.Slot);
             Assert.Equal(item.SetId, after.SetId);
             Assert.Equal(item.SourceLayer, after.SourceLayer);
-            Assert.Equal(item.Traces, after.Traces);
+            Assert.Equal(item.Trace, after.Trace);
             Assert.Equal(item.IsHeirloom, after.IsHeirloom);
             Assert.Equal(item.Affixes.Count, after.Affixes.Count);
             Assert.Equal(after.Affixes.Count, after.Affixes.Select(a => a.Affix.Id).Distinct().Count());
@@ -182,7 +182,7 @@ public class BlackAnvilTests
     public void RerollCount_SurvivesOtherChanges()
     {
         var item = RerollOnce(RerollOnce(Drop(0, 10)).Item).Item;
-        Assert.Equal(2, item.WithHeroTrace(new HeroId("hero_0002")).WithTracesRead().AsHeirloom().RerollCount);
+        Assert.Equal(2, item.WithHeroTrace(new HeroId("hero_0002")).WithTraceRead().AsHeirloom().RerollCount);
         Assert.Equal(2, item.ForSuccession(1).RerollCount);
     }
 
@@ -335,7 +335,7 @@ public class BlackAnvilTests
     {
         var anvil = Anvil;
         var piece = Drop(0, 2336); // set parçası, okunmamış iz
-        var heirloom = Drop(0, 1).WithTracesRead().AsHeirloom();
+        var heirloom = Drop(0, 1).WithTraceRead().AsHeirloom();
         var rerolled = RerollOnce(Drop(0, 10)).Item;
 
         foreach (var item in new[] { piece, heirloom, rerolled, piece.ForSuccession(2) })
