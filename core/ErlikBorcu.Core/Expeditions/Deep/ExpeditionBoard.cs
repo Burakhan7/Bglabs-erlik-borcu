@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Expeditions.DailyBudget;
+using ErlikBorcu.Core.Items;
 
 namespace ErlikBorcu.Core.Expeditions.Deep
 {
@@ -21,6 +22,12 @@ namespace ErlikBorcu.Core.Expeditions.Deep
 
         /// <summary>Seçilen sıradan kuyrukta zaten bir sefer var.</summary>
         QueueBusy = 4,
+
+        /// <summary>Bekleyen bir göm ya da erit kararı var; karar verilene kadar yeni derin sefer başlatılamaz.</summary>
+        PendingDeathDecision = 5,
+
+        /// <summary>Takımdaki bir kahraman ölü, göm ya da erit kararı bekliyor; hiçbir sefere konamaz.</summary>
+        HeroAwaitingDeathDecision = 6,
     }
 
     /// <summary>Başlatma sonucu: kabul edildiyse yeni pano, reddedildiyse sebep ve (varsa) çakışan kahraman.</summary>
@@ -44,14 +51,26 @@ namespace ErlikBorcu.Core.Expeditions.Deep
     }
 
     /// <summary>
-    /// Bir kolun bütün sefer yuvaları: sıradan kuyruklar ve tek derin sefer yuvası. Değişmezdir. Yuva kurallarının tek
-    /// yeri burasıdır: ikinci derin sefer başlatılamaz, bir kahraman aynı anda iki sefere (derin + sıradan ya da iki
-    /// kuyruk) konamaz. Kahraman, seferi toplanana kadar o sefere aittir. Derin yuva kuyrukların sayısına ve
-    /// bütçesine girmez; sıradan kuyruklarla aynı anda yürür.
+    /// Bir kolun bütün sefer yuvaları: sıradan kuyruklar ve tek derin sefer yuvası, envanter ve karar bekleyen ölüler.
+    /// Değişmezdir. Yuva kurallarının tek yeri burasıdır:
+    /// <list type="bullet">
+    /// <item>ikinci derin sefer başlatılamaz;</item>
+    /// <item>bir kahraman aynı anda iki sefere (derin + sıradan ya da iki kuyruk) konamaz; seferi toplanana kadar o
+    /// sefere aittir;</item>
+    /// <item>ölmüş, göm ya da erit kararı bekleyen kahraman hiçbir sefere konamaz;</item>
+    /// <item>bekleyen bir karar varken yeni derin sefer başlatılamaz; sıradan seferler etkilenmez.</item>
+    /// </list>
+    /// Derin yuva kuyrukların sayısına ve bütçesine girmez; sıradan kuyruklarla aynı anda yürür.
     /// </summary>
     public sealed class ExpeditionBoard
     {
         public ExpeditionBoard(IEnumerable<ExpeditionQueue> queues, DeepSlot deep)
+            : this(queues, deep, Inventory.Empty, Array.Empty<FallenHero>())
+        {
+        }
+
+        /// <summary>Sunucunun sakladığı durumdan kurar.</summary>
+        public ExpeditionBoard(IEnumerable<ExpeditionQueue> queues, DeepSlot deep, Inventory inventory, IEnumerable<FallenHero> pendingDeaths)
         {
             if (queues == null)
             {
@@ -66,18 +85,34 @@ namespace ErlikBorcu.Core.Expeditions.Deep
 
             Queues = list.AsReadOnly();
             Deep = deep ?? throw new ArgumentNullException(nameof(deep));
+            Inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
+            var fallen = new List<FallenHero>();
+            foreach (var hero in pendingDeaths ?? throw new ArgumentNullException(nameof(pendingDeaths)))
+            {
+                fallen.Add(hero ?? throw new ArgumentException("Boş ölü.", nameof(pendingDeaths)));
+            }
+
+            PendingDeaths = fallen.AsReadOnly();
         }
 
         public IReadOnlyList<ExpeditionQueue> Queues { get; }
 
         public DeepSlot Deep { get; }
 
+        /// <summary>Toplanan ganimet ve kor.</summary>
+        public Inventory Inventory { get; }
+
+        /// <summary>Göm ya da erit kararı bekleyen ölüler (toplanma sırasıyla). Karar F2-04'te.</summary>
+        public IReadOnlyList<FallenHero> PendingDeaths { get; }
+
+        public bool HasPendingDeathDecision => PendingDeaths.Count > 0;
+
         /// <summary>Bir kuyruğu değiştirir (geçen zaman, tütsü, toplama: F1-07 işlemleri).</summary>
         public ExpeditionBoard WithQueue(int index, ExpeditionQueue queue)
         {
             var list = new List<ExpeditionQueue>(Queues);
             list[index] = queue ?? throw new ArgumentNullException(nameof(queue));
-            return new ExpeditionBoard(list, Deep);
+            return new ExpeditionBoard(list, Deep, Inventory, PendingDeaths);
         }
 
         /// <summary>Sıradan kuyrukta sefer başlatır (oyuncu buradadır).</summary>
@@ -121,22 +156,60 @@ namespace ErlikBorcu.Core.Expeditions.Deep
                 return Reject(ExpeditionStartError.DeepSlotOccupied, null);
             }
 
+            if (HasPendingDeathDecision)
+            {
+                return Reject(ExpeditionStartError.PendingDeathDecision, PendingDeaths[0].Id);
+            }
+
             var conflict = Conflict(plan.Team);
             if (conflict.Error != ExpeditionStartError.None)
             {
                 return Reject(conflict.Error, conflict.Hero);
             }
 
-            return new ExpeditionStartResult(new ExpeditionBoard(Queues, Deep.Start(plan, nowUtcSeconds)), ExpeditionStartError.None, null);
+            return new ExpeditionStartResult(new ExpeditionBoard(Queues, Deep.Start(plan, nowUtcSeconds), Inventory, PendingDeaths),
+                ExpeditionStartError.None, null);
         }
 
-        /// <summary>Bitmiş derin seferi toplar; yuva boşalır, yeni derin sefer kendiliğinden başlamaz.</summary>
-        public ExpeditionBoard CollectDeep(long nowUtcSeconds, out DeepExpeditionResult result) =>
-            new ExpeditionBoard(Queues, Deep.Collect(nowUtcSeconds, out result));
+        /// <summary>
+        /// Bitmiş derin seferi toplar. Yuva boşalır ve sağ dönenler serbest kalır. Ganimet, kor ve ölenin kuşamı
+        /// envantere geçer. Ölen kahraman <see cref="PendingDeaths"/>'e girer: toplama göm ya da erit kararını vermez
+        /// (kanon: Kuyu Kandili ganimeti toplar ama gömme kararını vermez) ve yeni derin sefer başlatmaz.
+        /// </summary>
+        public ExpeditionBoard CollectDeep(long nowUtcSeconds, out DeepExpeditionResult result)
+        {
+            var slot = Deep.Collect(nowUtcSeconds, out result);
+            var inventory = Inventory.Add(result.Expedition.Loot, result.Expedition.Embers).Add(result.FallenEquipment, 0);
+            var pending = new List<FallenHero>(PendingDeaths);
+            if (result.Fallen != null)
+            {
+                pending.Add(new FallenHero(result.Fallen, result.Expedition.Plan.Layer));
+            }
 
-        /// <summary>Kahraman şu an bir seferde mi (seferi toplanana kadar).</summary>
+            return new ExpeditionBoard(Queues, slot, inventory, pending);
+        }
+
+        /// <summary>
+        /// Bitmiş sıradan seferi toplar (F1-07 <see cref="ExpeditionQueue.Collect"/>); ganimet ve kor envantere geçer,
+        /// takım serbest kalır.
+        /// </summary>
+        public ExpeditionBoard CollectOrdinary(int queueIndex, long nowUtcSeconds, bool wellLamp, out ExpeditionState finished)
+        {
+            var queue = Queues[queueIndex].Collect(nowUtcSeconds, wellLamp, out finished);
+            return new ExpeditionBoard(Queues, Deep, Inventory.Add(finished.Loot, finished.Embers), PendingDeaths).WithQueue(queueIndex, queue);
+        }
+
+        /// <summary>Kahraman şu an bir seferde mi (seferi toplanana kadar) ya da göm/erit kararı mı bekliyor.</summary>
         public ExpeditionStartError WhereIs(HeroId hero)
         {
+            foreach (var fallen in PendingDeaths)
+            {
+                if (fallen.Id == hero)
+                {
+                    return ExpeditionStartError.HeroAwaitingDeathDecision;
+                }
+            }
+
             if (Deep.Plan != null && Contains(Deep.Plan.Team, hero))
             {
                 return ExpeditionStartError.HeroOnDeepExpedition;

@@ -436,10 +436,16 @@ Kanon değerleri `DeepRules`'tadır: 120 dakika, %6 ölüm (binde 60), 3 kat gan
   - Bitmiş ama toplanmamış sefer yuvayı tutar. Toplamak yeni sefer başlatmaz; her sefer elle başlatılır.
   - Yol Tütsüsü kapalıdır (`RoadIncense.ClosedReasonFor(Deep)`).
 - **Pano:** `ExpeditionBoard` kuyrukları ve derin yuvayı birlikte tutar. Yuva kurallarının tek yeri burasıdır.
-  - Reddedilen başlatma pano değiştirmez. Sebepler: `DeepSlotOccupied`, `HeroOnDeepExpedition`,
-    `HeroOnOrdinaryExpedition`, `QueueBusy`.
+  - Reddedilen başlatma panoyu değiştirmez. Sebepler: `DeepSlotOccupied`, `PendingDeathDecision`, `HeroOnDeepExpedition`,
+    `HeroOnOrdinaryExpedition`, `HeroAwaitingDeathDecision`, `QueueBusy`.
   - Kahraman, seferi toplanana kadar o sefere aittir.
   - Derin yuva kuyruk sayısına girmez, sıradan kuyruklarla aynı anda yürür.
+- **Toplama:** `CollectDeep` yuvayı ve sağ dönenleri serbest bırakır. Ganimet, kor ve ölenin kuşamı `Inventory`'ye
+  geçer; `CollectOrdinary` de sıradan seferin ganimetini ve korunu envantere geçirir.
+- **Göm/erit kilidi:** ölen kahraman `PendingDeaths`'e girer ve kararı bekler.
+  - Kadroda görünür ama hiçbir sefere konamaz (`HeroAwaitingDeathDecision`).
+  - Bekleyen karar varken yeni derin sefer başlatılamaz (`PendingDeathDecision`). Sıradan seferler etkilenmez.
+  - Toplama kararı vermez (kanon: Kuyu Kandili ganimeti toplar ama gömme kararını vermez). Kararın kendisi F2-04'te.
 
 Test vektörü `tools/reference/deep_ref.py`'den gelir.
 

@@ -123,6 +123,7 @@ namespace ErlikBorcu.Client.Tests
             var line = CoreSmokeTest.SmokeDeep(pack);
             StringAssert.StartsWith("Derin sefer: 20 sefer, ", line);
             StringAssert.Contains(" ölüm, ", line);
+            StringAssert.Contains("ölümden sonra yeni derin sefer PendingDeathDecision", line);
             StringAssert.Contains("tütsü DeepExpedition", line);
             StringAssert.EndsWith("kuyruk bütçesi 1440 dk", line);
             Assert.AreEqual(line, CoreSmokeTest.SmokeDeep(pack));

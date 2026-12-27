@@ -101,6 +101,29 @@ namespace ErlikBorcu.Core.Expeditions.Deep
     }
 
     /// <summary>
+    /// Derin seferde ölmüş, göm ya da erit kararı bekleyen kahraman. Kadroda görünür ama hiçbir sefere konamaz.
+    /// Kararı yalnızca oyuncu verir (F2-04); toplama vermez.
+    /// </summary>
+    public sealed class FallenHero
+    {
+        /// <param name="hero">Kahramanın öldüğü andaki hali.</param>
+        /// <param name="layer">Öldüğü kat (gömülen kahramanın taşı, Adı yaz için).</param>
+        public FallenHero(ExpeditionMember hero, Layer layer)
+        {
+            Hero = hero ?? throw new ArgumentNullException(nameof(hero));
+            Layer = layer ?? throw new ArgumentNullException(nameof(layer));
+        }
+
+        public ExpeditionMember Hero { get; }
+
+        public Layer Layer { get; }
+
+        public HeroId Id => Hero.Hero;
+
+        public DeepPendingDecision Decision => DeepPendingDecision.BuryOrMelt;
+    }
+
+    /// <summary>
     /// Derin seferin tek yuvası. Değişmezdir. Aynı anda en fazla bir derin sefer; her biri elle başlatılır, kuyruğa
     /// alınamaz. Yuva sıradan kuyrukların sayısına ve günlük bütçesine girmez, çevrimdışı sınırdan etkilenmez: sefer
     /// başladıktan 120 gerçek dakika sonra biter. Zaman sunucu saatidir (Unix UTC saniye, dakikaya aşağı).

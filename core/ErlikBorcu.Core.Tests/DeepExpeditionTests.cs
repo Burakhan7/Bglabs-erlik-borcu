@@ -189,7 +189,7 @@ public class DeepExpeditionTests
         Assert.Equal(mail.Id, back.Id);
         Assert.Equal(mail.HasTrace, back.HasTrace); // ata izi ezilmez; izsizse ölenin izi yazılır (F1-06 kuralı)
         Assert.False(after.Deep.IsOccupied);
-        Assert.Equal(ExpeditionStartError.None, after.WhereIs(new HeroId("hero_0001")));
+        Assert.Equal(ExpeditionStartError.HeroAwaitingDeathDecision, after.WhereIs(new HeroId("hero_0001")));
     }
 
     [Fact]
@@ -337,6 +337,88 @@ public class DeepExpeditionTests
 
         var freed = board.WithQueue(0, board.Queues[0].Collect(At(60), false, out _));
         Assert.True(freed.StartDeep(Plan(0, 1, Member(1, HeroClass.Hunter)), At(60)).Accepted);
+    }
+
+    // ---- Toplama ve göm/erit kilidi ----
+
+    /// <summary>Derin sefer 383: hero_0001 ölür (vektördeki 9. satır).</summary>
+    private static (ExpeditionBoard Board, DeepExpeditionResult Result) CollectedDeath()
+    {
+        var mail = ExpeditionTests.Drop(0, 2336);
+        var plan = Plan(0, 383, Member(3, HeroClass.Wolf), Member(1, HeroClass.Vanguard, false, mail), Member(2, HeroClass.Hunter));
+        var board = Board().StartDeep(plan, T0).Board.CollectDeep(At(120), out var result);
+        return (board, result);
+    }
+
+    [Fact]
+    public void Collect_FreesTheSlotAndSurvivors_AndMovesLootAndEmbersToTheInventory()
+    {
+        var (board, result) = CollectedDeath();
+
+        Assert.False(board.Deep.IsOccupied);
+        Assert.Equal(ExpeditionStartError.None, board.WhereIs(new HeroId("hero_0002")));
+        Assert.Equal(ExpeditionStartError.None, board.WhereIs(new HeroId("hero_0003")));
+        Assert.True(board.StartOrdinary(0, Ordinary(Member(2, HeroClass.Hunter), Member(3, HeroClass.Wolf)), At(120), false).Accepted);
+
+        Assert.Equal(result.Expedition.Embers, board.Inventory.Embers);
+        Assert.Equal(result.Expedition.Loot.Concat(result.FallenEquipment).Select(i => i.Id), board.Inventory.Items.Select(i => i.Id));
+        Assert.True(result.Expedition.Loot.Count > 0);
+    }
+
+    [Fact]
+    public void FallenHero_StaysPending_AndCannotGoOnAnyExpedition()
+    {
+        var (board, _) = CollectedDeath();
+        var fallen = Assert.Single(board.PendingDeaths);
+        Assert.Equal(new HeroId("hero_0001"), fallen.Id);
+        Assert.Equal(DeepPendingDecision.BuryOrMelt, fallen.Decision);
+        Assert.Equal(P.Layers[0].Id, fallen.Layer.Id);
+
+        var ordinary = board.StartOrdinary(0, Ordinary(Member(2, HeroClass.Hunter), Member(1, HeroClass.Vanguard)), At(200), false);
+        Assert.Equal(ExpeditionStartError.HeroAwaitingDeathDecision, ordinary.Error);
+        Assert.Equal(new HeroId("hero_0001"), ordinary.ConflictingHero);
+        Assert.Null(ordinary.Board.Queues[0].Expedition);
+    }
+
+    [Fact]
+    public void PendingDecision_BlocksANewDeepExpedition_ButNotOrdinaryOnes()
+    {
+        var (board, _) = CollectedDeath();
+
+        var deep = board.StartDeep(Plan(0, 1, Member(5, HeroClass.Hunter)), At(120));
+        Assert.Equal(ExpeditionStartError.PendingDeathDecision, deep.Error);
+        Assert.Equal(new HeroId("hero_0001"), deep.ConflictingHero);
+        Assert.Same(board, deep.Board);
+        Assert.False(board.Deep.IsOccupied);
+
+        // Zaman geçmesi ya da sıradan seferi toplamak kararı vermez.
+        var withOrdinary = board.StartOrdinary(0, new ExpeditionPlan(P, P.Layers[0], new[] { Member(2, HeroClass.Hunter) }, 30, Depth.Zero,
+            Kol.Gen(0).Descent(0).Sefer(502), Fixed.One), At(120), false);
+        Assert.True(withOrdinary.Accepted);
+        var collected = withOrdinary.Board.CollectOrdinary(0, At(3 * 1440), false, out var finished);
+        Assert.Equal(board.Inventory.Embers + finished.Embers, collected.Inventory.Embers);
+        Assert.Equal(board.Inventory.Items.Count + finished.Loot.Count, collected.Inventory.Items.Count);
+        Assert.Single(collected.PendingDeaths);
+        Assert.Equal(ExpeditionStartError.PendingDeathDecision, collected.StartDeep(Plan(0, 1, Member(5, HeroClass.Hunter)), At(3 * 1440)).Error);
+
+        // Sunucunun sakladığı durumdan kurulan pano da kilitli.
+        var reloaded = new ExpeditionBoard(board.Queues, board.Deep, board.Inventory, board.PendingDeaths);
+        Assert.Equal(ExpeditionStartError.PendingDeathDecision, reloaded.StartDeep(Plan(0, 1, Member(5, HeroClass.Hunter)), At(130)).Error);
+        Assert.True(new ExpeditionBoard(board.Queues, board.Deep, board.Inventory, Array.Empty<FallenHero>())
+            .StartDeep(Plan(0, 1, Member(5, HeroClass.Hunter)), At(130)).Accepted);
+    }
+
+    [Fact]
+    public void NoDeath_NoLock()
+    {
+        var plan = Plan(0, 300, Strong());
+        var board = Board().StartDeep(plan, T0).Board.CollectDeep(At(120), out var result);
+
+        Assert.False(result.Died);
+        Assert.Empty(board.PendingDeaths);
+        Assert.False(board.HasPendingDeathDecision);
+        Assert.Equal(result.Expedition.Loot.Count, board.Inventory.Items.Count);
+        Assert.True(board.StartDeep(Plan(0, 301, Strong()), At(120)).Accepted); // aynı takım, elle yeni derin sefer
     }
 
     // ---- Tütsü, bütçe, süre ----

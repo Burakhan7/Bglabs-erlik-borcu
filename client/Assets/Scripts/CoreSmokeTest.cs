@@ -164,18 +164,22 @@ namespace ErlikBorcu.Client
 
         /// <summary>
         /// İçerikteki kahramanlarla ilk katta 20 derin sefer: her biri yuvada elle başlatılır, 120 dakika sonra
-        /// toplanır. deep_seed sunucudadır; burada sabit değerler DeepSeed(2026 + i). Göm ya da erit kararı F2-04'te;
-        /// burada ölen kahraman sonraki seferde de takımdadır.
+        /// toplanır; ganimet ve kor envantere geçer. deep_seed sunucudadır; burada sabit değerler DeepSeed(2026 + i).
+        /// Göm ya da erit kararı F2-04'te olduğundan ölüm yeni derin seferi kilitler: her sefer kendi panosunda koşar ve
+        /// ilk ölümden sonra kilidin sonucu yazılır.
         /// </summary>
         public static string SmokeDeep(ContentPack pack)
         {
             var team = SmokeExpedition(pack).Plan.Team;
-            var board = new ExpeditionBoard(new[] { ExpeditionQueue.Create(SmokeQueueUtcSeconds) }, DeepSlot.Empty);
+            var queue = ExpeditionQueue.Create(SmokeQueueUtcSeconds);
             var now = SmokeQueueUtcSeconds;
             int deaths = 0, loot = 0;
             long kills = 0, embers = 0;
+            var afterDeath = ExpeditionStartError.None;
+            var board = new ExpeditionBoard(new[] { queue }, DeepSlot.Empty);
             for (var i = 0; i < SmokeDeepCount; i++)
             {
+                board = new ExpeditionBoard(new[] { queue }, DeepSlot.Empty);
                 var plan = new DeepExpeditionPlan(pack, pack.Layers[0], team, Depth.Zero, new DeepSeed(2026UL + (ulong)i), Fixed.One);
                 var start = board.StartDeep(plan, now);
                 if (!start.Accepted)
@@ -185,14 +189,19 @@ namespace ErlikBorcu.Client
 
                 now += DeepRules.DurationMinutes * 60L;
                 board = start.Board.CollectDeep(now, out var result);
-                deaths += result.Died ? 1 : 0;
+                if (result.Died && deaths++ == 0)
+                {
+                    afterDeath = board.StartDeep(plan, now).Error;
+                }
+
                 loot += result.Expedition.Loot.Count;
                 kills += result.Expedition.Kills;
-                embers += result.Expedition.Embers;
+                embers += board.Inventory.Embers;
             }
 
             return $"Derin sefer: {SmokeDeepCount} sefer, {deaths} ölüm, {kills} kormos, {loot} loot, {embers} kor; " +
-                   $"tütsü {board.Deep.IncenseClosedReason}, kuyruk bütçesi {board.Queues[0].BudgetRemaining(SmokeQueueUtcSeconds)} dk";
+                   $"ölümden sonra yeni derin sefer {afterDeath}; tütsü {board.Deep.IncenseClosedReason}, " +
+                   $"kuyruk bütçesi {board.Queues[0].BudgetRemaining(SmokeQueueUtcSeconds)} dk";
         }
 
         public static string DescribeItem(ItemInstance item)
