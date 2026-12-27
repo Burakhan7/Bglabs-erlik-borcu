@@ -388,6 +388,30 @@ yaralı olup olmadığı.
 `ExpeditionBalance`'taki değerler yer tutucudur (denge değeri, F1-12'de ayarlanacak); %20 yaralanma kanondur. Test
 vektörleri `tools/reference/expedition_ref.py`'den gelir.
 
+### Günlük yol bütçesi ve çevrimdışı sınır (ErlikBorcu.Core.Expeditions.DailyBudget)
+
+Zaman her zaman sunucu saatinden gelir: Unix UTC saniye, cihaz saati hiç kullanılmaz.
+
+- **Gün:** `GameDay.FromUtcSeconds(utc)` gün numarasını UTC'den hesaplayan tek fonksiyondur.
+  - Gün dönümü Türkiye saatiyle 04:00, yani UTC 01:00. Türkiye UTC+3 sabittir, yaz/kış saati yoktur.
+  - door_seed ve bark_seed'deki gün_no `gün.SeedValue`'dur.
+  - `DailyCounter` aynı güne bağlı günlük sayaçtır: kuyruk bütçesi, ileride reklam (günde 3), Kandil'in günlük tütsüsü
+    ve kapıya gelen şablon kahraman.
+- **Kuyruk:** `ExpeditionQueue` bir sıradan sefer kuyruğudur ve değişmezdir.
+  - `Advance(utc, kandil)` geçen zamanı işler; `Visit` oyuncunun dönüşüdür. `Start` ve `Collect` sefer başlatıp toplar,
+    `UseIncense` tütsü kullanır.
+  - Sefer, şu üç sınırın en küçüğü kadar ilerler:
+    1. geçen gerçek zaman: son dönüşten en fazla 12 saat, Kuyu Kandili ile 24 saat;
+    2. o günün kalan bütçesi (kuyruk başına 1 440 dakika);
+    3. seferin kalan süresi.
+  - Bütçe dolunca kuyruk 04:00'e kadar bekler. Çevrimdışı sınır yüzünden geçmeyen dakikalar bütçede kullanılmadan durur.
+- **Yol Tütsüsü:** süren seferin 120 dakikasını anında tamamlar ve bugünkü bütçeden düşer, yani günlük toplamı artırmaz.
+  - Kalan bütçe ya da seferin kalanı 120 dakikadan azsa kalanı tamamlar (`Partial`).
+  - Bütçe doluysa, süren sefer yoksa ya da derin seferde kapalıdır (`Closed`); kapalı sonuçta tütsü harcanmaz.
+  - Derin sefer kontrolünün tek yeri `RoadIncense.ClosedReasonFor`.
+
+Test vektörü `tools/reference/daily_budget_ref.py`'den gelir.
+
 ## Çalışma akışı
 
 - `main` korumalıdır: doğrudan push yoktur; her değişiklik PR ile ve CI kontrolü geçtikten sonra girer.

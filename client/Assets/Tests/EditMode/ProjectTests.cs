@@ -103,6 +103,20 @@ namespace ErlikBorcu.Client.Tests
         }
 
         [Test]
+        public void SmokeIncense_ThreeIncenseLeave1080MinutesOfBudget()
+        {
+            var lines = CoreSmokeTest.SmokeIncense(CoreSmokeTest.LoadContent());
+            Assert.AreEqual(4, lines.Count, string.Join("\n", lines));
+            for (var i = 0; i < 3; i++)
+            {
+                StringAssert.Contains("Completed, 120 dk", lines[i]);
+            }
+
+            StringAssert.Contains("sefer 360 dk", lines[3]);
+            StringAssert.EndsWith("kalan bütçe 1080 dk", lines[3]);
+        }
+
+        [Test]
         public void Client_CannotCreateOrReadRootSeeds()
         {
             // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.

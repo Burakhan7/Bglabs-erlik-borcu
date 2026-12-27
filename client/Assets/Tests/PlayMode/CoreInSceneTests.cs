@@ -23,6 +23,7 @@ namespace ErlikBorcu.Client.Tests
             StringAssert.Contains("ExcessiveReroll", smokeTest.Message);
             StringAssert.Contains("eritildi", smokeTest.Message);
             StringAssert.Contains("kormos", smokeTest.Message);
+            StringAssert.Contains("kalan bütçe 1080 dk", smokeTest.Message);
         }
     }
 }
