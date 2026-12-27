@@ -30,7 +30,7 @@ namespace ErlikBorcu.Client
             return $"Determinizm: {report.Scenarios.Count} senaryo, {watch.ElapsedMilliseconds} ms, hash {report.Hash}";
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void RunFromCommandLine()
         {
             var args = Environment.GetCommandLineArgs();
@@ -69,7 +69,9 @@ namespace ErlikBorcu.Client
                 Debug.LogException(e);
             }
 
-            Application.Quit(exitCode);
+            // Başlangıç geri çağrısının içinden Application.Quit IL2CPP oyuncusunu kapanışta çökertiyor (SIGSEGV);
+            // çıkış ilk karede yapılır.
+            new GameObject(nameof(DeterminismQuit)).AddComponent<DeterminismQuit>().ExitCode = exitCode;
         }
 
         private static string Value(string[] args, string name)
