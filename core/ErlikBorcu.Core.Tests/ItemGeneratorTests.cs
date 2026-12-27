@@ -171,7 +171,7 @@ public class ItemGeneratorTests
         foreach (var layer in P.Layers)
         {
             var item = g.Generate(layer, rng);
-            var trace = Assert.Single(item.Traces);
+            var trace = Assert.NotNull(item.Trace); // her eşya tek bir iz taşır
             Assert.Equal(ItemTraceKind.Ancestor, trace.Kind);
             Assert.Equal(layer.Boss.Glossary.Id, trace.Ancestor);
             Assert.False(trace.IsRead);
@@ -181,43 +181,62 @@ public class ItemGeneratorTests
     }
 
     [Fact]
-    public void HeroTrace_IsAppended_AndReadingMarksAllTraces()
+    public void HeroTrace_NeverOverwritesAnExistingTrace()
     {
-        var item = Generator.Generate(L(0), new XorShift128Plus(5)).WithTracesRead();
-        Assert.False(item.HasUnreadTrace);
+        var maren = new HeroId("hero_0001");
+        var drop = Generator.Generate(L(0), new XorShift128Plus(5));
+        Assert.Same(drop, drop.WithHeroTrace(maren)); // ata izi kalır, ikinci iz eklenmez
+        Assert.Equal(new GlossaryId("soz_0001"), drop.Trace!.Value.Ancestor);
+
+        var read = drop.WithTraceRead();
+        Assert.False(read.HasUnreadTrace);
+        Assert.Same(read, read.WithTraceRead());
+        Assert.Same(read, read.WithHeroTrace(maren)); // okunmuş ata izi de ezilmez
+        Assert.True(drop.HasUnreadTrace); // değişmez: eski örnek aynı kaldı
+        Assert.Equal(drop.Id, read.Id);
+    }
+
+    [Fact]
+    public void HeroTrace_IsWrittenOnlyOnATracelessItem_AndTheFirstHeroStays()
+    {
+        var bare = Traceless(L(0));
+        Assert.False(bare.HasTrace);
+        Assert.False(bare.HasUnreadTrace);
+        Assert.Same(bare, bare.WithTraceRead());
 
         var maren = new HeroId("hero_0001");
-        var carried = item.WithHeroTrace(maren);
-        Assert.Equal(2, carried.Traces.Count);
-        Assert.Equal(ItemTraceKind.Hero, carried.LatestTrace.Kind);
-        Assert.Equal(maren, carried.LatestTrace.Hero);
-        Assert.True(carried.HasUnreadTrace);
-        Assert.Single(item.Traces); // değişmez: eski örnek aynı kaldı
+        var carried = bare.WithHeroTrace(maren);
+        var trace = carried.Trace!.Value;
+        Assert.Equal(ItemTraceKind.Hero, trace.Kind);
+        Assert.Equal(maren, trace.Hero);
+        Assert.False(trace.IsRead);
+        Assert.False(bare.HasTrace); // değişmez
 
-        Assert.Same(carried, carried.WithHeroTrace(maren)); // aynı kahraman arka arkaya iki iz bırakmaz
-        var twice = carried.WithHeroTrace(new HeroId("hero_0002")).WithHeroTrace(maren);
-        Assert.Equal(4, twice.Traces.Count);
-
-        var read = twice.WithTracesRead();
-        Assert.All(read.Traces, t => Assert.True(t.IsRead));
-        Assert.Same(read, read.WithTracesRead());
-        Assert.Equal(item.Id, read.Id);
+        Assert.Same(carried, carried.WithHeroTrace(new HeroId("hero_0002"))); // ilk kahramanın izi kalır
+        Assert.Equal(maren, carried.WithTraceRead().WithHeroTrace(new HeroId("hero_0002")).Trace!.Value.Hero);
     }
+
+    /// <summary>
+    /// İzsiz eşya: bugünkü kurallarda Tamu'dan düşen her eşya ata izi taşır, bu yüzden izsiz eşya yalnızca iç
+    /// üretim yoluyla kurulur (kural ileride izsiz bir kaynak gelirse diye test ediliyor).
+    /// </summary>
+    internal static ItemInstance Traceless(Layer layer, ulong id = 0xC0FFEE) =>
+        ItemInstance.Create(new ItemInstanceId(id), layer.Id, null, ItemSlot.Ring, Rarity.Common, new List<RolledAffix>(), null, null);
 
     [Fact]
     public void Heirloom_MarkAndSuccessionTraceChange()
     {
-        var item = Generator.Generate(L(1), new XorShift128Plus(8)).WithHeroTrace(new HeroId("hero_0001")).WithTracesRead();
+        var item = Generator.Generate(L(1), new XorShift128Plus(8)).WithTraceRead();
         Assert.False(item.IsHeirloom);
 
         var kept = item.AsHeirloom();
         Assert.True(kept.IsHeirloom);
-        Assert.Equal(item.Traces, kept.Traces); // Redescent: iz değişmez
+        Assert.Equal(item.Trace, kept.Trace); // Redescent: iz değişmez
         Assert.Same(kept, kept.AsHeirloom());
 
         var passed = item.ForSuccession(previousErlikGeneration: 3);
         Assert.True(passed.IsHeirloom);
-        var trace = Assert.Single(passed.Traces); // Succession: izi önceki Erlik olur
+        var trace = passed.Trace!.Value; // Succession: izi önceki Erlik olur (izi değiştiren tek kural)
         Assert.Equal(ItemTraceKind.Ancestor, trace.Kind);
         Assert.Equal(3, trace.ErlikGeneration);
         Assert.Null(trace.Ancestor);
@@ -230,13 +249,13 @@ public class ItemGeneratorTests
     [Fact]
     public void Journeyman_SkipsSetPiecesHeirloomsEpicsAndUnreadTraces()
     {
-        var common = Find(i => i.Rarity == Rarity.Common).WithTracesRead();
+        var common = Find(i => i.Rarity == Rarity.Common).WithTraceRead();
         Assert.True(common.JourneymanMayMelt(Rarity.Rare));
         Assert.False(common.JourneymanMayMelt(Rarity.Common)); // seçilen nadirliğin altında değil
         Assert.False(Find(i => i.Rarity == Rarity.Common).JourneymanMayMelt(Rarity.Rare)); // okunmamış iz
         Assert.False(common.AsHeirloom().JourneymanMayMelt(Rarity.Rare));
-        Assert.False(Find(i => i.Rarity == Rarity.Epic).WithTracesRead().JourneymanMayMelt(Rarity.Ancestral));
-        Assert.False(Find(i => i.IsSetPiece).WithTracesRead().JourneymanMayMelt((Rarity)5));
+        Assert.False(Find(i => i.Rarity == Rarity.Epic).WithTraceRead().JourneymanMayMelt(Rarity.Ancestral));
+        Assert.False(Find(i => i.IsSetPiece).WithTraceRead().JourneymanMayMelt((Rarity)5));
     }
 
     // ---- Set parçaları ----
@@ -346,7 +365,7 @@ public class ItemGeneratorTests
         foreach (var layer in real.Layers)
         {
             var item = g.Generate(layer, rng);
-            Assert.Equal(layer.Boss.Glossary.Id, item.LatestTrace.Ancestor);
+            Assert.Equal(layer.Boss.Glossary.Id, item.Trace!.Value.Ancestor);
         }
     }
 
@@ -362,7 +381,7 @@ public class ItemGeneratorTests
     internal static string Describe(ItemInstance i) =>
         string.Join("|",
             i.Id.ToString(), i.Rarity.ToString(), i.Slot.ToString(), i.BaseItem?.Id.Value ?? "-", i.SetId?.Value ?? "-",
-            i.LatestTrace.Ancestor?.Value ?? "-", string.Join(",", i.Affixes.Select(a => $"{a.Affix.Id.Value}={a.Value.Raw}")));
+            i.Trace?.Ancestor?.Value ?? "-", string.Join(",", i.Affixes.Select(a => $"{a.Affix.Id.Value}={a.Value.Raw}")));
 
     private static string HashOf(ItemGenerator g, XorShift128Plus rng, int count)
     {

@@ -88,7 +88,7 @@ namespace ErlikBorcu.Core.Expeditions
             return power;
         }
 
-        /// <summary>Seferden dönüş: kuşamına kahraman izi eklenir; yenildiyse yaralı, değilse iyileşmiş.</summary>
+        /// <summary>Seferden dönüş: kuşamındaki izsiz eşyalara kahramanın izi yazılır (izli eşya değişmez); yenildiyse yaralı, değilse iyileşmiş.</summary>
         internal ExpeditionMember Returned(bool defeated)
         {
             var items = new List<ItemInstance>(Equipment.Count);
@@ -375,7 +375,8 @@ namespace ErlikBorcu.Core.Expeditions
         }
 
         /// <summary>
-        /// Dönen takım (yalnızca sefer bitince): kuşama kahraman izi eklenir; yenilgide herkes yaralı döner,
+        /// Dönen takım (yalnızca sefer bitince): kuşamdaki izsiz eşyalara kahraman izi yazılır, izli eşyanın izi
+        /// ezilmez (kanon: her eşya tek bir iz taşır); yenilgide herkes yaralı döner,
         /// değilse yaralılar iyileşir. Sıradan seferde kimse ölmez: takımın bütün üyeleri döner.
         /// </summary>
         public IReadOnlyList<ExpeditionMember> ReturningTeam()

@@ -148,7 +148,7 @@ public class ExpeditionTests
         Assert.Equal(40 * ExpeditionBalance.DepthPerMinute(1), end.Depth.BasisPoints);
         Assert.All(outcomes, o => Assert.Equal(o.Kills * ExpeditionBalance.EmbersPerKill(1), o.Embers));
         Assert.All(end.Loot, item => Assert.Equal(plan.Layer.Id, item.SourceLayer));
-        Assert.All(end.Loot, item => Assert.Equal(plan.Layer.Boss.Glossary.Id, item.LatestTrace.Ancestor));
+        Assert.All(end.Loot, item => Assert.Equal(plan.Layer.Boss.Glossary.Id, item.Trace!.Value.Ancestor));
 
         // Her dakika yalnızca kendi yaprağına bağlı: tekrar hesaplamak aynı sonucu verir.
         Assert.Equal(outcomes[17].Kills, plan.SimulateMinute(17).Kills);
@@ -293,15 +293,42 @@ public class ExpeditionTests
     }
 
     [Fact]
-    public void ReturningTeam_AddsTheHeroTraceToEquipment()
+    public void ReturningTeam_KeepsTheAncestorTraceOfEquipment()
     {
-        var gear = Drop(0, 10).WithTracesRead();
+        var gear = Drop(0, 10).WithTraceRead(); // ata izi (soz_0001), okunmuş
         var end = Plan(0, 10, 314, Member(2, HeroClass.Hunter, false, gear)).Run();
         var item = Assert.Single(end.ReturningTeam()[0].Equipment);
-        Assert.Equal(gear.Id, item.Id);
-        Assert.Equal(new HeroId("hero_0002"), item.LatestTrace.Hero);
-        Assert.True(item.HasUnreadTrace);
-        Assert.Single(gear.Traces); // girdi değişmedi
+        Assert.Same(gear, item); // iz değişmez, ikinci iz eklenmez
+        Assert.Equal(ItemTraceKind.Ancestor, item.Trace!.Value.Kind);
+        Assert.Equal(new GlossaryId("soz_0001"), item.Trace!.Value.Ancestor);
+        Assert.False(item.HasUnreadTrace);
+
+        // Yenilgide de (Kat 9) aynı.
+        var defeated = Plan(2, 10, 315, Member(2, HeroClass.Hunter, false, gear)).Run();
+        Assert.True(defeated.IsDefeated);
+        Assert.Same(gear, Assert.Single(defeated.ReturningTeam()[0].Equipment));
+    }
+
+    [Fact]
+    public void ReturningTeam_WritesTheHeroTraceOnATracelessItem_AndTheFirstHeroStays()
+    {
+        var bare = ItemGeneratorTests.Traceless(P.Layers[0]);
+        Assert.False(bare.HasTrace);
+
+        // 1. sefer: izsiz eşya hero_0002 ile döner, onun izini alır (okunmamış).
+        var first = Plan(0, 10, 316, Member(2, HeroClass.Hunter, false, bare)).Run();
+        var carried = Assert.Single(first.ReturningTeam()[0].Equipment);
+        Assert.Equal(bare.Id, carried.Id);
+        Assert.Equal(ItemTraceKind.Hero, carried.Trace!.Value.Kind);
+        Assert.Equal(new HeroId("hero_0002"), carried.Trace!.Value.Hero);
+        Assert.True(carried.HasUnreadTrace);
+        Assert.False(bare.HasTrace); // girdi değişmedi
+
+        // 2. sefer: aynı eşya başka bir kahramanla (hero_0003) döner; ilk kahramanın izi kalır.
+        var second = Plan(0, 10, 317, Member(3, HeroClass.Wolf, false, carried.WithTraceRead())).Run();
+        var again = Assert.Single(second.ReturningTeam()[0].Equipment);
+        Assert.Equal(new HeroId("hero_0002"), again.Trace!.Value.Hero);
+        Assert.False(again.HasUnreadTrace); // okunmuş iz yeniden okunmamış olmaz
     }
 
     // ---- Doğrulama ----

@@ -80,7 +80,7 @@ namespace ErlikBorcu.Core.Anvil
         }
 
         /// <summary>
-        /// Eşyanın affix'lerini ve değerlerini yeniden döver; nadirlik, taban eşya, yuva, kimlik, izler ve
+        /// Eşyanın affix'lerini ve değerlerini yeniden döver; nadirlik, taban eşya, yuva, kimlik, iz ve
         /// Heirloom işareti aynı kalır. Sayaç +1 olur.
         ///
         /// <para>RNG seed türetilmeden verilir; sunucuda
@@ -195,7 +195,7 @@ namespace ErlikBorcu.Core.Anvil
             Embers = embers;
         }
 
-        /// <summary>Eritilen eşya (izleri Borç Defteri için, F1-10).</summary>
+        /// <summary>Eritilen eşya (izi Borç Defteri için, F1-10).</summary>
         public ItemInstance Item { get; }
 
         public ItemInstanceId ItemId => Item.Id;

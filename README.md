@@ -315,7 +315,8 @@ Affix'ler stat'a `Percent` değiştiricisi olarak katılır (`ToModifiers()`), a
 `StatCalculator.Compute`'a verilir.
 
 - **İz:** Tamu'dan yeni düşen eşyanın izi, düştüğü katın atasıdır ve okunmamış başlar.
-  - `WithHeroTrace(kahraman)` kahraman izini ekler (F1-06 bağlar). `WithTracesRead()` izleri okunmuş yapar.
+  - Her eşya tek bir iz taşır (`Trace`). `WithHeroTrace(kahraman)` izi yalnızca eşyanın hiç izi yoksa yazar: ata izi
+    ya da önceki bir kahramanın izi ezilmez, ikinci iz eklenmez. `WithTraceRead()` izi okunmuş yapar.
   - `AsHeirloom()` eşyayı Heirloom işaretler (Redescent). `ForSuccession(kuşak)` eşyayı Heirloom yapar ve izini
     önceki Erlik ile değiştirir.
   - Sayı sınırları (3 ve 1) F2'de sunucudadır.
@@ -344,7 +345,7 @@ Karalığa dokunmaz; sonucu döner, uygulamak sunucunun işidir (F2-05). Ak Örs
 - **Reroll ("kaderi dövmek"):** `Reroll(eşya, rng, kilitliAffixler)` bir `RerollResult` döner: yeni eşya, kor bedeli
   ve olaylar.
   - Affix'ler ve değerleri, eşya üretimindeki çekişle (F1-04) yeniden çekilir. Nadirlik, taban eşya, yuva, kimlik,
-    izler ve Heirloom işareti aynı kalır.
+    iz ve Heirloom işareti aynı kalır.
   - `ItemInstance.RerollCount` her reroll'da +1 olur.
   - RNG seed türetilmeden verilir; sunucuda `kol.Reroll(eşya.Id.Value, (ulong)eşya.RerollCount).CreateRandom()`.
     Sayaç ilerlemedikçe aynı yaprak aynı sonucu verir, yani uygulamayı kapatıp açmak sonucu değiştirmez.
@@ -380,7 +381,7 @@ yaralı olup olmadığı.
   sefer yenilgiyle biter.
   - O dakikalarda kazanılanlar kalır.
   - `ReturningTeam()` takımın tamamını döndürür, kimse ölmez. Yenilgide herkes yaralıdır; yenilgi yoksa yaralılar
-    iyileşir. Dönen kuşama kahraman izi eklenir.
+    iyileşir. Dönen kuşamda izsiz eşyalara kahraman izi yazılır; izli eşyanın izi değişmez.
 - **Kor çarpanı:** dakika başı kor bu çarpanla çarpılıp yuvarlanır. Şimdilik 1.0; Örs ısısı ve Kat 3 reddi sonraki
   görevlerde hesaplanacak.
 
