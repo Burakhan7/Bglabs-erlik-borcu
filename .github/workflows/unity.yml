@@ -94,12 +94,17 @@ jobs:
       fail-fast: false
       matrix:
         # backend yalnızca önbellek anahtarı içindir; asıl ayar ProjectSettings.asset'tedir.
-        # Biri değişince diğerini de değiştir.
+        # Biri değişince diğerini de değiştir. İstisna Linux: proje ayarı Standalone için Mono'dur; IL2CPP'yi
+        # buildMethod (client/Assets/Editor/CiBuild.cs) yalnızca CI'daki çalışma kopyasında seçer.
         include:
           - targetPlatform: Android
             backend: il2cpp
           - targetPlatform: StandaloneWindows64
             backend: mono
+          # F1-11: determinizm setini IL2CPP masaüstü oyuncusunda koşar, altın hash'le karşılaştırır.
+          - targetPlatform: StandaloneLinux64
+            backend: il2cpp
+            buildMethod: ErlikBorcu.Client.CiTools.CiBuild.LinuxIl2Cpp
     steps:
       # Android editör imajı büyük; kullanılmayan hazır araçları silip yer aç.
       - name: Disk aç
@@ -126,6 +131,7 @@ jobs:
           buildsPath: build
           androidExportType: androidPackage
           versioning: None
+          buildMethod: ${{ matrix.buildMethod }}
       - name: APK yalnızca ARM64 ve IL2CPP mi
         if: matrix.targetPlatform == 'Android'
         run: |
@@ -137,6 +143,44 @@ jobs:
             echo "::error::APK'da ARM64 dışında mimari var."
             exit 1
           fi
+      - name: Determinizm (IL2CPP oyuncusu, altın hash)
+        if: matrix.targetPlatform == 'StandaloneLinux64'
+        timeout-minutes: 15
+        run: |
+          dir=build/StandaloneLinux64
+          sudo chown -R "$(id -u):$(id -g)" "$dir"
+          ls -la "$dir"
+          if [ ! -f "$dir/GameAssembly.so" ]; then
+            echo "::error::Oyuncu IL2CPP ile derlenmemiş (GameAssembly.so yok)."
+            exit 1
+          fi
+          # Unity Linux oyuncusuna .x86_64 uzantısı verir.
+          exe="$dir/BlackAnvil.x86_64"
+          chmod +x "$exe"
+          out="$RUNNER_TEMP/determinism"
+          mkdir -p "$out"
+          start=$(date +%s)
+          set +e
+          "$exe" -batchmode -nographics -determinism \
+            -determinismOut "$out/report.txt" -determinismGolden core/determinism/golden.txt -logFile - | tee "$out/player.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "Oyuncu çıkış kodu $code, süre $(( $(date +%s) - start )) s"
+          grep -h 'DETERMINISM_' "$out/player.log" | sort -u
+          if [ -f "$out/report.txt" ]; then
+            diff <(grep -v '^#' core/determinism/golden.txt) <(grep -v '^#' "$out/report.txt") | head -n 20 || true
+          fi
+          if [ "$code" != 0 ] || ! grep -q 'DETERMINISM_RESULT=MATCH' "$out/player.log"; then
+            echo "::error::IL2CPP oyuncusunun determinizm hash'i altın hash'ten farklı ya da set koşmadı."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && matrix.targetPlatform == 'StandaloneLinux64'
+        with:
+          name: determinism-il2cpp
+          path: ${{ runner.temp }}/determinism
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: BlackAnvil-${{ matrix.targetPlatform }}

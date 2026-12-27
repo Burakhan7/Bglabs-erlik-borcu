@@ -54,6 +54,15 @@ jobs:
         env:
           ERLIK_API_URL: http://127.0.0.1:8080
         run: dotnet test --no-build --configuration Release --verbosity normal
+      - name: Determinizm alt kümesi Python referansıyla aynı mı
+        # F1-11: 150 senaryoyu bağımsız Python referansı koşar; hash .NET testindeki sabitle karşılaştırılır.
+        if: success() || failure()
+        run: |
+          expected=$(grep -oP 'PythonSubsetHash = "\K[0-9a-f]{64}' core/ErlikBorcu.Core.Tests/DeterminismSuiteTests.cs)
+          out=$(python3 -B tools/reference/determinism_ref.py)
+          echo "$out"
+          echo "beklenen: $expected"
+          grep -q "hash $expected\$" <<< "$out"
       - name: İçerik tablolarını doğrula
         # Testler kırılsa da çalışır; iki sonucu birden görmek için.
         if: success() || failure()
