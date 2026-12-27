@@ -449,6 +449,37 @@ Kanon değerleri `DeepRules`'tadır: 120 dakika, %6 ölüm (binde 60), 3 kat gan
 
 Test vektörü `tools/reference/deep_ref.py`'den gelir.
 
+### Boss savaşı (ErlikBorcu.Core.Combat)
+
+Sıra tabanlıdır. PC'de oyuncu elle, mobilde otomatik oyuncu oynar; ikisi de aynı iki fonksiyondan geçer.
+
+- **Rastgelelik:** yalnızca `boss_seed = H(descent_seed, BOSS, kat_no, oturum_no)`. Savaşın bütün çekişleri bu
+  yapraktan kurulan tek akıştan (`BossSeed.CreateRandom()`) sırayla gelir.
+- **Durum:** `BattleState` değişmezdir: takım (stat, can, savunma, beceri bekleme), boss (stat, can, güç yığını, tuzak),
+  tur sayacı ve sıra.
+  - Kahraman statları `ExpeditionMember.StatValue` ile F1-02 sırasıyla hesaplanır; yaralı kahraman %20 zayıftır.
+  - Tur başında ayaktaki herkes hıza göre sıralanır. Eşitlikte kahraman boss'tan önce gelir, kahramanlar kimliğe göre.
+- **Girdi:** `TurnInput` (kahraman, eylem, hedef). Eylemler `Attack`, `Defend` ve `Skill`.
+  - Beceriler: Alp Siper, Avcı Nişan, Kam Şifa, Kurt Tuzak.
+  - `BattleLog` kaydı metne çevirir (`hero_0001 Attack boss`); F2-06 ağdan bu biçimde gönderir.
+- **Tur çözümü:** `BattleRules.Resolve(durum, girdi, rng)` yeni durumu ve olayları döndürür. Sonra sıra bir kahramana
+  gelene kadar boss oynar. Hasar Fixed ile hesaplanır.
+- **Otomatik oyuncu:** `AutoPlayer.Choose` yalnızca girdi seçer, savaşı çözmez; RNG kullanmaz. `AutoPlayer.Play` bir
+  girdi kaydı üretir.
+- **Yeniden oynatıcı:** `BattleReplay.Run(boss_seed, başlangıç, kayıt)` sonucu ve SHA-256 hash'ini verir.
+  - Geçersiz girdi açık bir hatayla ve kayıttaki sırasıyla reddedilir: sıra dışı, yerdeki kahraman, bilinmeyen
+    kahraman, yanlış hedef, hazır olmayan beceri, eksik ya da fazla kayıt, okunamayan satır.
+  - Hash Core'daki SHA-256 ile hesaplanır (`ErlikBorcu.Core.Hashing`), platform kriptografisine bağlı değildir.
+- **Sonuç:** kazandı/kaybetti, tur sayısı ve ayakta kalanlar.
+  - Kimse ölmez; canı biten kahraman yere serilir.
+  - Yenilen takımın tamamı yaralı döner; zaferde yalnızca yere serilenler yaralıdır.
+- **Zorluk değiştiricisi:** Kat 3'ü reddeden için "kurbansız ve daha zor"; şimdilik 1.0. Boss'un canı, hasarı ve
+  dayanıklılığı bununla çarpılır.
+- Yol Tütsüsü boss savaşında kapalıdır (`RoadIncense.ClosedReasonFor(BossBattle)`).
+
+`BattleBalance`'taki bütün değerler yer tutucudur (denge değeri, F1-12'de ayarlanacak). Şimdilik yalnızca Goldblack
+(boss_0001) tanımlı. Test vektörü `tools/reference/boss_ref.py`'den gelir.
+
 ## Çalışma akışı
 
 - `main` korumalıdır: doğrudan push yoktur; her değişiklik PR ile ve CI kontrolü geçtikten sonra girer.

@@ -1,10 +1,14 @@
 namespace ErlikBorcu.Core.Expeditions.DailyBudget
 {
-    /// <summary>Sefer türü: sıradan kuyruk seferi ya da kendi yuvasındaki derin sefer (F1-08).</summary>
+    /// <summary>
+    /// Tütsü kuralının sorulduğu etkinlik: sıradan kuyruk seferi, kendi yuvasındaki derin sefer (F1-08) ya da boss
+    /// savaşı (F1-09; sefer değildir ama tütsü kuralı aynı yerden okunur).
+    /// </summary>
     public enum ExpeditionKind
     {
         Ordinary = 0,
         Deep = 1,
+        BossBattle = 2,
     }
 
     /// <summary>Yol Tütsüsü kullanımının sonucu.</summary>
@@ -32,6 +36,9 @@ namespace ErlikBorcu.Core.Expeditions.DailyBudget
 
         /// <summary>Tütsü derin seferde geçersizdir (kanon).</summary>
         DeepExpedition = 3,
+
+        /// <summary>Tütsü boss savaşında geçersizdir (kanon: boss savaşları parayı tanımaz).</summary>
+        BossBattle = 4,
     }
 
     /// <summary>
@@ -45,11 +52,14 @@ namespace ErlikBorcu.Core.Expeditions.DailyBudget
         public const int Minutes = 120;
 
         /// <summary>
-        /// Sefer türüne göre tütsü kapalı mı. Derin seferde geçersizdir (F1-08 bu kontrolü kullanır). Boss savaşı ve
-        /// Kat 3, 6, 8, 9 kapıları da kanonda kapalıdır; o kontroller ilgili görevlerde (F1-09, kat kapıları) buraya
-        /// eklenecek.
+        /// Etkinlik türüne göre tütsü kapalı mı. Derin seferde (F1-08) ve boss savaşında (F1-09) geçersizdir. Kat 3, 6,
+        /// 8, 9 kapıları da kanonda kapalıdır; o kontrol kat kapısı görevinde buraya eklenecek.
         /// </summary>
-        public static IncenseClosedReason ClosedReasonFor(ExpeditionKind kind) =>
-            kind == ExpeditionKind.Deep ? IncenseClosedReason.DeepExpedition : IncenseClosedReason.None;
+        public static IncenseClosedReason ClosedReasonFor(ExpeditionKind kind) => kind switch
+        {
+            ExpeditionKind.Deep => IncenseClosedReason.DeepExpedition,
+            ExpeditionKind.BossBattle => IncenseClosedReason.BossBattle,
+            _ => IncenseClosedReason.None,
+        };
     }
 }
