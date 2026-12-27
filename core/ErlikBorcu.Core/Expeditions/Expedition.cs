@@ -5,18 +5,25 @@ using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
 using ErlikBorcu.Core.Stats;
+using ErlikBorcu.Core.Trust;
 
 namespace ErlikBorcu.Core.Expeditions
 {
     /// <summary>
-    /// Seferdeki bir kahraman: kimliği, sınıfı, kuşamı (yuva başına en fazla bir eşya) ve yaralı mı. Yaralı kahraman
-    /// bu seferde %20 zayıf savaşır (her stata Multiplier 0.8) ve sefer sonunda iyileşir; yenilirse yeniden yaralanır.
+    /// Seferdeki bir kahraman: kimliği, sınıfı, kuşamı (yuva başına en fazla bir eşya), yaralı mı ve güveni. Yaralı
+    /// kahraman bu seferde %20 zayıf savaşır (her stata Multiplier 0.8) ve sefer sonunda iyileşir; yenilirse yeniden
+    /// yaralanır. Güven her stata kendi çarpanını ekler (F1-10; güven 0'da çarpan yok).
     /// </summary>
     public sealed class ExpeditionMember
     {
         private static readonly StatType[] AllStats = { StatType.Damage, StatType.Toughness, StatType.Speed };
 
         public ExpeditionMember(HeroId hero, HeroClass heroClass, IEnumerable<ItemInstance> equipment, bool isInjured)
+            : this(hero, heroClass, equipment, isInjured, HeroTrust.None)
+        {
+        }
+
+        public ExpeditionMember(HeroId hero, HeroClass heroClass, IEnumerable<ItemInstance> equipment, bool isInjured, HeroTrust trust)
         {
             if (equipment == null)
             {
@@ -44,6 +51,7 @@ namespace ErlikBorcu.Core.Expeditions
             Class = heroClass;
             Equipment = items.AsReadOnly();
             IsInjured = isInjured;
+            Trust = trust;
         }
 
         public HeroId Hero { get; }
@@ -54,7 +62,13 @@ namespace ErlikBorcu.Core.Expeditions
 
         public bool IsInjured { get; }
 
-        /// <summary>Bu seferdeki stat değiştiricileri: kuşamın affix'leri, yaralıysa her stata 0.8 çarpan.</summary>
+        /// <summary>Kahramanın güveni (0-5).</summary>
+        public HeroTrust Trust { get; }
+
+        /// <summary>
+        /// Bu seferdeki stat değiştiricileri: kuşamın affix'leri, yaralıysa her stata 0.8 çarpan, güven 0'dan büyükse
+        /// her stata güven çarpanı. Çarpanlar F1-02 kuralıyla küçükten büyüğe uygulanır.
+        /// </summary>
         public IReadOnlyList<StatModifier> Modifiers()
         {
             var modifiers = new List<StatModifier>();
@@ -68,6 +82,14 @@ namespace ErlikBorcu.Core.Expeditions
                 foreach (var stat in AllStats)
                 {
                     modifiers.Add(StatModifier.Multiplier(stat, ExpeditionBalance.InjuredMultiplier));
+                }
+            }
+
+            if (Trust.Value > 0)
+            {
+                foreach (var stat in AllStats)
+                {
+                    modifiers.Add(StatModifier.Multiplier(stat, Trust.StatMultiplier));
                 }
             }
 
@@ -97,7 +119,7 @@ namespace ErlikBorcu.Core.Expeditions
                 items.Add(item.WithHeroTrace(Hero));
             }
 
-            return new ExpeditionMember(Hero, Class, items, defeated);
+            return new ExpeditionMember(Hero, Class, items, defeated, Trust);
         }
     }
 

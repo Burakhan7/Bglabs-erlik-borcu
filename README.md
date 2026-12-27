@@ -480,6 +480,30 @@ Sıra tabanlıdır. PC'de oyuncu elle, mobilde otomatik oyuncu oynar; ikisi de a
 `BattleBalance`'taki bütün değerler yer tutucudur (denge değeri, F1-12'de ayarlanacak). Şimdilik yalnızca Goldblack
 (boss_0001) tanımlı. Test vektörü `tools/reference/boss_ref.py`'den gelir.
 
+### Karalık ve güven (ErlikBorcu.Core.Lineage, ErlikBorcu.Core.Trust)
+
+- **Karalık (`Blackening`):** 0-100 gizli tamsayı, kuşak başına. İlk kuşak 20'den başlar, değer 0-100'e sıkıştırılır.
+  - `Apply(olay)` kanon tablosundaki deltayı uygular. "Bir kez" kuralına takılan olay `AlreadyApplied` döner, deltası
+    0'dır.
+  - Her değişiklik günlüğe girer: olay, delta, önceki ve sonraki değer. Sunucunun karalik günlüğü buna dayanacak.
+  - Kuşak değişiminde (`NextGeneration`) mektuba göre 30 ya da 10'dan başlar. Yazılan adlar ve soy boyunca kalan
+    kurallar geçer.
+- **Gizlilik:** Karalık sayısı ve günlüğü `internal`'dır; yalnızca sunucu (ErlikBorcu.Domain) okur. Dışarıya yalnızca
+  kademe çıkar: `Tier`, `CrowAddress` (Karga'nın hitabı), `MirrorFace` (aynadaki yüz).
+  - Eşikler 25 / 60 / 85'tir ve geri dönülebilir.
+  - Hitap ve ayna yalnızca enum'dur; metinler içerik paketinin işi.
+- **Ysolde'nin güveni (`YsoldeTrust`):** 0-5, kuşak başına. Ysolde gelince 0'dan başlar.
+  - Kat 7'de dinlemek +2; Crow'u dinleyen almaz.
+  - Sorusuna cevap +1, kuşakta en fazla 2 kez.
+  - Geldikten sonraki her 5 gömme +1.
+  - Bir kahramanı eritmek −1; güven 0'ın altına düşmez.
+- **Kahraman güveni (`HeroTrust`):** 0-5, kahraman başına.
+  - Olay tablosu ve savaş çarpanı yer tutucudur (`HeroTrustBalance`, F1-12).
+  - `ExpeditionMember` güveni taşır. Güven 0'dan büyükse her stata çarpan ekler; bu hem sıradan, derin seferi hem
+    boss savaşını etkiler. Güven 0'da hiçbir şey değişmez.
+
+Test vektörü `tools/reference/lineage_ref.py`'den gelir (`TestData/lineage-vector.txt`).
+
 ## Çalışma akışı
 
 - `main` korumalıdır: doğrudan push yoktur; her değişiklik PR ile ve CI kontrolü geçtikten sonra girer.
