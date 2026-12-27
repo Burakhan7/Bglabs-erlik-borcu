@@ -117,17 +117,6 @@ jobs:
           path: client/Library
           key: Library-${{ matrix.targetPlatform }}-${{ matrix.backend }}-${{ hashFiles('client/Assets/**', 'client/Packages/**', 'client/ProjectSettings/**') }}
           restore-keys: Library-${{ matrix.targetPlatform }}-${{ matrix.backend }}-
-      # Linux IL2CPP, Linux araç zinciri paketini ister; depodaki manifest'e girmesin diye yalnızca bu işte eklenir.
-      - name: Linux IL2CPP araç zinciri paketi
-        if: matrix.targetPlatform == 'StandaloneLinux64'
-        run: |
-          python3 - <<'PY'
-          import json, pathlib
-          p = pathlib.Path("client/Packages/manifest.json")
-          m = json.loads(p.read_text())
-          m["dependencies"]["com.unity.toolchain.linux-x86_64"] = "2.0.11"
-          p.write_text(json.dumps(m, indent=2) + "\n")
-          PY
       - uses: game-ci/unity-builder@v6.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -165,12 +154,14 @@ jobs:
             echo "::error::Oyuncu IL2CPP ile derlenmemiş (GameAssembly.so yok)."
             exit 1
           fi
-          chmod +x "$dir/BlackAnvil"
+          # Unity Linux oyuncusuna .x86_64 uzantısı verir.
+          exe="$dir/BlackAnvil.x86_64"
+          chmod +x "$exe"
           out="$RUNNER_TEMP/determinism"
           mkdir -p "$out"
           start=$(date +%s)
           set +e
-          "$dir/BlackAnvil" -batchmode -nographics -determinism \
+          "$exe" -batchmode -nographics -determinism \
             -determinismOut "$out/report.txt" -determinismGolden core/determinism/golden.txt -logFile - | tee "$out/player.log"
           code=${PIPESTATUS[0]}
           set -e
