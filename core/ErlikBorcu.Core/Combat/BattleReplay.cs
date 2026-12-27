@@ -130,7 +130,7 @@ namespace ErlikBorcu.Core.Combat
 
                 // Kimse ölmez. Yenilgide herkes yaralı döner; zaferde yalnızca yere serilenler yaralıdır.
                 var injured = final.Outcome == BattleOutcome.Defeat || hero.IsDown;
-                team.Add(new ExpeditionMember(hero.Id, hero.Class, hero.Member.Equipment, injured));
+                team.Add(new ExpeditionMember(hero.Id, hero.Class, hero.Member.Equipment, injured, hero.Member.Trust));
             }
 
             Survivors = survivors.AsReadOnly();

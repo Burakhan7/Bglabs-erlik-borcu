@@ -142,6 +142,17 @@ namespace ErlikBorcu.Client.Tests
         }
 
         [Test]
+        public void SmokeBlackening_WritesOnlyTheTier_NeverTheNumber()
+        {
+            var line = CoreSmokeTest.SmokeBlackening(CoreSmokeTest.LoadContent());
+            Assert.AreEqual("Karalık kademesi: Erlik, hitap Erlik, ayna AnvilSoot, bir kez kuralı işledi", line);
+            Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(line, "[0-9]"), line);
+
+            // Sayı istemcide okunamaz: public üye yok.
+            Assert.IsNull(typeof(ErlikBorcu.Core.Lineage.Blackening).GetProperty("Value"));
+        }
+
+        [Test]
         public void Client_CannotCreateOrReadRootSeeds()
         {
             // Kök seed'ler (kol_seed, season_seed) yalnızca sunucuda üretilir; istemcide açık kurucu ya da değer yoktur.

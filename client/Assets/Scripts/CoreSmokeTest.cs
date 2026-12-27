@@ -8,6 +8,7 @@ using ErlikBorcu.Core.Expeditions;
 using ErlikBorcu.Core.Expeditions.DailyBudget;
 using ErlikBorcu.Core.Expeditions.Deep;
 using ErlikBorcu.Core.Items;
+using ErlikBorcu.Core.Lineage;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
 using ErlikBorcu.Core.Stats;
@@ -24,7 +25,8 @@ namespace ErlikBorcu.Client
     /// 30 dakikalık bir sıradan sefer koşup öldürme, loot sayısı, kor ve derinliği yazar; ardından bir kuyruğa 3 Yol
     /// Tütsüsü kullanıp kalan günlük bütçeyi yazar. Sonra aynı takımla art arda 20 derin sefer (her biri elle başlatılıp
     /// 120 dakika sonra toplanır) koşup ölüm sayısını ve toplam loot'u yazar. En sonda Goldblack'e karşı otomatik bir
-    /// boss savaşı oynayıp kaydı yeniden oynatır; tur sayısını, sonucu ve hash'i yazar.
+    /// boss savaşı oynayıp kaydı yeniden oynatır; tur sayısını, sonucu ve hash'i yazar. Sonra bir Karalık olay dizisi
+    /// oynatıp yalnızca kademeyi (hitap ve ayna) yazar; sayı istemciye hiç çıkmaz.
     /// </summary>
     public sealed class CoreSmokeTest : MonoBehaviour
     {
@@ -228,6 +230,35 @@ namespace ErlikBorcu.Client
                    $"ayakta {result.Survivors.Count}/{initial.Heroes.Count}, hash {result.Hash.Substring(0, 16)}";
         }
 
+        /// <summary>
+        /// İlk kuşakta bir olay dizisi: iki yalan, aşırı reroll, tam ata seti, ölen bir kahramanı eritmek ve ikinci kez
+        /// aynı set (bir kez kuralı). Yalnızca kademe yazılır; Karalık sayısı Core'da internal'dır, istemci okuyamaz.
+        /// </summary>
+        public static string SmokeBlackening(ContentPack pack)
+        {
+            var hero = pack.Heroes[0].Id;
+            var set = pack.Bosses[0].SetId;
+            var b = Blackening.FirstGeneration();
+            var events = new[]
+            {
+                BlackeningOccurrence.LieToHero(hero),
+                BlackeningOccurrence.LieToHero(hero),
+                BlackeningOccurrence.ExcessiveReroll(new ItemId("item_0001")),
+                BlackeningOccurrence.FullAncestorSet(set),
+                BlackeningOccurrence.MeltFallenHero(hero),
+                BlackeningOccurrence.FullAncestorSet(set),
+            };
+            var skipped = 0;
+            foreach (var e in events)
+            {
+                b = b.Apply(e, out var outcome);
+                skipped += outcome == BlackeningOutcome.Applied ? 0 : 1;
+            }
+
+            return $"Karalık kademesi: {b.Tier}, hitap {b.CrowAddress}, ayna {b.MirrorFace}" +
+                   (skipped > 0 ? ", bir kez kuralı işledi" : "");
+        }
+
         public static string DescribeItem(ItemInstance item)
         {
             var affixes = item.Affixes.Count == 0
@@ -284,7 +315,7 @@ namespace ErlikBorcu.Client
             {
                 var pack = LoadContent();
                 Message += "\n" + ContentSummary(pack);
-                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))).Concat(SmokeIncense(pack)).Append(SmokeDeep(pack)).Append(SmokeBoss(pack)))
+                foreach (var line in SmokeItems(pack).Concat(SmokeAnvil(pack)).Append(DescribeExpedition(SmokeExpedition(pack))).Concat(SmokeIncense(pack)).Append(SmokeDeep(pack)).Append(SmokeBoss(pack)).Append(SmokeBlackening(pack)))
                 {
                     Message += "\n" + line;
                 }

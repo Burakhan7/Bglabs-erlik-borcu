@@ -28,6 +28,7 @@ KILL_RATIO_CAP = 3
 LOOT_PERMILLE = 25
 DEFEAT_GRACE = 10
 INJURED = 800_000  # 0.8 (kanon)
+TRUST = [1_000_000, 1_020_000, 1_040_000, 1_060_000, 1_080_000, 1_100_000]  # HeroTrustBalance (yer tutucu, F1-10)
 FULL_DEPTH = 10_000
 ROLE = {"hasar": 0, "dayaniklilik": 1, "hiz": 2}
 
@@ -46,13 +47,15 @@ def chance(rng, numerator, denominator):
 
 
 def stat(pack, member, s):
-    """StatCalculator: yüzdeler toplanıp bir kez, sonra çarpanlar küçükten büyüğe."""
+    """StatCalculator: yüzdeler toplanıp bir kez, sonra çarpanlar küçükten büyüğe (yaralılık, güven > 0 ise güven)."""
     value = CLASS_BASE[member["class"]][s] * SCALE
     roles = {a["id"]: ROLE[a["rol"]] for a in pack["affixes"]}
     percents = sorted(raw for item in member["items"] for a, raw in item["affixes"] if roles[a] == s)
     if percents:
         value = mdr(value, SCALE + sum(percents), SCALE)
-    for m in sorted([INJURED] if member["injured"] else []):
+    trust = member.get("trust", 0)
+    multipliers = ([INJURED] if member["injured"] else []) + ([TRUST[trust]] if trust > 0 else [])
+    for m in sorted(multipliers):
         value = mdr(value, m, SCALE)
     return value
 
