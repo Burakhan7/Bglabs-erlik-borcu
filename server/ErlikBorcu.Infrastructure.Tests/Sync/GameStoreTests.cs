@@ -118,13 +118,13 @@ public class ExpeditionStoreTests : DatabaseTest
         {
             var s = new GameState(new Account(Guid.NewGuid(), T0, RootSeeds.KolFromStored(k)), new GameRecords());
             s.Sync(SyncScenario.Pack, T0, SyncScenario.Heir);
-            s.StartDeep(SyncScenario.Pack, s.Heroes[0].Id, Layer, DeepTelling.Lie, T0);
+            s.StartDeep(SyncScenario.Pack, new[] { s.Heroes[0].Id }, Layer, DeepTelling.Lie, T0);
             return s.Collect(SyncScenario.Pack, CollectKind.Deep, null, T0.AddMinutes(120)).Fallen != null;
         });
         var accountId = await SeedAccountAsync(kol);
 
         await ActAsync(accountId, T0, s => s.Sync(SyncScenario.Pack, T0, SyncScenario.Heir));
-        await ActAsync(accountId, T0, s => Assert.True(s.StartDeep(SyncScenario.Pack, s.Heroes[0].Id, Layer, DeepTelling.Lie, T0).Accepted));
+        await ActAsync(accountId, T0, s => Assert.True(s.StartDeep(SyncScenario.Pack, new[] { s.Heroes[0].Id }, Layer, DeepTelling.Lie, T0).Accepted));
         Assert.Equal(new[] { "1|22" }, await Database.QueryAsync(
             $"SELECT (SELECT count(*) FROM deep_expeditions WHERE account_id = '{accountId}'), value FROM karalik WHERE account_id = '{accountId}'"));
 

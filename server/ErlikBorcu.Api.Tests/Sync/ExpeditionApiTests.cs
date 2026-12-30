@@ -44,7 +44,7 @@ public sealed class ExpeditionApiTests : PostgresApiTest
             var s = session.State;
             s.Sync(Pack, T0, heir);
             var hero = s.Heroes[0];
-            Assert.True(s.StartDeep(Pack, hero.Id, FirstLayerId, DeepTelling.Truth, T0).Accepted);
+            Assert.True(s.StartDeep(Pack, new[] { hero.Id }, FirstLayerId, DeepTelling.Truth, T0).Accepted);
             if (s.Collect(Pack, CollectKind.Deep, null, T0.AddMinutes(DeepRules.DurationMinutes)).Fallen is not null)
             {
                 _deadlySeed = (kol, hero.Name);
@@ -116,6 +116,10 @@ public sealed class ExpeditionApiTests : PostgresApiTest
         Assert.Equal("unknown_layer", (await player.PostOkAsync(Ordinary, new
         {
             state_version = player.Version, request_id = Guid.NewGuid(), queue_index = 0, hero_ids = new[] { hero }, layer = "kat_0999", duration_minutes = 60,
+        }, HttpStatusCode.BadRequest))["error"]!.GetValue<string>());
+        Assert.Equal("hero_ids_and_layer_required", (await player.PostOkAsync(Deep, new
+        {
+            state_version = player.Version, request_id = Guid.NewGuid(), hero_id = hero, layer = FirstLayerId, telling = "truth",
         }, HttpStatusCode.BadRequest))["error"]!.GetValue<string>());
         Assert.Equal("request_id_required", (await player.PostOkAsync(Ordinary, new
         {
@@ -191,6 +195,42 @@ public sealed class ExpeditionApiTests : PostgresApiTest
         // Teklif görünmez; Karalık yalnızca kademe/hitap/ayna (20 ve 22 aynı kademede).
         Assert.Equal(t["karalik"]!.ToJsonString(), l["karalik"]!.ToJsonString());
         Assert.DoesNotContain("22", l["karalik"]!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Deep_GoesWithATeam_LieWrittenOnce()
+    {
+        var player = await StartedAsync();
+        var team = new[] { player.HeroId(0), player.HeroId(1), player.HeroId(2) };
+
+        var started = await player.PostOkAsync(Deep, DeepTeam(player, "lie", team));
+
+        Assert.Equal(team.Order(), started["deep"]!["team"]!.AsArray().Select(h => h!.GetValue<Guid>()).Order());
+        // Yalan sefer başına bir kez: üç kişilik takımda da +2 ve tek günlük satırı.
+        Assert.Equal(new[] { "22|1" }, await KaralikAsync(player));
+        Assert.Equal(new[] { "1" }, await QueryAsync($"SELECT count(*) FROM karalik_log WHERE account_id = '{player.AccountId}' AND event = 2"));
+        Assert.Equal(new[] { "3" }, await QueryAsync($"SELECT jsonb_array_length(team) FROM deep_expeditions WHERE account_id = '{player.AccountId}'"));
+
+        var tooMany = await player.PostOkAsync(Deep, DeepTeam(player, "truth", team.Append(Guid.NewGuid()).Append(Guid.NewGuid()).ToArray()),
+            HttpStatusCode.BadRequest);
+        Assert.Equal("invalid_team", tooMany["error"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task SameHero_CannotGoOnDeepAndOrdinaryAtOnce()
+    {
+        var player = await StartedAsync();
+        await player.PostOkAsync(Deep, DeepTeam(player, "truth", player.HeroId(0), player.HeroId(1)));
+
+        var ordinary = await player.PostOkAsync(Ordinary, OrdinaryBody(player, 60, player.HeroId(2), player.HeroId(1)), HttpStatusCode.Conflict);
+        Assert.Equal(("hero_on_deep_expedition", player.HeroId(1)), (ordinary["error"]!.GetValue<string>(), ordinary["hero"]!.GetValue<Guid>()));
+        Assert.Equal(new[] { "0" }, await QueryAsync($"SELECT count(*) FROM ordinary_expeditions WHERE account_id = '{player.AccountId}'"));
+
+        var other = await StartedAsync();
+        await other.PostOkAsync(Ordinary, OrdinaryBody(other, 600, other.HeroId(2)));
+        var deep = await other.PostOkAsync(Deep, DeepTeam(other, "lie", other.HeroId(0), other.HeroId(2)), HttpStatusCode.Conflict);
+        Assert.Equal(("hero_on_ordinary_expedition", other.HeroId(2)), (deep["error"]!.GetValue<string>(), deep["hero"]!.GetValue<Guid>()));
+        Assert.Equal(new[] { "20|0" }, await KaralikAsync(other));
     }
 
     [Fact]
@@ -397,13 +437,16 @@ public sealed class ExpeditionApiTests : PostgresApiTest
     private static OrdinaryStart OrdinaryBody(Player player, int minutes, params Guid[] heroes) =>
         new(player.Version, Guid.NewGuid(), 0, heroes, FirstLayerId, minutes);
 
-    private static DeepStart DeepBody(Player player, Guid hero, string telling) => new(player.Version, Guid.NewGuid(), hero, FirstLayerId, telling);
+    private static DeepStart DeepBody(Player player, Guid hero, string telling) => DeepTeam(player, telling, hero);
+
+    private static DeepStart DeepTeam(Player player, string telling, params Guid[] heroes) =>
+        new(player.Version, Guid.NewGuid(), heroes, FirstLayerId, telling);
 
     private static JsonNode Queue(JsonObject body) => body["queues"]!.AsArray().Single()!;
 
 #pragma warning disable IDE1006, SA1300 // İstek gövdeleri snake_case.
     private sealed record OrdinaryStart(long state_version, Guid request_id, int queue_index, Guid[] hero_ids, string layer, int duration_minutes);
 
-    private sealed record DeepStart(long state_version, Guid request_id, Guid hero_id, string layer, string telling);
+    private sealed record DeepStart(long state_version, Guid request_id, Guid[] hero_ids, string layer, string telling);
 #pragma warning restore IDE1006, SA1300
 }

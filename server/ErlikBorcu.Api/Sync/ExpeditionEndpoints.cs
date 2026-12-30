@@ -43,9 +43,9 @@ public static class ExpeditionEndpoints
                 return error;
             }
 
-            if (r!.HeroId is not { } hero || string.IsNullOrEmpty(r.Layer))
+            if (r!.HeroIds is not { } heroes || string.IsNullOrEmpty(r.Layer))
             {
-                return Invalid("hero_id_and_layer_required");
+                return Invalid("hero_ids_and_layer_required");
             }
 
             DeepTelling? telling = r.Telling switch { "truth" => DeepTelling.Truth, "lie" => DeepTelling.Lie, _ => null };
@@ -54,7 +54,7 @@ public static class ExpeditionEndpoints
                 return Invalid("telling_must_be_truth_or_lie");
             }
 
-            return Send(await service.StartDeepAsync(account, r.RequestId!.Value, r.StateVersion!.Value, hero, r.Layer, telling.Value, ct));
+            return Send(await service.StartDeepAsync(account, r.RequestId!.Value, r.StateVersion!.Value, heroes, r.Layer, telling.Value, ct));
         });
 
         group.MapPost("/collect", async (CollectRequest? r, HttpContext context, ExpeditionService service, CancellationToken ct) =>

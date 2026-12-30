@@ -40,9 +40,9 @@ public sealed class ExpeditionService
         RunAsync(accountId, requestId, StartOrdinaryAction, knownVersion,
             (state, now) => From(state.StartOrdinary(_pack, queueIndex, heroIds, layer, durationMinutes, now)), ct);
 
-    public Task<ActionResult> StartDeepAsync(Guid accountId, Guid requestId, long knownVersion, Guid heroId, string layer, DeepTelling telling,
-        CancellationToken ct) =>
-        RunAsync(accountId, requestId, StartDeepAction, knownVersion, (state, now) => From(state.StartDeep(_pack, heroId, layer, telling, now)), ct);
+    public Task<ActionResult> StartDeepAsync(Guid accountId, Guid requestId, long knownVersion, IReadOnlyList<Guid> heroIds, string layer,
+        DeepTelling telling, CancellationToken ct) =>
+        RunAsync(accountId, requestId, StartDeepAction, knownVersion, (state, now) => From(state.StartDeep(_pack, heroIds, layer, telling, now)), ct);
 
     public Task<ActionResult> CollectAsync(Guid accountId, Guid requestId, long knownVersion, CollectKind kind, int? queueIndex,
         CancellationToken ct) =>

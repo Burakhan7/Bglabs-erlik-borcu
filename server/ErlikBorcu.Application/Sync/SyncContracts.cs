@@ -12,8 +12,8 @@ public sealed record SyncRequest(long? StateVersion, string? HeirName);
 public sealed record OrdinaryStartRequest(long? StateVersion, Guid? RequestId, int? QueueIndex, IReadOnlyList<Guid>? HeroIds, string? Layer,
     int? DurationMinutes);
 
-/// <summary>Derin sefer: kahraman, kat ve risk ekranındaki seçim ("truth" ya da "lie").</summary>
-public sealed record DeepStartRequest(long? StateVersion, Guid? RequestId, Guid? HeroId, string? Layer, string? Telling);
+/// <summary>Derin sefer: takım (kahraman kimlikleri, sıradan seferdeki sınırla), kat ve risk ekranındaki seçim ("truth" ya da "lie").</summary>
+public sealed record DeepStartRequest(long? StateVersion, Guid? RequestId, IReadOnlyList<Guid>? HeroIds, string? Layer, string? Telling);
 
 /// <summary>Dönüşü topla: "ordinary" (kuyrukla) ya da "deep".</summary>
 public sealed record CollectRequest(long? StateVersion, Guid? RequestId, string? Kind, int? QueueIndex);

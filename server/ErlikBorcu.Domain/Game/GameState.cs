@@ -314,12 +314,13 @@ public sealed class GameState
     }
 
     /// <summary>
-    /// Derin seferi elle başlatır (tek yuva; Core: <see cref="ExpeditionBoard.StartDeep"/>). Risk ekranında Erlik
-    /// kahramana gerçeği ya da yalanı söyler: gerçek güveni artırır, yalan azaltır ve +2 Karalık yazar (Core:
-    /// <see cref="BlackeningOccurrence.LieToHero"/>). Plan, söylenenden sonraki güvenle kurulur. Reddedilirse hiçbiri
-    /// yazılmaz.
+    /// Derin seferi elle başlatır (tek yuva; Core: <see cref="ExpeditionBoard.StartDeep"/>). Takımla gider, sıradan seferdeki
+    /// takım sınırıyla (<see cref="MaxTeamSize"/>). Ölüm zarı takım büyüklüğünden bağımsız tektir (Core: descent → deep →
+    /// DEATH); ölen VICTIM yaprağından seçilir. Risk ekranında Erlik takıma gerçeği ya da yalanı söyler, sefer başına bir kez:
+    /// gerçek her üyenin güvenini artırır, yalan azaltır ve takım büyüklüğünden bağımsız bir kez +2 Karalık yazar (Core:
+    /// <see cref="BlackeningOccurrence.LieToHero"/>). Plan söylenenden sonraki güvenle kurulur. Reddedilirse hiçbiri yazılmaz.
     /// </summary>
-    public StartOutcome StartDeep(ContentPack pack, Guid heroId, string layerId, DeepTelling telling, DateTimeOffset now)
+    public StartOutcome StartDeep(ContentPack pack, IReadOnlyList<Guid> heroIds, string layerId, DeepTelling telling, DateTimeOffset now)
     {
         if (!IsStarted)
         {
@@ -328,21 +329,23 @@ public sealed class GameState
 
         Sync(pack, now);
         var generation = Generation!;
-        var hero = Heroes.SingleOrDefault(h => h.Id == heroId);
-        if (hero == null || hero.IsGone)
-        {
-            return new StartOutcome(GameActionError.UnknownHero);
-        }
-
         if (!LayerExists(pack, layerId))
         {
             return new StartOutcome(GameActionError.UnknownLayer);
         }
 
-        var trust = new HeroTrust(hero.Trust).Apply(telling == DeepTelling.Lie ? HeroTrustEvent.ToldLie : HeroTrustEvent.ToldTruth);
+        var team = Team(heroIds, out var teamError);
+        if (team == null)
+        {
+            return new StartOutcome(teamError);
+        }
+
+        var told = telling == DeepTelling.Lie ? HeroTrustEvent.ToldLie : HeroTrustEvent.ToldTruth;
+        var trusts = team.Select(h => new HeroTrust(h.Trust).Apply(told)).ToArray();
+        var members = team.Select((h, i) => Snapshot(h, trusts[i].Value)).ToArray();
         var multiplier = EmberMultiplier;
         var draft = new DeepExpedition(Account.Id, generation.Id, generation.DeepExpeditionsStarted, generation.DescentNumber, layerId, 0,
-            multiplier.Raw, new[] { Snapshot(hero, trust.Value) }, telling, now.ToUnixTimeSeconds() / 60, now);
+            multiplier.Raw, members, telling, now.ToUnixTimeSeconds() / 60, now);
         var plan = CoreState.DeepPlan(pack, Account.Kol, generation.Number, draft);
 
         var result = Board(pack).StartDeep(plan, now.ToUnixTimeSeconds());
@@ -352,10 +355,16 @@ public sealed class GameState
         }
 
         generation.NextDeepNumber();
-        HeroRules.RecordTrust(hero, trust);
+        for (var i = 0; i < team.Count; i++)
+        {
+            HeroRules.RecordTrust(team[i], trusts[i]);
+        }
+
         if (telling == DeepTelling.Lie)
         {
-            RecordBlackening(BlackeningOccurrence.LieToHero(new CoreHeroId(hero.ContentId)), now);
+            // Sefer başına bir yalan: konu takımın içerik kimliğine göre ilk kahramanı (giriş sırasından bağımsız).
+            var subject = team.Select(h => h.ContentId).Order(StringComparer.Ordinal).First();
+            RecordBlackening(BlackeningOccurrence.LieToHero(new CoreHeroId(subject)), now);
             StoryRules.RecordLie(Stats!);
         }
 

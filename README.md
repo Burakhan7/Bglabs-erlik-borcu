@@ -238,7 +238,7 @@ gelir. Akış: `GameState` (Domain) → `ExpeditionService` (Application) → `E
 | Uç | Gövde |
 |---|---|
 | `POST /expeditions/ordinary/start` | `state_version`, `request_id`, `queue_index`, `hero_ids[]` (1-4), `layer` (`kat_…`), `duration_minutes` (30-1440) |
-| `POST /expeditions/deep/start` | `state_version`, `request_id`, `hero_id`, `layer`, `telling` (`truth` \| `lie`) |
+| `POST /expeditions/deep/start` | `state_version`, `request_id`, `hero_ids[]` (1-4), `layer`, `telling` (`truth` \| `lie`) |
 | `POST /expeditions/collect` | `state_version`, `request_id`, `kind` (`ordinary` \| `deep`), sıradan için `queue_index` |
 | `POST /expeditions/death-decision` | `state_version`, `request_id`, `hero_id`, `decision` (`bury` \| `melt`) |
 
@@ -249,15 +249,21 @@ gelir. Akış: `GameState` (Domain) → `ExpeditionService` (Application) → `E
 | 409 | `{ "error", "state_version", "hero"? }`: kural reddi (`queue_busy`, `deep_slot_occupied`, `pending_death_decision`, `hero_on_deep_expedition`, `not_finished`, `not_fallen` …) ya da `stale_state_version` |
 | 422 | `{ "error": "request_id_reused" }`: aynı `request_id` başka bir eylemde kullanıldı |
 
-- **Derin sefer** (Kurgu İncili): 2 saat, elle başlar, tek yuva, kuyruğa alınmaz, ×3 ganimet ve kor, tek zar %6.
+- **Derin sefer** (Kurgu İncili): 2 saat, elle başlar, tek yuva, kuyruğa alınmaz, ×3 ganimet ve kor. Takımla gider
+  (sıradan seferdeki takım sınırı, yer tutucu 4). Tek zar %6: takımdan bir kahraman ölür, oran takım büyüklüğünden
+  bağımsız (Core: descent → deep → DEATH yaprağı); ölen VICTIM yaprağından, içerik kimliğine göre sıralı takımdan
+  seçilir. Zar kahraman başına atılmaz. Derin seferdeki kahraman aynı anda sıradan sefere çıkamaz (ve tersi): 409.
   Yuva doluysa (bitmiş ama toplanmamış sefer de yuvayı tutar) ya da bekleyen ölüm kararı varsa reddedilir.
   Road Incense derin seferde kapalıdır: derin sefer ucu tütsü almaz, `daily_budgets` ve tütsü bakiyesine dokunmaz.
-- **Gerçek/yalan:** risk ekranında oyuncu kahramana gerçeği (`truth`: güven +1) ya da yalanı (`lie`: güven −1,
-  Karalık +2) söyler. Plan söylenenden sonraki güvenle kurulur. Reddedilen başlatmada hiçbiri yazılmaz.
+- **Gerçek/yalan:** risk ekranında oyuncu takıma gerçeği (`truth`) ya da yalanı (`lie`) söyler, sefer başına bir kez.
+  Güven her üyede değişir (gerçek +1, yalan −1). Yalanın +2 Karalığı sefer başına bir kez yazılır, takım
+  büyüklüğünden bağımsız; günlükteki konusu takımın içerik kimliğine göre ilk kahramanı. Plan söylenenden sonraki
+  güvenle kurulur. Reddedilen başlatmada hiçbiri yazılmaz.
   Teklif görünmez; Karalık yanıtta yine yalnızca kademe/hitap/ayna.
 - **Dönüş (`collect`):** ganimet envantere opak kimlikle girer, kor kuşağa eklenir. Sıradan yenilgi kimseyi
   öldürmez: takım yaralı döner, yaralı kahraman beklemez, sonraki seferinde %20 zayıftır; sağlam dönerse iyileşir.
-  Derin seferde ölen kahraman `fallen` olur, kuşamı üzerinden çıkar ve `PendingDeathDecision` kilidi başlar.
+  Derin seferde ölen kahraman `fallen` olur, kuşamı üzerinden çıkar ve `PendingDeathDecision` kilidi başlar;
+  hayatta kalanlar ganimetle döner (yaralılık kuralı aynı).
   `collected`: `kind`, `queue_index`, `defeated`, `embers`, `items[]` (envanter öğesi), `returned[]` (`hero`,
   `status`; düşen dahil), `fallen`.
 - **Ölüm kararı:** `bury` Karalık −3, mezarlığa taşı (öldüğü kat, anı bonusu) ve Ak Kam güveni; `melt` Karalık +4
