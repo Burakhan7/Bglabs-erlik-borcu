@@ -72,9 +72,14 @@ public sealed class Hero
 
     public bool AwaitsDeathDecision => Status == HeroStatus.Fallen;
 
+    /// <summary>Derin seferde öldüğü kat (göm kararında taşa yazılır); ölmediyse null.</summary>
+    public string? FallenLayerId { get; private set; }
+
     [RuleProtected]
     internal void SetTrust(int value) => Trust = value;
 
     [RuleProtected]
     internal void SetStatus(HeroStatus status) => Status = status;
+
+    internal void SetFallenLayer(string layerId) => FallenLayerId = layerId;
 }

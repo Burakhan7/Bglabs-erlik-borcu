@@ -59,6 +59,25 @@ namespace ErlikBorcu.Core.Trust
         /// <summary>Kuşak başı: Ysolde henüz gelmedi.</summary>
         public static YsoldeTrust NotYetArrived { get; } = new YsoldeTrust(false, 0, 0, false, 0);
 
+        /// <summary>
+        /// Sunucunun sakladığı durumdan geri kurar (kuşak satırındaki Ak Kam alanları). Gelmemiş Ysolde'nin bütün
+        /// değerleri sıfırdır.
+        /// </summary>
+        public static YsoldeTrust Restore(bool arrived, int value, int answers, bool floor7Decided, int burialsSinceArrival)
+        {
+            if (value < 0 || value > Max || answers < 0 || answers > MaxAnswersPerGeneration || burialsSinceArrival < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), "Ak Kam durumu sınırların dışında.");
+            }
+
+            if (!arrived && (value != 0 || answers != 0 || floor7Decided || burialsSinceArrival != 0))
+            {
+                throw new ArgumentException("Gelmemiş Ysolde'nin değerleri sıfır olmalı.");
+            }
+
+            return arrived ? new YsoldeTrust(true, value, answers, floor7Decided, burialsSinceArrival) : NotYetArrived;
+        }
+
         public bool HasArrived { get; }
 
         public int Value { get; }

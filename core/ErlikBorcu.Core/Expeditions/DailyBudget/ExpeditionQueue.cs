@@ -55,6 +55,26 @@ namespace ErlikBorcu.Core.Expeditions.DailyBudget
             return new ExpeditionQueue(null, DailyCounter.Start(GameDay.FromUtcMinute(now)), now, now);
         }
 
+        /// <summary>
+        /// Sunucunun sakladığı durumdan kuyruğu geri kurar: süren (ya da bitip toplanmamış) sefer, bütçe sayacı, son
+        /// işlenen an ve son dönüş (mutlak UTC dakika). Bu dört değer kuyruğun bütün durumudur; geri kurulan kuyruk,
+        /// aynı değerlere Core'un kendisiyle ulaşılmış kuyrukla aynı davranır.
+        /// </summary>
+        public static ExpeditionQueue Restore(ExpeditionState? expedition, DailyCounter budget, long lastTickMinute, long lastVisitMinute)
+        {
+            if (lastVisitMinute < 0 || lastTickMinute < lastVisitMinute)
+            {
+                throw new ArgumentOutOfRangeException(nameof(lastVisitMinute), "Son dönüş 0 ile son işlenen an arasında olmalı.");
+            }
+
+            if (budget.Day.Number > GameDay.FromUtcMinute(lastTickMinute).Number)
+            {
+                throw new ArgumentException("Bütçe günü son işlenen andan sonra olamaz.", nameof(budget));
+            }
+
+            return new ExpeditionQueue(expedition, budget, lastTickMinute, lastVisitMinute);
+        }
+
         /// <summary>O günün kalan bütçesi (dakika).</summary>
         public long BudgetRemaining(long nowUtcSeconds) =>
             Budget.RemainingOn(GameDay.FromUtcSeconds(CheckTime(nowUtcSeconds)), DailyBudgetMinutes);

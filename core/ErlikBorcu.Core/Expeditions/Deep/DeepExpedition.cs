@@ -138,6 +138,25 @@ namespace ErlikBorcu.Core.Expeditions.Deep
             StartMinute = startMinute;
         }
 
+        /// <summary>
+        /// Sunucunun sakladığı durumdan dolu yuvayı geri kurar: plan (aynı seed ve takımla yeniden kurulur) ve
+        /// başlangıç dakikası (mutlak UTC dakika). Boş yuva <see cref="Empty"/>'dir.
+        /// </summary>
+        public static DeepSlot Restore(DeepExpeditionPlan plan, long startMinute)
+        {
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
+
+            if (startMinute < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(startMinute));
+            }
+
+            return new DeepSlot(plan, startMinute);
+        }
+
         /// <summary>Yuvadaki derin sefer (bitmiş ama toplanmamış olabilir); boşsa null.</summary>
         public DeepExpeditionPlan? Plan { get; }
 

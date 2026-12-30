@@ -27,10 +27,12 @@ public static class HeroRules
     }
 
     /// <summary>Derin seferde öldü; göm ya da erit kararı verilene kadar bekler (F2-04).</summary>
-    public static void Fall(Hero hero)
+    public static void Fall(Hero hero, string layerId)
     {
         EnsureNotGone(hero);
+        ArgumentException.ThrowIfNullOrEmpty(layerId);
         hero.SetStatus(HeroStatus.Fallen);
+        hero.SetFallenLayer(layerId);
     }
 
     /// <summary>Ölen kahraman eritildi. Karalık (+4) ve Ysolde (−1) ayrıca Core'dan kaydedilir.</summary>

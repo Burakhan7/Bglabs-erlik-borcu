@@ -5,19 +5,23 @@ using ErlikBorcu.Core.Numerics;
 namespace ErlikBorcu.Domain.Game.Expeditions;
 
 /// <summary>
-/// Bir eşyanın sefer planı için anlık görüntüsü (kuşam ya da ganimet): Core'daki <see cref="ItemInstance"/>'ın gücü
-/// belirleyen alanları ve kimliği.
+/// Bir eşyanın bütün alanlarıyla anlık görüntüsü (kuşam ya da ganimet): Core'daki <see cref="ItemInstance"/>'ın
+/// saklanan hali. Geri kurulan eşya Core'un ürettiğiyle aynıdır (iz, Heirloom ve reroll sayacı dahil).
 /// </summary>
 public sealed record ItemSnapshot(ulong InstanceId, string SourceLayer, string? BaseItemId, ItemSlot Slot, Rarity Rarity,
-    IReadOnlyList<ItemAffix> Affixes, string? SetId)
+    IReadOnlyList<ItemAffix> Affixes, string? SetId, ItemTraceKind? TraceKind = null, string? TraceAncestor = null,
+    int? TraceErlikGeneration = null, string? TraceHero = null, bool TraceRead = false, bool IsHeirloom = false, int RerollCount = 0)
 {
     public static ItemSnapshot From(ItemInstance item) => new(item.Id.Value, item.SourceLayer.Value, item.BaseItem?.Id.Value, item.Slot,
-        item.Rarity, item.Affixes.Select(a => new ItemAffix(a.Affix.Id.Value, a.Value.Raw)).ToArray(), item.SetId?.Value);
+        item.Rarity, item.Affixes.Select(a => new ItemAffix(a.Affix.Id.Value, a.Value.Raw)).ToArray(), item.SetId?.Value,
+        item.Trace?.Kind, item.Trace?.Ancestor?.Value, item.Trace?.ErlikGeneration, item.Trace?.Hero?.Value, item.Trace?.IsRead ?? false,
+        item.IsHeirloom, item.RerollCount);
 
     public static ItemSnapshot From(InventoryItem item) =>
-        new(item.InstanceId, item.SourceLayer, item.BaseItemId, item.Slot, item.Rarity, item.Affixes, item.SetId);
+        new(item.InstanceId, item.SourceLayer, item.BaseItemId, item.Slot, item.Rarity, item.Affixes, item.SetId, item.TraceKind,
+            item.TraceAncestor, item.TraceErlikGeneration, item.TraceHero, item.TraceRead, item.IsHeirloom, item.RerollCount);
 
-    /// <summary>Core eşyasını geri kurar (plan için: iz, Heirloom ve reroll sayacı güce girmez).</summary>
+    /// <summary>Core eşyasını geri kurar (<see cref="ItemInstance.Restore"/>).</summary>
     internal ItemInstance ToCore(ContentPack pack)
     {
         Item? baseItem = null;
@@ -29,8 +33,12 @@ public sealed record ItemSnapshot(ulong InstanceId, string SourceLayer, string? 
         var affixes = Affixes.Select(a => pack.TryGetAffix(new AffixId(a.AffixId), out var affix)
             ? new RolledAffix(affix, Fixed.FromRaw(a.ValueRaw))
             : throw new InvalidOperationException($"{a.AffixId} içerik paketinde yok.")).ToList();
-        return ItemInstance.Create(new ItemInstanceId(InstanceId), new LayerId(SourceLayer), baseItem, Slot, Rarity, affixes, null,
-            SetId == null ? null : new SetId(SetId));
+        var trace = TraceKind is { } kind
+            ? ItemTrace.Restore(kind, TraceAncestor == null ? null : new GlossaryId(TraceAncestor), TraceErlikGeneration,
+                TraceHero == null ? null : new HeroId(TraceHero), TraceRead)
+            : (ItemTrace?)null;
+        return ItemInstance.Restore(new ItemInstanceId(InstanceId), new LayerId(SourceLayer), baseItem, Slot, Rarity, affixes, trace,
+            SetId == null ? null : new SetId(SetId), IsHeirloom, RerollCount);
     }
 }
 

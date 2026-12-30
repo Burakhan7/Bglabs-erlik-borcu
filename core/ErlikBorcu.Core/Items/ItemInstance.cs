@@ -83,6 +83,35 @@ namespace ErlikBorcu.Core.Items
 
         public static ItemTrace FromHero(HeroId hero) => new ItemTrace(ItemTraceKind.Hero, null, null, hero, false);
 
+        /// <summary>
+        /// Saklanan izi geri kurar. Ata izinde atanın sözlük kaydı ya da önceki Erlik'in kuşağı (biri), kahraman izinde
+        /// kahraman olmalı.
+        /// </summary>
+        public static ItemTrace Restore(ItemTraceKind kind, GlossaryId? ancestor, int? erlikGeneration, HeroId? hero, bool isRead)
+        {
+            switch (kind)
+            {
+                case ItemTraceKind.Ancestor:
+                    if (hero.HasValue || ancestor.HasValue == erlikGeneration.HasValue || erlikGeneration < 0)
+                    {
+                        throw new ArgumentException("Ata izinde ya ata ya da önceki Erlik'in kuşağı olmalı, kahraman olmamalı.");
+                    }
+
+                    break;
+                case ItemTraceKind.Hero:
+                    if (!hero.HasValue || ancestor.HasValue || erlikGeneration.HasValue)
+                    {
+                        throw new ArgumentException("Kahraman izinde yalnızca kahraman olmalı.");
+                    }
+
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(kind));
+            }
+
+            return new ItemTrace(kind, ancestor, erlikGeneration, hero, isRead);
+        }
+
         public ItemTrace AsRead() => new ItemTrace(Kind, Ancestor, ErlikGeneration, Hero, true);
 
         /// <summary>Aynı kişi mi (okunma durumu yok sayılır).</summary>
@@ -189,6 +218,32 @@ namespace ErlikBorcu.Core.Items
         public bool IsSetPiece => SetId.HasValue;
 
         public bool HasUnreadTrace => Trace.HasValue && !Trace.Value.IsRead;
+
+        /// <summary>
+        /// Sunucunun sakladığı eşyayı bütün alanlarıyla geri kurar (iz, Heirloom, reroll sayacı dahil). Eşya üretmez:
+        /// değerler daha önce Core'un ürettiği eşyanındır.
+        /// </summary>
+        public static ItemInstance Restore(ItemInstanceId id, LayerId sourceLayer, Item? baseItem, ItemSlot slot, Rarity rarity,
+            IEnumerable<RolledAffix> affixes, ItemTrace? trace, SetId? setId, bool isHeirloom, int rerollCount)
+        {
+            if (affixes == null)
+            {
+                throw new ArgumentNullException(nameof(affixes));
+            }
+
+            if (rerollCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(rerollCount));
+            }
+
+            if (baseItem != null && baseItem.Slot != slot)
+            {
+                throw new ArgumentException($"{baseItem.Id} {baseItem.Slot} yuvasının eşyası.", nameof(slot));
+            }
+
+            var list = new List<RolledAffix>(affixes);
+            return new ItemInstance(id, sourceLayer, baseItem, slot, rarity, list.AsReadOnly(), trace, setId, isHeirloom, rerollCount);
+        }
 
         internal static ItemInstance Create(ItemInstanceId id, LayerId sourceLayer, Item? baseItem, ItemSlot slot, Rarity rarity,
             List<RolledAffix> affixes, ItemTrace? origin, SetId? setId) =>
