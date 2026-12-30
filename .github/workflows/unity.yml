@@ -18,8 +18,12 @@ env:
   GAMECI_CLI_VERSION: v0.1.83
 
 jobs:
-  # Unity işleri koşsun mu? Koşmayacaksa "skipped" görünürler ve PR'ı kırmazlar.
+  # Unity işleri koşsun mu? Koşmayacaksa "skipped" görünürler ve PR'ı kırmazlar (atlanan iş başarılı sayılır).
   # paths filtresi on: altında değil burada: orada olsaydı iş hiç oluşmaz, zorunlu yapılırsa PR beklemede kalırdı.
+  # Yol filtresi (F1-12'den itibaren kalıcı): Unity işleri yalnızca client/** değişince koşar. Core'un Unity'deki
+  # kopyası (client/Assets/Plugins/ErlikBorcu/ErlikBorcu.Core.dll) da client/ altındadır; Core değişip DLL
+  # senkronlanınca Unity de koşar (core-dll-sync senkronu zorunlu tutar). PR'da ve main'e push'ta aynı kural;
+  # workflow_dispatch her zaman koşar.
   unity-gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -37,12 +41,13 @@ jobs:
           if [ "$HAS_SECRETS" != true ]; then
             run=false
             echo "::notice::Unity secrets'ları yok (ya da PR bir fork'tan); Unity işleri atlandı. Bkz. README: CI ve Unity lisansı."
-          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # PR'da çekilen commit birleşme commit'idir; HEAD^1 hedef daldır.
+          elif [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            # PR'da çekilen commit birleşme commit'idir, main'e push'ta birleştirme commit'i; ikisinde de HEAD^1 hedef daldır.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(client/|core/|\.github/workflows/unity\.yml$)' <<< "$changed"; then
+            echo "$changed"
+            if ! grep -qE '^client/' <<< "$changed"; then
               run=false
-              echo "::notice::client/ ve core/ değişmedi; Unity işleri atlandı."
+              echo "::notice::client/ değişmedi; Unity işleri (unity-test, Android IL2CPP, Windows Mono, Linux IL2CPP determinizm) atlandı."
             fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
