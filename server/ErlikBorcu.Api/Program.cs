@@ -1,11 +1,50 @@
+using System.Text.Json;
+using ErlikBorcu.Api.Auth;
+using ErlikBorcu.Application;
+using ErlikBorcu.Application.Auth;
 using ErlikBorcu.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuthentication();
+builder.Services.AddAuthRateLimits(builder.Configuration);
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
+
+// Staging'de API yalnızca Caddy'nin arkasından erişilir (host'a port açılmaz); gerçek istemci IP'si X-Forwarded-For'dadır.
+var behindProxy = builder.Configuration.GetValue("ReverseProxy:Enabled", false);
+if (behindProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.KnownNetworks.Clear();
+        o.KnownProxies.Clear();
+    });
+}
 
 var app = builder.Build();
+
+// İmza anahtarı yoksa, base64 değilse ya da 32 bayttan kısaysa uygulama burada durur (veritabanına dokunmadan).
+_ = app.Services.GetRequiredService<IOptions<AuthOptions>>().Value;
+
+if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
+{
+    await app.Services.MigrateDatabaseAsync();
+}
+
+if (behindProxy)
+{
+    app.UseForwardedHeaders();
+}
+
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // PostgreSQL ve Redis ayaktaysa 200, biri düşükse 503. Hata ayrıntısı yanıta değil günlüğe yazılır.
 app.MapHealthChecks("/health", new HealthCheckOptions
@@ -16,6 +55,8 @@ app.MapHealthChecks("/health", new HealthCheckOptions
         checks = report.Entries.ToDictionary(e => e.Key, e => e.Value.Status.ToString()),
     }),
 });
+
+app.MapAuthEndpoints();
 
 app.Run();
 

@@ -41,7 +41,8 @@ Infrastructure ◄── Api (yalnızca servis kaydı)
 ```
 
 - `Api` → `Application` → `Domain`; `Infrastructure` → `Application`.
-- `Api` → `Infrastructure` yalnızca başlangıçtaki `AddInfrastructure` çağrısı içindir.
+- `Api` → `Infrastructure` yalnızca başlangıçtaki `AddInfrastructure` ve `MigrateDatabaseAsync` çağrıları içindir;
+  uç noktalar yalnızca `Application` servislerini çağırır.
 - Her proje `Core`'u kullanabilir; `Core` hiçbir projeye ve Unity'ye bağlı değildir.
 
 ## Derleme ve test
@@ -60,6 +61,7 @@ Gereken: çalışan [Docker Desktop](https://www.docker.com/products/docker-desk
 
 ```bash
 cp ops/.env.example ops/.env      # sonra ops/.env içindeki şifreyi değiştir
+sed -i "s|^JWT_SIGNING_KEY=.*|JWT_SIGNING_KEY=$(openssl rand -base64 48)|" ops/.env
 docker compose -f ops/docker-compose.yml up --build
 ```
 
@@ -67,7 +69,8 @@ API, PostgreSQL ve Redis birlikte kalkar; portlar yalnızca `127.0.0.1`'e açıl
 
 ```bash
 curl -i http://localhost:8080/health      # ikisi de ayaktaysa 200, biri düşükse 503
-dotnet test --filter "Category=Docker"    # ayaktaki ortama karşı entegrasyon testi
+ERLIK_TEST_POSTGRES="Host=127.0.0.1;Port=5432;Database=erlik_borcu;Username=erlik;Password=…" \
+  dotnet test --filter "Category=Docker"  # ayaktaki API'ye ve PostgreSQL'e karşı entegrasyon testleri
 docker compose -f ops/docker-compose.yml down      # durdurur; veriyi de silmek için: down -v
 ```
 
@@ -75,10 +78,46 @@ docker compose -f ops/docker-compose.yml down      # durdurur; veriyi de silmek 
   `POSTGRES_PORT`, `REDIS_PORT` veya `API_PORT` değerini değiştir. API portu değişirse testte
   `ERLIK_API_URL` ortam değişkenini ayarla.
 - PostgreSQL şifresi yalnızca ilk kurulumda okunur; sonradan değiştirirsen `down -v` ile veriyi sıfırla.
-- API'yi Docker dışında `dotnet run` ile çalıştırmak için `ConnectionStrings__Postgres` ve
-  `ConnectionStrings__Redis` ortam değişkenleri gerekir.
+- API'yi Docker dışında `dotnet run` ile çalıştırmak için `ConnectionStrings__Postgres`,
+  `ConnectionStrings__Redis` ve `Auth__SigningKey` ortam değişkenleri gerekir.
+- `ERLIK_TEST_POSTGRES` veritabanı açabilen bir kullanıcıyla bağlanır; kimlik testleri her test için
+  `erlik_test_…` adlı boş bir veritabanı açar, migration'ı uygular ve sonunda siler.
 
 Staging sunucusu (`https://erlik-staging.sonoyun.space`): [ops/deploy-staging.md](ops/deploy-staging.md).
+
+## Kimlik: misafir hesap ve JWT (server/)
+
+İstemci ilk açılışta en az 32 baytlık rastgele bir **kurulum sırrı** üretip cihazda saklar ve kimliğini yalnızca
+onunla kanıtlar; hesabı sunucu açar. JSON alan adları snake_case.
+
+| Uç nokta | Gövde | Başarı | Hata |
+|---|---|---|---|
+| `POST /auth/guest` | `install_secret` | 201 + jetonlar | 400 `invalid_install_secret`, 409 `already_registered`, 429 |
+| `POST /auth/login` | `account_id`, `install_secret` | 200 + jetonlar | 401 `invalid_credentials` (her durumda aynı), 429 |
+| `POST /auth/refresh` | `refresh_token` | 200 + yeni jetonlar | 401 `invalid_refresh_token` |
+| `POST /auth/logout` | `refresh_token` | 204 (bilinmeyen jetonda da) | |
+| `GET /me` | `Authorization: Bearer <access_token>` | 200 `account_id` | 401 |
+
+Jetonlar: `account_id`, `access_token`, `access_token_expires_at`, `refresh_token`, `refresh_token_expires_at`,
+`token_type` (`Bearer`).
+
+- **Erişim jetonu**: JWT, HS256, 15 dakika. İçinde yalnızca `sub` (hesap kimliği), `jti`, `iat`, `nbf`, `exp`
+  var. Süre sunucu saatiyle denetlenir, kayma payı yok.
+- **Yenileme jetonu**: 32 rastgele bayt (base64url), veritabanında SHA-256 karması. Süre her döndürmede
+  yeniden başlar (`Auth:RefreshTokenDays`, yer tutucu 30). Her kullanımda yenisiyle değişir. Döndürülmüş ya da
+  iptal edilmiş bir jeton yeniden gelirse aynı girişten doğan bütün jetonlar (aile) iptal edilir. Çıkış ailenin
+  tamamını iptal eder; erişim jetonu süresi bitene kadar (en çok 15 dakika) geçerli kalır.
+- **Saklanan**: kurulum sırrının SHA-256 karması. Ham sır, ham jeton ve cihaz kimliği saklanmaz.
+- **İmza anahtarı**: `Auth:SigningKey` (ortam değişkeni `Auth__SigningKey`), base64, en az 32 bayt; yoksa ya da
+  kısaysa API açılmaz. Yerelde `ops/.env`, staging'de `ops/.env.staging` (`JWT_SIGNING_KEY`), CI'da GitHub
+  Secrets (`JWT_SIGNING_KEY`; yoksa koşuya özel geçici anahtar).
+- **Hız sınırı**: IP başına sabit pencere, `RateLimits:Guest` 10 / 10 dk, `RateLimits:Login` 30 / 10 dk
+  (yer tutucu). Staging'de `ReverseProxy:Enabled` ile istemci IP'si Caddy'nin `X-Forwarded-For`'undan okunur.
+- **Tablolar**: `accounts`, `guest_credentials`, `refresh_tokens`. API açılırken migration'ları uygular
+  (`Database:MigrateOnStartup`). Hesap kimliği sağlayıcıdan bağımsızdır; Play Games, Game Center ve Steam
+  (F8-01) kendi tablolarıyla aynı `accounts.id`'ye bağlanacak.
+
+Migration eklemek: `dotnet ef migrations add Ad --project server/ErlikBorcu.Infrastructure --output-dir Persistence/Migrations`
 
 ## İçerik paketi
 
@@ -186,7 +225,7 @@ Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `
 
 | İş | Ne yapar | Ne zaman |
 |---|---|---|
-| `core-server` | Core ve sunucuyu derler; PostgreSQL ve Redis ile tüm .NET testlerini koşar | Her PR, `main`'e push |
+| `core-server` | Core ve sunucuyu derler; PostgreSQL ve Redis ile tüm .NET testlerini (kimlik entegrasyon testleri dahil) koşar | Her PR, `main`'e push |
 | `core-dll-sync` | Core'u derler, `client/` altındaki DLL'le aynı mı bakar | Her PR, `main`'e push |
 | `build-test` | Üstteki ikisi geçtiyse geçer (branch korumasındaki zorunlu kontrol) | Her PR, `main`'e push |
 | `unity-gate` | Unity işleri koşsun mu, karar verir | Her PR, `main`'e push |

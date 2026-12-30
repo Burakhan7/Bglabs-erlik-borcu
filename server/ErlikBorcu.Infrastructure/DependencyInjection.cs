@@ -1,4 +1,8 @@
+using ErlikBorcu.Application.Auth;
 using ErlikBorcu.Infrastructure.Health;
+using ErlikBorcu.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -9,7 +13,7 @@ namespace ErlikBorcu.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
-    /// PostgreSQL ve Redis bağlantılarını ve sağlık kontrollerini kaydeder.
+    /// PostgreSQL (EF Core) ve Redis bağlantılarını, Application portlarının uygulamalarını ve sağlık kontrollerini kaydeder.
     /// Gereken ayarlar: ConnectionStrings:Postgres ve ConnectionStrings:Redis.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -20,6 +24,12 @@ public static class DependencyInjection
         redis.AbortOnConnectFail = false;
 
         services.AddSingleton(_ => NpgsqlDataSource.Create(postgres));
+        services.AddDbContext<ErlikDbContext>((sp, o) => o
+            .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>())
+            // Her uygulama örneği kendi iç sağlayıcısını kurar; testler süreç içinde onlarca örnek açtığı için uyarı
+            // hata yerine günlüğe yazılır.
+            .ConfigureWarnings(w => w.Log(CoreEventId.ManyServiceProvidersCreatedWarning)));
+        services.AddScoped<IAuthStore, AuthStore>();
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redis));
 
         var timeout = TimeSpan.FromSeconds(5);
@@ -28,6 +38,16 @@ public static class DependencyInjection
             .AddCheck<RedisHealthCheck>("redis", timeout: timeout);
 
         return services;
+    }
+
+    /// <summary>
+    /// Bekleyen migration'ları uygular (açılışta; <c>Database:MigrateOnStartup</c> false değilse). Tek API örneği
+    /// varsayılır; birden çok örnek olunca migration ayrı bir adıma taşınmalı.
+    /// </summary>
+    public static async Task MigrateDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ErlikDbContext>().Database.MigrateAsync(ct);
     }
 
     private static string GetRequiredConnectionString(IConfiguration configuration, string name)

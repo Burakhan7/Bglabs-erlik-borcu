@@ -23,6 +23,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Staging
       ConnectionStrings__Postgres: "Host=erlik-postgres;Port=5432;Database=${POSTGRES_DB:?ops/.env.staging eksik};Username=${POSTGRES_USER:?ops/.env.staging eksik};Password=${POSTGRES_PASSWORD:?ops/.env.staging eksik}"
       ConnectionStrings__Redis: "erlik-redis:6379"
+      Auth__SigningKey: "${JWT_SIGNING_KEY:?ops/.env.staging eksik: JWT_SIGNING_KEY}"
+      # Caddy'nin arkasında: IP başına hız sınırı için istemci IP'si X-Forwarded-For'dan okunur.
+      ReverseProxy__Enabled: "true"
     # Host'a port açılmaz; yalnızca Caddy ulaşır.
     networks: [backend, caddy]
     depends_on:

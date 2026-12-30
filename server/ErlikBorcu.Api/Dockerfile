@@ -12,6 +12,8 @@ COPY server/ErlikBorcu.Api/ErlikBorcu.Api.csproj server/ErlikBorcu.Api/
 RUN dotnet restore server/ErlikBorcu.Api/ErlikBorcu.Api.csproj
 
 COPY core/ErlikBorcu.Core/ core/ErlikBorcu.Core/
+# Core, determinizm paketini bu dosyadan gömer (F1-11); yalnızca o dosya, test projesinin geri kalanı değil.
+COPY core/ErlikBorcu.Core.Tests/TestData/item-pack.json core/ErlikBorcu.Core.Tests/TestData/
 COPY server/ server/
 RUN dotnet publish server/ErlikBorcu.Api/ErlikBorcu.Api.csproj -c Release --no-restore -o /app
 
