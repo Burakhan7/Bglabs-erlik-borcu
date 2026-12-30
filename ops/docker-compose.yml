@@ -9,6 +9,7 @@ services:
     environment:
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=${POSTGRES_DB:?ops/.env eksik};Username=${POSTGRES_USER:?ops/.env eksik};Password=${POSTGRES_PASSWORD:?ops/.env eksik}"
       ConnectionStrings__Redis: "redis:6379"
+      Auth__SigningKey: "${JWT_SIGNING_KEY:?ops/.env eksik: JWT_SIGNING_KEY}"
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:

@@ -1,0 +1,22 @@
+using ErlikBorcu.Application.Auth;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+
+namespace ErlikBorcu.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Kullanım senaryoları. <see cref="AuthOptions"/> bağlaması ve doğrulaması burada: anahtar eksik ya da kısaysa
+    /// uygulama açılmaz (ValidateOnStart). Saat <see cref="TimeProvider.System"/>; testler sahte saatle değiştirir.
+    /// </summary>
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IValidateOptions<AuthOptions>, AuthOptionsValidator>();
+        services.AddOptions<AuthOptions>().BindConfiguration(AuthOptions.Section).ValidateOnStart();
+        services.AddScoped<AuthService>();
+        return services;
+    }
+}

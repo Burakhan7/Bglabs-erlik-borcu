@@ -35,6 +35,7 @@ Son komut Caddy'nin bağlı olduğu ağları yazar. Birden fazlaysa Caddy'nin si
 cp ops/.env.staging.example ops/.env.staging
 chmod 600 ops/.env.staging
 sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" ops/.env.staging
+sed -i "s|^JWT_SIGNING_KEY=.*|JWT_SIGNING_KEY=$(openssl rand -base64 48)|" ops/.env.staging
 nano ops/.env.staging          # CADDY_NETWORK değerini yaz
 docker compose -f ops/docker-compose.staging.yml --env-file ops/.env.staging up -d --build
 docker compose -f ops/docker-compose.staging.yml --env-file ops/.env.staging ps
@@ -85,7 +86,18 @@ git pull
 docker compose -f ops/docker-compose.staging.yml --env-file ops/.env.staging up -d --build
 ```
 
-API yeniden başlarken birkaç saniye 502 dönebilir. Veri korunur.
+API yeniden başlarken birkaç saniye 502 dönebilir. Veri korunur. Veritabanı migration'ları API açılırken
+uygulanır.
+
+**F2-01'den önce kurulmuş bir staging'i güncelliyorsan** `.env.staging`'de `JWT_SIGNING_KEY` yoktur ve compose
+durur. Bir kez ekle:
+
+```bash
+grep -q '^JWT_SIGNING_KEY=.' ops/.env.staging || echo "JWT_SIGNING_KEY=$(openssl rand -base64 48)" >> ops/.env.staging
+```
+
+Anahtarı değiştirmek bütün erişim jetonlarını geçersiz kılar (en çok 15 dakika); oyuncular yenileme jetonuyla
+yeni jeton alır, veri kaybolmaz.
 
 ## Kayıtlar ve durum
 

@@ -47,12 +47,22 @@ jobs:
           ASPNETCORE_URLS: http://127.0.0.1:8080
           ConnectionStrings__Postgres: Host=127.0.0.1;Port=5432;Database=erlik_ci;Username=erlik
           ConnectionStrings__Redis: 127.0.0.1:6379
+          # F2-01: imza anahtarı GitHub Secrets'tan. Secret yoksa (ör. fork PR'ı) bu koşuya özel geçici anahtar.
+          JWT_SIGNING_KEY: ${{ secrets.JWT_SIGNING_KEY }}
         run: |
+          if [ -z "$JWT_SIGNING_KEY" ]; then
+            JWT_SIGNING_KEY=$(openssl rand -base64 48)
+            echo "::notice::JWT_SIGNING_KEY secret'ı tanımlı değil; bu koşu için geçici anahtar üretildi."
+          fi
+          echo "::add-mask::$JWT_SIGNING_KEY"
+          export Auth__SigningKey="$JWT_SIGNING_KEY"
           nohup dotnet server/ErlikBorcu.Api/bin/Release/net8.0/ErlikBorcu.Api.dll > api.log 2>&1 &
           curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/health
       - name: Tüm .NET testleri (Category=Docker dahil)
         env:
           ERLIK_API_URL: http://127.0.0.1:8080
+          # PostgreSQL'li kimlik testleri her test için bu sunucuda boş bir veritabanı açıp siler.
+          ERLIK_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=erlik_ci;Username=erlik
         run: dotnet test --no-build --configuration Release --verbosity normal
       - name: Determinizm alt kümesi Python referansıyla aynı mı
         # F1-11: 150 senaryoyu bağımsız Python referansı koşar; hash .NET testindeki sabitle karşılaştırılır.
