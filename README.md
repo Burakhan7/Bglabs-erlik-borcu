@@ -359,7 +359,7 @@ Sunucu seed verir; istemci girdi kaydını gönderir; sunucu kaydı donmuş tak�
   - yenilgide herkes yaralı döner, kimse ölmez (F1-09).
 
   Yanıt 200'dür ve `boss_result` taşır: `session`, `status` (`won`, `lost`, `rejected`), `error`, `error_index`,
-  `hash`, `embers`, `items[]`, `returned[]`, `floor_cleared`.
+  `hash`, `embers`, `items[]`, `returned[]`, `floor_cleared`. Bırakmada `status` `abandoned` olur.
   - **Reddedilen kayıt:** ödül verilmez, oturum yenilgi olarak kapanır ve takım yaralı döner. `error` Core'un
     hatasıdır (`not_your_turn`, `malformed_input`, `incomplete_log`, …), `error_index` kaydın bozulduğu satırdır.
     Kayıt geçerli ama sonuç ya da hash tutmuyorsa `result_mismatch` döner ve satır yoktur. Uydurulmuş bir "kazandım"
