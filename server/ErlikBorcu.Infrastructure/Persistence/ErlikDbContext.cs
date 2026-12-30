@@ -47,6 +47,10 @@ public sealed class ErlikDbContext : DbContext
 
     public DbSet<ErlikBorcu.Domain.Game.Expeditions.DeepExpedition> DeepExpeditions => Set<ErlikBorcu.Domain.Game.Expeditions.DeepExpedition>();
 
+    public DbSet<FloorProgress> FloorProgress => Set<FloorProgress>();
+
+    public DbSet<BossSession> BossSessions => Set<BossSession>();
+
     /// <summary>Yinelenen istek kaydı: eylemin istek kimliği ve verilen yanıt.</summary>
     internal DbSet<ActionRecord> ActionRequests => Set<ActionRecord>();
 

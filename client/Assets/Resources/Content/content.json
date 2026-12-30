@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "contentVersion": "d58f2d658760",
-  "contentHash": "d58f2d6587600ec40fea2e995e4e2f9bb9c087d33a22609c5c1267430ba19452",
+  "contentVersion": "4718871f328d",
+  "contentHash": "4718871f328df1d5f0461db582b0924df7fded5daa146c8869b5cf9d1fb78cc4",
   "sources": [
     {
       "file": "esyalar.csv",
-      "sha256": "3521a0bfd2f6194791c5004f403293f6c634620c50a05bdd678d1f2ca0e7d69f"
+      "sha256": "5d273ac6222d6e70b2a23e26ba517a9b6db4d232f809bdfe276a90942b38c7e3"
     },
     {
       "file": "affixler.csv",
@@ -63,6 +63,46 @@
         "iz_sahibi": "soz_0015",
         "set_id": "",
         "lore_metni": "Black Anvil’in başında, yarım kalmış bir darbenin ortasında düştü. Sapı hâlâ sıcak."
+      },
+      {
+        "id": "item_0004",
+        "ad": "Goldblack’s Coin Mail",
+        "yuva": "zirh",
+        "nadirlik": "ata",
+        "iz_turu": "ata",
+        "iz_sahibi": "soz_0012",
+        "set_id": "set_0001",
+        "lore_metni": "Yer tutucu parça; lore metni içerik görevinde yazılacak."
+      },
+      {
+        "id": "item_0005",
+        "ad": "the Lie-Tongued Sage’s Ink Ring",
+        "yuva": "yuzuk",
+        "nadirlik": "ata",
+        "iz_turu": "ata",
+        "iz_sahibi": "soz_0013",
+        "set_id": "set_0002",
+        "lore_metni": "Yer tutucu parça; lore metni içerik görevinde yazılacak."
+      },
+      {
+        "id": "item_0006",
+        "ad": "the Weeping Lord’s Salt Blade",
+        "yuva": "silah",
+        "nadirlik": "ata",
+        "iz_turu": "ata",
+        "iz_sahibi": "soz_0014",
+        "set_id": "set_0003",
+        "lore_metni": "Yer tutucu parça; lore metni içerik görevinde yazılacak."
+      },
+      {
+        "id": "item_0007",
+        "ad": "the Weeping Lord’s Mourning Mail",
+        "yuva": "zirh",
+        "nadirlik": "ata",
+        "iz_turu": "ata",
+        "iz_sahibi": "soz_0014",
+        "set_id": "set_0003",
+        "lore_metni": "Yer tutucu parça; lore metni içerik görevinde yazılacak."
       }
     ],
     "affixler": [

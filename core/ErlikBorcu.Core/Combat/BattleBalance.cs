@@ -122,6 +122,12 @@ namespace ErlikBorcu.Core.Combat
         /// <summary>Tur sınırı: bu tur bittiğinde boss ayaktaysa savaş yenilgiyle biter.</summary>
         public const int TurnLimit = 30;
 
+        /// <summary>Zafer koru: kat sırası × bu değer, sonra kor çarpanı (yer tutucu, F2-06).</summary>
+        public const long VictoryEmbersPerLayer = 100;
+
+        /// <summary>Zafer ganimeti: katın eşya üreticisinden bu kadar eşya (yer tutucu, F2-06).</summary>
+        public const int VictoryLootItems = 1;
+
         /// <summary>Kat 1'in boss'u (boss_0001, Goldblack). İçerik notu: koru çalar, çaldıkça büyür.</summary>
         public static readonly BossId GoldblackId = new BossId("boss_0001");
 
@@ -143,6 +149,25 @@ namespace ErlikBorcu.Core.Combat
 
             return Goldblack(boss.Name);
         }
+
+        /// <summary>
+        /// Boss savaşının zorluk değiştiricisi (<see cref="BattleState.Create"/>). Kanon: Kat 3'te kurbanı reddeden için
+        /// "boss savaşı kurbansız ve daha zor oynanır". Girdi burada durur, değeri Kat 3 görevi verecek; şimdilik 1.0.
+        /// </summary>
+        /// <param name="layerOrder">Savaşılan katın sırası (1-9).</param>
+        /// <param name="floor3Refused">Kat 3'te kurban reddedildi.</param>
+        public static Fixed Difficulty(int layerOrder, bool floor3Refused)
+        {
+            if (layerOrder < 1 || layerOrder > 9)
+            {
+                throw new ArgumentOutOfRangeException(nameof(layerOrder), "Kat sırası 1-9 olmalı.");
+            }
+
+            return Fixed.One;
+        }
+
+        /// <summary>Bu boss'un savaş tanımı var mı (<see cref="For"/> ancak o zaman çalışır).</summary>
+        public static bool HasDefinition(Boss boss) => (boss ?? throw new ArgumentNullException(nameof(boss))).Id == GoldblackId;
 
         /// <summary>Goldblack: tek hedefe pençe, herkese eriyik dalga, kendini büyüten kor açlığı.</summary>
         public static BossDefinition Goldblack(string name) =>

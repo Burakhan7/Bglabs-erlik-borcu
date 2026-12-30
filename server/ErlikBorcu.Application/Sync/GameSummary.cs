@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ErlikBorcu.Core.Content;
+using ErlikBorcu.Core.Expeditions;
 using ErlikBorcu.Core.Expeditions.DailyBudget;
 using ErlikBorcu.Core.Expeditions.Deep;
 using ErlikBorcu.Core.Lineage;
@@ -18,7 +19,7 @@ public static class GameSummary
     public static readonly IReadOnlyList<string> DeathDecisionLocks = new[] { "start_deep" };
 
     public static SyncResponse Build(GameState state, ContentPack pack, DateTimeOffset now, CollectOutcome? collected = null,
-        AnvilOutcome? anvil = null)
+        AnvilOutcome? anvil = null, BossResult? boss = null)
     {
         var generation = state.Generation!;
         var tier = state.Tier ?? BlackeningTier.Er;
@@ -54,7 +55,10 @@ public static class GameSummary
             anvil == null
                 ? null
                 : new AnvilView(Snake(anvil.Action), anvil.ItemId, anvil.EmbersGained, anvil.EmbersSpent,
-                    anvil.Result == null ? null : Item(anvil.Result)));
+                    anvil.Result == null ? null : Item(anvil.Result)),
+            pack.Layers.Select(l => Floor(state, l.Id.Value)).ToArray(),
+            BossSession(state, pack),
+            boss == null ? null : BossResult(boss));
     }
 
     public static string Snake<T>(T value)
@@ -66,6 +70,40 @@ public static class GameSummary
 
     private static LootView Loot(ItemSnapshot i) =>
         new(i.BaseItemId, Snake(i.Slot), Snake(i.Rarity), i.Affixes.Select(a => new AffixView(a.AffixId, a.ValueRaw)).ToArray(), i.SetId);
+
+    private static FloorView Floor(GameState state, string layer)
+    {
+        var floor = state.FloorOf(layer);
+        var depth = floor?.Depth ?? 0;
+        var defeated = floor?.BossDefeated ?? false;
+        return new FloorView(layer, depth, Depth.FromBasisPoints(depth).IsFull && !defeated, defeated);
+    }
+
+    private static BossSessionView? BossSession(GameState state, ContentPack pack)
+    {
+        if (state.Boss is not { } session)
+        {
+            return null;
+        }
+
+        var battle = state.BattleOf(pack, session);
+        var ids = state.Items.ToDictionary(i => i.InstanceId, i => i.Id);
+        var team = session.Team.Select(m =>
+        {
+            var hero = battle.Find(new HeroId(m.ContentId))!;
+            return new CombatantView(m.HeroId, m.ContentId, Snake(m.Class), m.Injured, m.Trust, hero.MaxHp, hero.Damage.Raw, hero.Toughness.Raw,
+                hero.Speed.Raw, m.Equipment.Select(i => new CombatItemView(ids.TryGetValue(i.InstanceId, out var id) ? id : null, i.BaseItemId,
+                    Snake(i.Slot), Snake(i.Rarity), i.Affixes.Select(a => new AffixView(a.AffixId, a.ValueRaw)).ToArray(), i.SetId)).ToArray());
+        }).ToArray();
+        return new BossSessionView(session.Id, session.LayerId, session.BossId, battle.Boss.Definition.Name,
+            state.SeedOf(session).Value.ToString("x16", System.Globalization.CultureInfo.InvariantCulture), session.DifficultyRaw, battle.Boss.MaxHp,
+            session.OpenedAt, session.ExpiresAt, team);
+    }
+
+    private static BossResultView BossResult(BossResult r) =>
+        new(r.SessionId, Snake(r.Status), r.Error, r.ErrorIndex,
+            r.Status is BossSessionStatus.Won or BossSessionStatus.Lost ? r.Hash : null, r.Embers, r.Items.Select(Item).ToArray(),
+            r.Returned.Select(h => new HeroReturnView(h.HeroId, Snake(h.Status))).ToArray(), r.FloorCleared);
 
     private static ExpeditionView? Expedition(OrdinaryExpedition? e) => e == null
         ? null

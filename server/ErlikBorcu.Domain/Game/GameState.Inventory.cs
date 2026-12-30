@@ -212,9 +212,14 @@ public sealed partial class GameState
             Anvil: new AnvilOutcome(AnvilAction.Reroll, item.Id, 0, result.Cost, item));
     }
 
-    /// <summary>Kahraman bir seferde mi (toplanana kadar): hangi seferde olduğunu döner.</summary>
+    /// <summary>Kahraman bir seferde (toplanana kadar) ya da açık boss oturumunda mı: hangisinde olduğunu döner.</summary>
     private GameActionError? Busy(Guid heroId)
     {
+        if (InBossBattle(heroId))
+        {
+            return GameActionError.HeroInBossBattle;
+        }
+
         if (Deep?.Team.Any(m => m.HeroId == heroId) == true)
         {
             return GameActionError.HeroOnDeepExpedition;

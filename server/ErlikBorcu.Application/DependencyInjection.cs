@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<GameActionRunner>();
         services.AddScoped<ExpeditionService>();
         services.AddScoped<InventoryService>();
+        services.AddScoped<BossService>();
         return services;
     }
 }

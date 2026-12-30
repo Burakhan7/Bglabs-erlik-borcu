@@ -45,6 +45,16 @@ public enum GameActionError
     NotEquipped,
     CannotReroll,
     NotEnoughEmbers,
+
+    // ---- Boss oturumu (F2-06) ----
+    HeroInBossBattle,
+    BossSessionOpen,
+    BossSessionNotOpen,
+    BossSessionExpired,
+    DepthNotFull,
+    FloorLocked,
+    BossAlreadyDefeated,
+    BossNotAvailable,
 }
 
 public enum CollectKind
@@ -111,6 +121,12 @@ public sealed class GameRecords
 
     /// <summary>Bütün kuşakların Karalık günlüğü.</summary>
     public IEnumerable<KaralikLogEntry> KaralikLog { get; init; } = Array.Empty<KaralikLogEntry>();
+
+    /// <summary>Açık kuşağın kat ilerlemeleri (bütün inişler; Domain yalnızca şu anki inişe bakar).</summary>
+    public IEnumerable<FloorProgress> Floors { get; init; } = Array.Empty<FloorProgress>();
+
+    /// <summary>Hesabın en son boss oturumu (açıksa açık oturum odur; hesapta en fazla bir açık oturum vardır).</summary>
+    public BossSession? BossSession { get; init; }
 }
 
 /// <summary>
@@ -150,6 +166,9 @@ public sealed partial class GameState
         StoryChoices = records.StoryChoices.ToList();
         _pastGenerations = records.PastGenerations.ToList();
         _karalikLog = records.KaralikLog.ToList();
+        Floors.AddRange(records.Floors);
+        Boss = records.BossSession is { IsOpen: true } open ? open : null;
+        _lastClosed = records.BossSession is { IsOpen: false } closed ? closed : null;
     }
 
     public Account Account { get; }
@@ -244,6 +263,7 @@ public sealed partial class GameState
             results.Add(new QueueSync(budget.QueueIndex, (queue.Expedition?.MinutesElapsed ?? 0) - (before?.MinutesElapsed ?? 0)));
         }
 
+        ExpireBossSession(now);
         Account.MarkSynced(now);
         LastSync = new SyncOutcome(started || (LastSync?.Started ?? false), results);
         return LastSync;
@@ -298,11 +318,17 @@ public sealed partial class GameState
             return new StartOutcome(teamError);
         }
 
+        if (team.FirstOrDefault(h => InBossBattle(h.Id)) is { } fighting)
+        {
+            return new StartOutcome(GameActionError.HeroInBossBattle, fighting.Id);
+        }
+
         var members = team.Select(h => Snapshot(h, h.Trust)).ToArray();
         var multiplier = EmberMultiplier;
         var number = generation.ExpeditionsStarted;
+        var startDepth = StartDepthOf(layerId);
         var draft = new OrdinaryExpedition(Account.Id, queueIndex, generation.Id, number, generation.DescentNumber, layerId, durationMinutes, 0,
-            false, 0, multiplier.Raw, members, now);
+            false, startDepth, multiplier.Raw, members, now);
         var plan = CoreState.Plan(pack, Account.Kol, generation.Number, draft);
 
         var index = Queues.IndexOf(budget);
@@ -314,7 +340,7 @@ public sealed partial class GameState
 
         generation.NextExpeditionNumber();
         var expedition = new OrdinaryExpedition(Account.Id, queueIndex, generation.Id, number, generation.DescentNumber, layerId, durationMinutes,
-            plan.EffectiveMinutes, plan.EndsInDefeat, 0, multiplier.Raw, members, now);
+            plan.EffectiveMinutes, plan.EndsInDefeat, startDepth, multiplier.Raw, members, now);
         CoreState.Write(budget, result.Board.Queues[index]);
         Expeditions.Add(expedition);
         _added.Add(expedition);
@@ -348,12 +374,17 @@ public sealed partial class GameState
             return new StartOutcome(teamError);
         }
 
+        if (team.FirstOrDefault(h => InBossBattle(h.Id)) is { } fighting)
+        {
+            return new StartOutcome(GameActionError.HeroInBossBattle, fighting.Id);
+        }
+
         var told = telling == DeepTelling.Lie ? HeroTrustEvent.ToldLie : HeroTrustEvent.ToldTruth;
         var trusts = team.Select(h => new HeroTrust(h.Trust).Apply(told)).ToArray();
         var members = team.Select((h, i) => Snapshot(h, trusts[i].Value)).ToArray();
         var multiplier = EmberMultiplier;
-        var draft = new DeepExpedition(Account.Id, generation.Id, generation.DeepExpeditionsStarted, generation.DescentNumber, layerId, 0,
-            multiplier.Raw, members, telling, now.ToUnixTimeSeconds() / 60, now);
+        var draft = new DeepExpedition(Account.Id, generation.Id, generation.DeepExpeditionsStarted, generation.DescentNumber, layerId,
+            StartDepthOf(layerId), multiplier.Raw, members, telling, now.ToUnixTimeSeconds() / 60, now);
         var plan = CoreState.DeepPlan(pack, Account.Kol, generation.Number, draft);
 
         var result = Board(pack).StartDeep(plan, now.ToUnixTimeSeconds());
@@ -417,6 +448,7 @@ public sealed partial class GameState
             CoreState.Write(budget, collected.Queues[index]);
             var items = AddLoot(finished.Loot, now);
             GainEmbers(generation, finished.Embers, EmberSource.Expedition);
+            CreditDepth(record.LayerId, record.StartDepth, finished.Depth.BasisPoints);
             var returned = Return(record.Team, finished.ReturningTeam());
             Expeditions.Remove(record);
             _removed.Add(record);
@@ -432,6 +464,7 @@ public sealed partial class GameState
         board.CollectDeep(nowSeconds, out var result);
         var loot = AddLoot(result.Expedition.Loot, now);
         GainEmbers(generation, result.Expedition.Embers, EmberSource.DeepExpedition);
+        CreditDepth(deep.LayerId, deep.StartDepth, result.Expedition.Depth.BasisPoints);
         var back = Return(deep.Team, result.ReturningTeam);
         Guid? fallen = null;
         if (result.Fallen != null)

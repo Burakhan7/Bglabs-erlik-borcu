@@ -103,10 +103,19 @@ public class ArchitectureTests
             Assert.Equal("ErlikBorcu.Application.Sync", type.Namespace);
             foreach (var property in type.GetProperties())
             {
+                // Tek istisna (F2-06): açık boss oturumunun kendi boss_seed yaprağı istemciye bilerek gider.
+                if (type == typeof(ErlikBorcu.Application.Sync.BossSessionView) && property.Name == nameof(ErlikBorcu.Application.Sync.BossSessionView.BossSeed))
+                {
+                    Assert.Equal(typeof(string), property.PropertyType);
+                    continue;
+                }
+
                 Assert.DoesNotMatch("(?i)seed|kol|leaf|yaprak|karalik(value|number)|blackening|instance", property.Name);
                 queue.Enqueue(property.PropertyType);
             }
         }
+
+        Assert.Contains(typeof(ErlikBorcu.Application.Sync.BossSessionView), seen);
 
         Assert.Contains(typeof(ErlikBorcu.Application.Sync.KaralikView), seen);
         Assert.Equal(new[] { "Address", "Mirror", "Tier" },

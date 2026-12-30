@@ -32,7 +32,8 @@ public class MigrationModelTests
     {
         using var db = new ErlikDbContext(new DbContextOptionsBuilder<ErlikDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
 
-        Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel, MigrationTests.SyncState, MigrationTests.Expeditions },
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel, MigrationTests.SyncState, MigrationTests.Expeditions,
+            MigrationTests.BossSessions },
             db.Database.GetMigrations());
     }
 }
@@ -47,9 +48,12 @@ public class MigrationTests : DatabaseTest
 
     public const string Expeditions = "20261230153925_Expeditions";
 
+    public const string BossSessions = "20261230183640_BossSessions";
+
     private static readonly string[] Tables =
     {
-        "__EFMigrationsHistory", "account_resources", "accounts", "action_requests", "daily_budgets", "deep_expeditions", "generation_stats", "generations", "graveyard",
+        "__EFMigrationsHistory", "account_resources", "accounts", "action_requests", "boss_sessions", "daily_budgets", "deep_expeditions", "floor_progress",
+        "generation_stats", "generations", "graveyard",
         "guest_credentials", "heroes", "items", "karalik", "karalik_log", "ordinary_expeditions", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
     };
 
@@ -61,7 +65,7 @@ public class MigrationTests : DatabaseTest
         await Database.MigrateAsync();
 
         Assert.Equal(Tables, await TablesAsync(Database));
-        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions },
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions },
             await Database.QueryAsync("SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY 1"));
     }
 

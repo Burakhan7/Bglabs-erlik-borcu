@@ -27,6 +27,18 @@ public sealed record EquipRequest(long? StateVersion, Guid? RequestId, Guid? Ite
 /// <summary>Çıkar, erit ve reroll: tek eşya (opak kimlik).</summary>
 public sealed record ItemRequest(long? StateVersion, Guid? RequestId, Guid? ItemId);
 
+/// <summary>Boss oturumu aç: takım (kahraman kimlikleri, sıradan seferdeki sınırla) ve kat.</summary>
+public sealed record BossStartRequest(long? StateVersion, Guid? RequestId, IReadOnlyList<Guid>? HeroIds, string? Layer);
+
+/// <summary>
+/// Boss oturumunun girdi kaydı: satır başına bir girdi (<c>kahraman eylem hedef</c>, ör. <c>hero_0001 Skill hero_0002</c>),
+/// istemcinin hesapladığı sonuç ("victory" ya da "defeat") ve sonuç hash'i.
+/// </summary>
+public sealed record BossSubmitRequest(long? StateVersion, Guid? RequestId, Guid? SessionId, IReadOnlyList<string>? Log, string? Outcome, string? Hash);
+
+/// <summary>Oturumu bırak (yenilgi sayılır).</summary>
+public sealed record BossAbandonRequest(long? StateVersion, Guid? RequestId, Guid? SessionId);
+
 public sealed record SyncResponse(
     long StateVersion,
     DateTimeOffset ServerTime,
@@ -42,7 +54,10 @@ public sealed record SyncResponse(
     DeepView? Deep,
     LocksView Locks,
     CollectedView? Collected,
-    AnvilView? Anvil);
+    AnvilView? Anvil,
+    IReadOnlyList<FloorView> Floors,
+    BossSessionView? BossSession,
+    BossResultView? BossResult);
 
 /// <summary><c>ember_multiplier</c>: yeni seferin kor çarpanı, ham Fixed (1.0 = 1_000_000).</summary>
 public sealed record GenerationView(int Number, string HeirName, long Embers, int Descent, long EmberMultiplier);
@@ -110,3 +125,32 @@ public sealed record ActionError(string Error, long StateVersion, Guid? Hero = n
 /// kazanılan kor (eritme), ödenen bedel (reroll) ve reroll'da eşyanın yeni hali.
 /// </summary>
 public sealed record AnvilView(string Action, Guid Item, long EmbersGained, long EmbersSpent, ItemView? Result);
+
+/// <summary>Bir katın bu inişteki ilerlemesi: derinlik onbinde bir (10000 = %100), boss kapısı açık mı, boss yenildi mi.</summary>
+public sealed record FloorView(string Layer, int Depth, bool BossGateOpen, bool BossDefeated);
+
+/// <summary>
+/// Açık boss oturumu. <c>boss_seed</c> bu oturumun savaş yaprağıdır (16 haneli onaltılık; Core: <c>new BossSeed(değer)</c>);
+/// istemci savaşı Core'la bununla oynar. İstemciye giden tek seed budur: kol_seed ve başka yapraklar gitmez. Takım
+/// oturum açılırken dondurulan haldir (stat, yaralılık, kuşam, güven); savaş yalnızca bu takımla doğrulanır.
+/// </summary>
+public sealed record BossSessionView(Guid Id, string Layer, string Boss, string BossName, string BossSeed, long Difficulty, long BossMaxHp,
+    DateTimeOffset OpenedAt, DateTimeOffset ExpiresAt, IReadOnlyList<CombatantView> Team);
+
+/// <summary>
+/// Dondurulan takımın bir üyesi. <c>combat_id</c> girdi kaydında kahramanın adıdır (içerik kimliği). Statlar Core'un
+/// savaş başında hesapladığı değerlerdir (ham Fixed; can tamsayı).
+/// </summary>
+public sealed record CombatantView(Guid Hero, string CombatId, string Class, bool Injured, int Trust, long MaxHp, long Damage, long Toughness,
+    long Speed, IReadOnlyList<CombatItemView> Equipment);
+
+/// <summary>Dondurulan kuşamdaki eşya; <c>id</c> envanterdeki opak kimlik (eşya artık yoksa boş).</summary>
+public sealed record CombatItemView(Guid? Id, string? Item, string Slot, string Rarity, IReadOnlyList<AffixView> Affixes, string? Set);
+
+/// <summary>
+/// Kapanan oturumun sonucu (yalnızca submit ve abandon yanıtında). <c>status</c>: won, lost, rejected (kayıt geçersiz ya
+/// da sonuç/hash tutmadı; ödül yok, yenilgi), abandoned. Rette <c>error</c> sebebi, <c>error_index</c> kaydın bozulduğu
+/// adımı (0'dan; kayıt eksikse kayıt uzunluğu) verir. <c>hash</c> yalnızca doğrulanmış sonuçta (won, lost) döner.
+/// </summary>
+public sealed record BossResultView(Guid Session, string Status, string? Error, int? ErrorIndex, string? Hash, long Embers,
+    IReadOnlyList<ItemView> Items, IReadOnlyList<HeroReturnView> Returned, bool FloorCleared);

@@ -17,7 +17,8 @@ namespace ErlikBorcu.Core.Random
     // │  │  │  ├─ ölüm zarı = H(deep, DEATH, 0)
     // │  │  │  ├─ kurban    = H(deep, VICTIM, 0)
     // │  │  │  └─ loot      = H(deep, MINUTE, dakika_no)
-    // │  │  └─ boss  = H(descent, BOSS, kat_no, oturum_no)
+    // │  │  ├─ boss  = H(descent, BOSS, kat_no, oturum_no)          istemciye verilir (savaşın tek RNG akışı)
+    // │  │  └─ boss_loot = H(descent, BOSS_LOOT, kat_no, oturum_no) yalnızca sunucu (zafer ganimeti, F2-06)
     // │  └─ bark    = H(gen, BARK, gün_no)
     // ├─ reroll  = H(kol, REROLL, item_id, reroll_sayısı)
     // └─ door    = H(kol, DOOR, gün_no)
@@ -135,6 +136,12 @@ namespace ErlikBorcu.Core.Random
         public DeepSeed Deep(ulong derinSeferId) => new DeepSeed(SeedHash.H(Value, SeedTag.Deep, derinSeferId));
 
         public BossSeed Boss(ulong katNo, ulong oturumNo) => new BossSeed(SeedHash.H(Value, SeedTag.Boss, katNo, oturumNo));
+
+        /// <summary>
+        /// Aynı oturumun ganimet yaprağı, boss_seed'in kardeşi (çocuğu değil): istemci boss_seed'i bilir ama bundan
+        /// ganimeti öngöremez; girdi kaydını değiştirerek ganimeti de etkileyemez.
+        /// </summary>
+        public BossLootSeed BossLoot(ulong katNo, ulong oturumNo) => new BossLootSeed(SeedHash.H(Value, SeedTag.BossLoot, katNo, oturumNo));
 
         public bool Equals(DescentSeed other) => Value == other.Value;
 
@@ -255,6 +262,31 @@ namespace ErlikBorcu.Core.Random
         public static bool operator ==(BossSeed left, BossSeed right) => left.Equals(right);
 
         public static bool operator !=(BossSeed left, BossSeed right) => !left.Equals(right);
+    }
+
+    /// <summary>Bir boss oturumunun zafer ganimeti seed'i (boss_loot_seed). <b>Yalnızca sunucu.</b></summary>
+    public readonly struct BossLootSeed : IEquatable<BossLootSeed>
+    {
+        public BossLootSeed(ulong value)
+        {
+            Value = value;
+        }
+
+        public ulong Value { get; }
+
+        public XorShift128Plus CreateRandom() => new XorShift128Plus(Value);
+
+        public bool Equals(BossLootSeed other) => Value == other.Value;
+
+        public override bool Equals(object? obj) => obj is BossLootSeed other && Equals(other);
+
+        public override int GetHashCode() => Value.GetHashCode();
+
+        public override string ToString() => $"BossLootSeed({Value:X16})";
+
+        public static bool operator ==(BossLootSeed left, BossLootSeed right) => left.Equals(right);
+
+        public static bool operator !=(BossLootSeed left, BossLootSeed right) => !left.Equals(right);
     }
 
     /// <summary>Bir günün replik seçimi seed'i (bark_seed).</summary>

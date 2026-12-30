@@ -41,12 +41,11 @@ public static class RateLimits
         return services;
     }
 
-    private static RateLimitPartition<string> PerIp(HttpContext context, string policy, RateLimitRule rule) =>
-        RateLimitPartition.GetFixedWindowLimiter(policy + ":" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = rule.PermitLimit,
-                Window = TimeSpan.FromSeconds(rule.WindowSeconds),
-                QueueLimit = 0,
-            });
+    /// <summary>IP başına sabit pencere; pencere sunucunun saatinden (TimeProvider) işler, testler sahte saati ilerletir.</summary>
+    private static RateLimitPartition<string> PerIp(HttpContext context, string policy, RateLimitRule rule)
+    {
+        var time = context.RequestServices.GetRequiredService<TimeProvider>();
+        return RateLimitPartition.Get(policy + ":" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+            _ => new ClockWindowLimiter(time, rule.PermitLimit, TimeSpan.FromSeconds(rule.WindowSeconds)));
+    }
 }
