@@ -45,6 +45,11 @@ public sealed class ErlikDbContext : DbContext
 
     public DbSet<ErlikBorcu.Domain.Game.Expeditions.OrdinaryExpedition> OrdinaryExpeditions => Set<ErlikBorcu.Domain.Game.Expeditions.OrdinaryExpedition>();
 
+    public DbSet<ErlikBorcu.Domain.Game.Expeditions.DeepExpedition> DeepExpeditions => Set<ErlikBorcu.Domain.Game.Expeditions.DeepExpedition>();
+
+    /// <summary>Yinelenen istek kaydı: eylemin istek kimliği ve verilen yanıt.</summary>
+    internal DbSet<ActionRecord> ActionRequests => Set<ActionRecord>();
+
     // Karalık tabloları dışarıya açılmaz (kanon: sayı istemciye gitmez). Api'nin bunlara erişmediği ArchitectureTests'te denetlenir.
     internal DbSet<Karalik> Karalik => Set<Karalik>();
 

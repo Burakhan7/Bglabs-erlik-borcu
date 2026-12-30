@@ -190,6 +190,77 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Expeditions.DeepExpedition", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("DescentNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("descent_number");
+
+                    b.Property<long>("EmberMultiplierRaw")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ember_multiplier_raw");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<string>("LayerId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("layer_id");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("bigint")
+                        .HasColumnName("number");
+
+                    b.Property<int>("StartDepth")
+                        .HasColumnType("integer")
+                        .HasColumnName("start_depth");
+
+                    b.Property<long>("StartMinute")
+                        .HasColumnType("bigint")
+                        .HasColumnName("start_minute");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Team")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("team");
+
+                    b.Property<int>("Telling")
+                        .HasColumnType("integer")
+                        .HasColumnName("telling");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.HasIndex("GenerationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_deep_expeditions_generation_id_number");
+
+                    b.ToTable("deep_expeditions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_deep_expeditions_descent_number", "descent_number >= 0");
+
+                            t.HasCheckConstraint("ck_deep_expeditions_number", "number >= 0");
+
+                            t.HasCheckConstraint("ck_deep_expeditions_start_depth", "start_depth BETWEEN 0 AND 10000");
+
+                            t.HasCheckConstraint("ck_deep_expeditions_start_minute", "start_minute >= 0");
+
+                            t.HasCheckConstraint("ck_deep_expeditions_telling", "telling BETWEEN 0 AND 1");
+                        });
+                });
+
             modelBuilder.Entity("ErlikBorcu.Domain.Game.Expeditions.OrdinaryExpedition", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -306,6 +377,14 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
+                    b.Property<int>("AnvilHeatLayers")
+                        .HasColumnType("integer")
+                        .HasColumnName("anvil_heat_layers");
+
+                    b.Property<long>("DeepExpeditionsStarted")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deep_expeditions_started");
+
                     b.Property<int>("DescentNumber")
                         .HasColumnType("integer")
                         .HasColumnName("descent_number");
@@ -394,7 +473,11 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
 
                     b.ToTable("generations", null, t =>
                         {
+                            t.HasCheckConstraint("ck_generations_anvil_heat_layers", "anvil_heat_layers BETWEEN 0 AND 9");
+
                             t.HasCheckConstraint("ck_generations_closed", "(ended_at IS NULL) = (ending IS NULL)");
+
+                            t.HasCheckConstraint("ck_generations_deep_expeditions_started", "deep_expeditions_started >= 0");
 
                             t.HasCheckConstraint("ck_generations_descent_number", "descent_number >= 0");
 
@@ -535,6 +618,11 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("FallenLayerId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fallen_layer_id");
+
                     b.Property<Guid>("GenerationId")
                         .HasColumnType("uuid")
                         .HasColumnName("generation_id");
@@ -564,6 +652,8 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                     b.ToTable("heroes", null, t =>
                         {
                             t.HasCheckConstraint("ck_heroes_class", "class BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_heroes_fallen_layer", "status <> 4 OR fallen_layer_id IS NOT NULL");
 
                             t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 4");
 
@@ -896,6 +986,46 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ErlikBorcu.Infrastructure.Persistence.ActionRecord", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("json")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.HasKey("AccountId", "RequestId");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_action_requests_created_at");
+
+                    b.ToTable("action_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_action_requests_status", "status BETWEEN 0 AND 2");
+                        });
+                });
+
             modelBuilder.Entity("ErlikBorcu.Domain.Accounts.GuestCredential", b =>
                 {
                     b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
@@ -928,6 +1058,22 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                     b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Expeditions.DeepExpedition", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1107,6 +1253,15 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("ErlikBorcu.Domain.Game.WorldFlag", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Infrastructure.Persistence.ActionRecord", b =>
                 {
                     b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
                         .WithMany()

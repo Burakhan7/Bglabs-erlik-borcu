@@ -84,7 +84,7 @@ public class ArchitectureTests
         // Yanıt ağacı yalnızca Application.Sync kayıtları ve basit değerlerden oluşur; Domain varlığı, Core tipi ya da
         // seed/karalık sayısı adı taşıyan alan yoktur.
         var seen = new HashSet<Type>();
-        var queue = new Queue<Type>(new[] { typeof(ErlikBorcu.Application.Sync.SyncResponse), typeof(ErlikBorcu.Application.Sync.SyncConflict) });
+        var queue = new Queue<Type>(new[] { typeof(ErlikBorcu.Application.Sync.SyncResponse), typeof(ErlikBorcu.Application.Sync.ActionError) });
         var simple = new[] { typeof(string), typeof(bool), typeof(int), typeof(long), typeof(Guid), typeof(DateTimeOffset) };
         while (queue.TryDequeue(out var type))
         {

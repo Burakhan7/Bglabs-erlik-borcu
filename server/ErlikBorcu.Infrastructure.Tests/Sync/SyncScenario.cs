@@ -5,9 +5,7 @@ using ErlikBorcu.Core.Expeditions.DailyBudget;
 using ErlikBorcu.Domain.Accounts;
 using ErlikBorcu.Domain.Game;
 using ErlikBorcu.Domain.Game.Expeditions;
-using ErlikBorcu.Domain.Game.Rules;
 using ErlikBorcu.Domain.Seeds;
-using Hero = ErlikBorcu.Domain.Game.Hero;
 
 namespace ErlikBorcu.Infrastructure.Tests.Sync;
 
@@ -23,7 +21,9 @@ internal sealed class SyncScenario
     public static readonly DateTimeOffset DayStart = DateTimeOffset.FromUnixTimeSeconds(new GameDay(20_454).StartUtcSeconds);
 
     private static readonly Guid AccountId = Guid.Parse("0f7b3c3e-6c55-4b7e-9a51-1f1f2a4d0e01");
-    private static readonly Guid[] HeroIds = { Guid.Parse("8d0e1c52-1b0c-4a8c-8f53-61d5b0c3a001"), Guid.Parse("8d0e1c52-1b0c-4a8c-8f53-61d5b0c3a002") };
+    public static readonly HeirName Heir = HeirName.TryCreate("Er", out var heir) ? heir! : throw new InvalidOperationException();
+
+    public static string FirstLayer => Pack.Layers.OrderBy(l => l.Order).First().Id.Value;
 
     private SyncScenario(GameState state, DateTimeOffset now)
     {
@@ -40,21 +40,17 @@ internal sealed class SyncScenario
     public DailyBudget Queue => State.Queues[0];
 
     /// <summary>İlk sync <paramref name="start"/>'ta, aynı anda <paramref name="duration"/> dakikalık sefer başlar.</summary>
-    public static SyncScenario Start(DateTimeOffset start, int duration = 3000, ulong kol = 0x5EED_0000_0000_0001UL, bool wellLamp = false)
+    public static SyncScenario Start(DateTimeOffset start, int duration = 1440, ulong kol = 0x5EED_0000_0000_0001UL, bool wellLamp = false)
     {
-        var state = new GameState(new Account(AccountId, start, RootSeeds.KolFromStored(kol)), null, null, null,
-            Array.Empty<DailyBudget>(), Array.Empty<OrdinaryExpedition>(), Array.Empty<Hero>());
-        state.Sync(Pack, start);
+        var state = new GameState(new Account(AccountId, start, RootSeeds.KolFromStored(kol)), new GameRecords());
+        state.Sync(Pack, start, Heir);
         if (wellLamp)
         {
             state.Resources!.GrantPermanentWellLamp();
         }
 
-        var team = Pack.Heroes.Take(2).Select((h, i) =>
-            (new Hero(HeroIds[i], AccountId, state.Generation!.Id, h.Id.Value, h.Name ?? h.Id.Value, h.Class, isStory: false, start), (IReadOnlyList<InventoryItem>)Array.Empty<InventoryItem>()))
-            .ToList();
-        state.Heroes.AddRange(team.Select(t => t.Item1));
-        var started = state.StartOrdinary(Pack, 0, Pack.Layers.OrderBy(l => l.Order).First().Id.Value, team, duration, 0, start);
+        // Temel kadro (ilk kuşakla gelen kahramanlar) sıradan sefere çıkar.
+        var started = state.StartOrdinary(Pack, 0, state.Heroes.Take(2).Select(h => h.Id).ToArray(), FirstLayer, duration, start);
         Assert.True(started.Accepted, started.Error.ToString());
         return new SyncScenario(state, start);
     }

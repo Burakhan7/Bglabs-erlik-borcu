@@ -18,10 +18,10 @@ public class GameStateSyncTests
     [Fact]
     public void Scenario_ExpeditionOutlastsEveryWindow()
     {
-        // Testler 30 saatlik pencereler kullanır: sefer yenilgiyle erken bitmemeli.
+        // Testler 24 saate kadar pencereler kullanır: sefer (en uzun süre, bir günlük bütçe) yenilgiyle erken bitmemeli.
         var s = SyncScenario.Start(T0);
         Assert.False(s.Expedition.EndsInDefeat);
-        Assert.Equal(3000, s.Expedition.EffectiveMinutes);
+        Assert.Equal(GameState.MaxOrdinaryMinutes, s.Expedition.EffectiveMinutes);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class GameStateSyncTests
         var s = SyncScenario.Start(T0);
         var fallen = new ErlikBorcu.Domain.Game.Hero(Guid.NewGuid(), s.State.Account.Id, s.State.Generation!.Id, "hero_0009", "Düşen",
             ErlikBorcu.Core.Content.HeroClass.Wolf, isStory: false, T0);
-        HeroRules.Fall(fallen);
+        HeroRules.Fall(fallen, SyncScenario.FirstLayer);
         s.State.Heroes.Add(fallen);
 
         Assert.True(s.State.HasPendingDeathDecision);
@@ -196,8 +196,9 @@ public class GameStateSyncTests
         var s = SyncScenario.Start(T0);
 
         Assert.Equal(1, s.State.Generation!.Number);
-        Assert.Equal(GameState.DefaultHeirName, s.State.Generation.HeirName);
+        Assert.Equal("Er", s.State.Generation.HeirName);
         Assert.Single(s.State.Queues);
+        Assert.Equal(SyncScenario.Pack.Heroes.Select(h => h.Id.Value), s.State.Heroes.Select(h => h.ContentId));
         Assert.Equal(1, s.State.Generation.ExpeditionsStarted);
         Assert.Equal(0, s.Expedition.Number);
     }
@@ -205,7 +206,8 @@ public class GameStateSyncTests
     [Fact]
     public void QueueRestore_MatchesCore()
     {
-        // CoreState kuyruğu yansımayla kurar: Core'un kendi ilerlettiği kuyrukla aynı davranmalı.
+        // CoreState kuyruğu Core'un genel API'siyle (ExpeditionQueue.Restore) kurar: Core'un kendi ilerlettiği kuyrukla
+        // her adımda aynı olmalı.
         var s = SyncScenario.Start(T0);
         var plan = CoreState.Plan(SyncScenario.Pack, s.State.Account.Kol, 1, s.Expedition);
         var now = T0.ToUnixTimeSeconds();
@@ -226,14 +228,6 @@ public class GameStateSyncTests
             Assert.Equal(core.Expedition.Embers, restored.Expedition.Embers);
             Assert.Equal(core.Expedition.Loot.Select(ItemSnapshot.From), restored.Expedition.Loot.Select(ItemSnapshot.From), new SnapshotComparer());
         }
-    }
-
-    [Fact]
-    public void QueueRestore_CoreConstructorStillExists()
-    {
-        var ctor = typeof(ExpeditionQueue).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
-            .Select(c => string.Join(",", c.GetParameters().Select(p => p.ParameterType.Name)));
-        Assert.Contains("ExpeditionState,DailyCounter,Int64,Int64", ctor);
     }
 
     [Fact]

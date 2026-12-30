@@ -343,7 +343,7 @@ public sealed class Simulator
             return;
         }
 
-        var plan = new DeepExpeditionPlan(_pack, _deepLayer, new[] { hero }, Depth.Zero, _descent.Deep(_deepCount), Fixed.One);
+        var plan = new DeepExpeditionPlan(_pack, _deepLayer, new[] { hero }, Depth.Zero, _descent.Deep(_deepCount), EmberMultiplier);
         var result = _board.StartDeep(plan, now);
         if (!result.Accepted)
         {
@@ -355,6 +355,12 @@ public sealed class Simulator
         _row.DeepStarted++;
     }
 
+    /// <summary>
+    /// Kor çarpanı: sunucuyla aynı Core fonksiyonu (EmberGain). Simülatör Yeniden İniş ve Kat 3 seçimini
+    /// oynamaz: örs ısısı 0, ret cezası yok.
+    /// </summary>
+    private static Fixed EmberMultiplier => EmberGain.Multiplier(anvilHeatLayers: 0, floor3RefusalActive: false);
+
     private void StartOrdinary(int index, long now)
     {
         if (_board.Queues[index].Expedition != null)
@@ -363,7 +369,7 @@ public sealed class Simulator
         }
 
         var plan = new ExpeditionPlan(_pack, _ordinaryLayer, _ordinaryTeam, Player.OrdinaryDurationMinutes, Depth.Zero,
-            _descent.Sefer(_ordinaryCount), Fixed.One);
+            _descent.Sefer(_ordinaryCount), EmberMultiplier);
         var result = _board.StartOrdinary(index, plan, now, false);
         if (!result.Accepted)
         {

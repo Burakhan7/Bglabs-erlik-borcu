@@ -42,6 +42,8 @@ internal static class GameModel
                 t.HasCheckConstraint("ck_generations_closed", "(ended_at IS NULL) = (ending IS NULL)");
                 t.HasCheckConstraint("ck_generations_descent_number", "descent_number >= 0");
                 t.HasCheckConstraint("ck_generations_expeditions_started", "expeditions_started >= 0");
+                t.HasCheckConstraint("ck_generations_deep_expeditions_started", "deep_expeditions_started >= 0");
+                t.HasCheckConstraint("ck_generations_anvil_heat_layers", "anvil_heat_layers BETWEEN 0 AND 9");
             });
             e.HasKey(g => g.Id);
             e.Property(g => g.Id).ValueGeneratedNever();
@@ -103,11 +105,13 @@ internal static class GameModel
             {
                 t.HasCheckConstraint("ck_heroes_trust", "trust BETWEEN 0 AND 5");
                 t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 4");
+                t.HasCheckConstraint("ck_heroes_fallen_layer", "status <> 4 OR fallen_layer_id IS NOT NULL");
                 t.HasCheckConstraint("ck_heroes_class", "class BETWEEN 0 AND 3");
             });
             e.HasKey(h => h.Id);
             e.Property(h => h.Id).ValueGeneratedNever();
             e.Property(h => h.ContentId).HasMaxLength(64);
+            e.Property(h => h.FallenLayerId).HasMaxLength(64);
             e.Property(h => h.Name).HasMaxLength(64);
             e.Ignore(h => h.IsGone);
             OwnedByGeneration(e);
@@ -233,6 +237,35 @@ internal static class GameModel
             e.HasIndex(x => new { x.GenerationId, x.Number }).IsUnique().HasDatabaseName("ux_ordinary_expeditions_generation_id_number");
             e.HasOne<DailyBudget>().WithOne().HasForeignKey<OrdinaryExpedition>(x => new { x.AccountId, x.QueueIndex }).OnDelete(DeleteBehavior.Cascade);
             OwnedByGeneration(e);
+        });
+
+        model.Entity<DeepExpedition>(e =>
+        {
+            e.ToTable("deep_expeditions", t =>
+            {
+                t.HasCheckConstraint("ck_deep_expeditions_number", "number >= 0");
+                t.HasCheckConstraint("ck_deep_expeditions_descent_number", "descent_number >= 0");
+                t.HasCheckConstraint("ck_deep_expeditions_start_depth", "start_depth BETWEEN 0 AND 10000");
+                t.HasCheckConstraint("ck_deep_expeditions_telling", "telling BETWEEN 0 AND 1");
+                t.HasCheckConstraint("ck_deep_expeditions_start_minute", "start_minute >= 0");
+            });
+            // Hesap başına tek derin sefer yuvası: birincil anahtar hesaptır.
+            e.HasKey(x => x.AccountId);
+            e.Property(x => x.LayerId).HasMaxLength(64);
+            e.Property(x => x.Team).HasColumnType("jsonb").HasConversion(JsonColumn<IReadOnlyList<MemberSnapshot>>.Converter, JsonColumn<IReadOnlyList<MemberSnapshot>>.Comparer);
+            e.HasIndex(x => new { x.GenerationId, x.Number }).IsUnique().HasDatabaseName("ux_deep_expeditions_generation_id_number");
+            OwnedByGeneration(e);
+        });
+
+        model.Entity<ActionRecord>(e =>
+        {
+            e.ToTable("action_requests", t => t.HasCheckConstraint("ck_action_requests_status", "status BETWEEN 0 AND 2"));
+            e.HasKey(x => new { x.AccountId, x.RequestId });
+            e.Property(x => x.Action).HasMaxLength(32);
+            // json (jsonb değil): yinelenen isteğe ilk yanıt bayt bayt aynı döner; jsonb anahtar sırasını değiştirir.
+            e.Property(x => x.Body).HasColumnType("json");
+            e.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_action_requests_created_at");
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
 
         SnakeCaseColumns(model);

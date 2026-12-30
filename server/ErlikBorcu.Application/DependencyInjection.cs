@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddOptions<AuthOptions>().BindConfiguration(AuthOptions.Section).ValidateOnStart();
         services.AddScoped<AuthService>();
         services.AddScoped<SyncService>();
+        services.AddScoped<ExpeditionService>();
         return services;
     }
 }

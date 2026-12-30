@@ -109,8 +109,20 @@ public sealed class Generation
 
     public bool IsOpen => EndedAt == null;
 
+    /// <summary>Bu kuşakta başlatılan derin sefer sayısı; bir sonrakinin derin_sefer_id'si (inişler arasında sıfırlanmaz).</summary>
+    public long DeepExpeditionsStarted { get; private set; }
+
+    /// <summary>
+    /// Örs ısısı: önceki inişlerde inilen en derin kat (0-9). Kalıcı kor çarpanıdır (Core: EmberGain). Yeniden İniş
+    /// (F4-09) yazar; o gelene kadar 0.
+    /// </summary>
+    public int AnvilHeatLayers { get; private set; }
+
     /// <summary>Yeni seferin kimliği (sefer_id); sayaç bir artar.</summary>
     internal long NextExpeditionNumber() => checked(ExpeditionsStarted++);
+
+    /// <summary>Yeni derin seferin kimliği (derin_sefer_id); sayaç bir artar.</summary>
+    internal long NextDeepNumber() => checked(DeepExpeditionsStarted++);
 
     [RuleProtected]
     internal void SetEmbers(long value) => Embers = value;

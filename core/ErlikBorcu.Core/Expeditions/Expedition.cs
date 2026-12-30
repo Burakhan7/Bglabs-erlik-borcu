@@ -132,8 +132,8 @@ namespace ErlikBorcu.Core.Expeditions
         private readonly ItemGenerator _generator;
 
         /// <param name="emberMultiplier">
-        /// Kor çarpanı (Örs ısısı, Kat 3 reddi cezası gibi kuralların bileşimi). Şimdilik 1.0; kuralları sonraki
-        /// görevler hesaplar. Dakika başı kor, bu çarpanla çarpılıp en yakın tamsayıya yuvarlanır.
+        /// Kor çarpanı: <see cref="EmberGain.Multiplier"/> (Örs ısısı ve Kat 3 reddi cezası). Dakika başı kor, bu
+        /// çarpanla çarpılıp en yakın tamsayıya yuvarlanır.
         /// </param>
         public ExpeditionPlan(ContentPack pack, Layer layer, IEnumerable<ExpeditionMember> team, int durationMinutes,
             Depth startDepth, SeferSeed seed, Fixed emberMultiplier)

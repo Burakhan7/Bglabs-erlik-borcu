@@ -122,7 +122,7 @@ Migration eklemek: `dotnet ef migrations add Ad --project server/ErlikBorcu.Infr
 ## Veri modeli (server/)
 
 Kurgu İncili › Teknik notlar'daki tablolar (F2-02). Varlıklar `ErlikBorcu.Domain.Game`'de, EF Core eşlemesi
-`Infrastructure/Persistence/GameModel.cs`'te. Migration'lar: `InitialAuth` (F2-01), `GameDataModel` (F2-02), `SyncState` (F2-03).
+`Infrastructure/Persistence/GameModel.cs`'te. Migration'lar: `InitialAuth` (F2-01), `GameDataModel` (F2-02), `SyncState` (F2-03), `Expeditions` (F2-04).
 
 | Tablo | Bağlı olduğu | Tutar |
 |---|---|---|
@@ -139,6 +139,8 @@ Kurgu İncili › Teknik notlar'daki tablolar (F2-02). Varlıklar `ErlikBorcu.Do
 | `story_choices` | kuşak | `kat3`, `kat6`, `kat8`, `final`; (kuşak, seçim) benzersiz |
 | `items` | kuşak | `ItemInstance`: nadirlik, affixler (jsonb), iz, set, Heirloom, reroll sayacı, kuşanan kahraman |
 | `ordinary_expeditions` | kuşak, kuyruk | süren sıradan sefer: plan anlık görüntüsü (kat, süre, takım ve kuşamı jsonb), ilerleme (dakika, öldürme, kor, derinlik, ganimet jsonb) |
+| `deep_expeditions` | kuşak; hesap başına tek satır (tek yuva) | süren derin sefer: kuşaktaki sıra no, iniş, kat, takım (jsonb), gerçek/yalan, başlangıç dakikası |
+| `action_requests` | hesap | yinelenen istek kaydı: istek kimliği, eylem, sonuç ve ilk yanıtın gövdesi (`json`, bayt bayt aynı döner); 7 gün |
 
 - **Kısıtlar veritabanında da durur:** güven, Ak Kam güveni ve kat aralıkları, Karalık 0-100, negatif olmayan
   bakiyeler. Ayrıca hesabın tek açık kuşağı, (kuşak, seçim) benzersizliği ve bir kahramanın tek mezarı da
@@ -171,20 +173,20 @@ zincirindedir.
 ```http
 POST /sync
 Authorization: Bearer <JWT>
-{ "state_version": 3 }
+{ "state_version": 3, "heir_name": "Ay Kağan" }
 ```
 
 | Yanıt | Gövde |
 |---|---|
 | 200 | oyun özeti + yeni `state_version` (aşağıda) |
-| 409 | `{ "state_version": 4 }`: sürüm tutmadı, hiçbir şey yazılmadı |
-| 400 | `{ "error": "state_version_required" }` |
+| 409 | `{ "error": "stale_state_version", "state_version": 4 }`: sürüm tutmadı, hiçbir şey yazılmadı |
+| 400 | `{ "error": … }`: `state_version_required`, ilk sync'te `heir_name_required` ya da `invalid_heir_name` |
 | 401 | JWT yok ya da süresi dolmuş |
 
 200 gövdesi (`Application/Sync/SyncContracts.cs`):
 
 - **Kök alanlar:** `state_version`, `server_time`, `content_version`, `game_day`, `next_day_starts_at`.
-- **`generation`:** `number`, `heir_name`, `embers`, `descent`.
+- **`generation`:** `number`, `heir_name`, `embers`, `descent`, `ember_multiplier` (milyonda; 1 000 000 = ×1).
 - **`karalik`:** yalnızca `tier` (`er`, `erlik`, `master`, `abyss`), `address` (Karga'nın hitabı) ve `mirror`
   (aynadaki yüz). Sayı gitmez.
 - **`well_lamp`:** `active`, `permanent`, `until`, `offline_cap_minutes`.
@@ -192,13 +194,24 @@ Authorization: Bearer <JWT>
   - `expedition` boş olabilir. Alanları: `layer`, `team`, `duration_minutes`, `minutes_elapsed`, `finished`,
     `defeated`, `depth`, `kills`, `embers` ve `loot[]`.
   - `loot[]` öğeleri: `item`, `slot`, `rarity`, `affixes[]` (her biri `affix` ve `value`), `set`.
+- **`heroes[]`:** `id`, `name`, `class`, `status`, `trust`, `story` (gömülen ve eritilen listede yok).
+- **`inventory[]`:** `id` (opak), `item`, `slot`, `rarity`, `affixes[]`, `set`, `equipped_hero`, `heirloom`.
+- **`deep`:** süren derin sefer ya da boş: `layer`, `team`, `telling`, `duration_minutes`, `minutes_elapsed`,
+  `finished`, `ends_at`, `depth`, `kills`, `embers`, `loot[]`. Ölüm zarı dönüşe kadar görünmez.
 - **`locks`:** `pending_death_decision`, `pending_deaths`, `locked_actions`.
+- **`collected`:** yalnızca `/expeditions/collect` yanıtında dolu (aşağıda).
 
-- **İlk sync** oyunu açar: ilk kuşak (mirasçı adı "Er"), karalik satırı ve ilk sıradan kuyruk.
+- **İlk sync** oyunu açar: ilk kuşak, karalik satırı, ilk sıradan kuyruk ve temel kadro. Mirasçı adı bu istekte
+  gelir (`heir_name`); sonraki sync'lerde okunmaz. Kural (`Domain/Game/HeirName.cs`): NFC'ye çevrilir, 2-20 harf
+  (metin öğesi); harf ve birleşik işaret, iki harfin arasında tek boşluk, kesme işareti (`'`, `’`) ya da tire.
+  Rakam, simge, baştaki ya da sondaki boşluk reddedilir. Night of Inheritance ekranı F3'te.
+- **Temel kadro (yer tutucu):** ilk kuşak paketin bütün kahramanlarıyla, kimlik sırasıyla açılır. Kahraman gelişi
+  F2-08/F4-01'de.
 - **kol_seed** `accounts.kol_seed`'dedir. Hesap açılırken Domain'de CSPRNG ile üretilir. Var olan hesapları
   migration PostgreSQL'in `gen_random_uuid()`'iyle doldurur. Seed ağacının köküdür ve hiçbir yanıtta yoktur.
-  Seed yaprakları ve RNG'den doğrudan gelen değerler de yanıtta yoktur (eşya `instance_id`; istemci ganimeti
-  listedeki sırasıyla anar).
+  Seed yaprakları ve RNG'den doğrudan gelen değerler de yanıtta yoktur (eşya `instance_id`). Dönüşte doğan her
+  eşyaya sunucu rastgele bir kimlik (UUID v4, RNG akışından bağımsız) verir; istemci eşyaya bu `id` ile başvurur.
+  Süren seferin `loot[]` önizlemesinde kimlik yoktur, kimlik dönüşte doğar.
 - **Bölünme kuralı:** seferin her dakikası `sefer_seed → MINUTE → dakika_no` yaprağından türer. Aynı süre tek
   sync'te ya da birçok küçük sync'te işlense de sonuç aynıdır (`GameStateSyncTests`, `SyncApiTests`).
   Çevrimdışı sınır her sync'te yeniden başlar: 20 saatlik tek bir boşluk 12 saat sayılır, saatlik sync'ler hepsini
@@ -210,9 +223,60 @@ Authorization: Bearer <JWT>
 - **İçerik paketi:** sunucu istemcinin `client/Assets/Resources/Content/content.json`'unu kullanır. Api bunu
   `content/content.json` olarak yayınlar; yolu `Content:PackPath` ayarıyla değiştirebilirsin. Paket yoksa uygulama
   açılmaz.
-- **Core köprüsü:** Core'da saklanan kuyruğu geri kuran genel bir API yok. `Domain/Game/Expeditions/CoreState.cs`
-  kuyruğun özel kurucusunu yansımayla çağırır. Bunu `QueueRestore_MatchesCore` testi Core'un kendisiyle
-  karşılaştırır.
+- **Core köprüsü:** `Domain/Game/Expeditions/CoreState.cs` saklanan durumu Core'un açık geri yükleme API'leriyle
+  kurar: `ExpeditionQueue.Restore`, `DeepSlot.Restore`, `ItemInstance.Restore`/`ItemTrace.Restore`,
+  `YsoldeTrust.Restore`. Yansıma yok. `QueueRestore_MatchesCore` her adımda geri yüklenen kuyruğu Core'un kendisiyle
+  karşılaştırır; `Core.Tests/RestoreTests.cs` aynısını Core içinde yapar.
+- **Liste sırası sabittir:** depo kuşakları, kahramanları, eşyaları, seçimleri ve kuyrukları sabit sırayla okur.
+
+## Sefer uçları: /expeditions (server/)
+
+Dört uç, F2-03'teki kurallarla çalışır: JWT, `state_version`, hesap satırı kilidi (`SELECT … FOR UPDATE`). Her eylem
+önce geçen süreyi işler (sync gibi), sonra kuralı uygular. Ganimet, kor, yaralanma ve ölüm zarı sunucuda, Core'dan
+gelir. Akış: `GameState` (Domain) → `ExpeditionService` (Application) → `ExpeditionEndpoints` (Api).
+
+| Uç | Gövde |
+|---|---|
+| `POST /expeditions/ordinary/start` | `state_version`, `request_id`, `queue_index`, `hero_ids[]` (1-4), `layer` (`kat_…`), `duration_minutes` (30-1440) |
+| `POST /expeditions/deep/start` | `state_version`, `request_id`, `hero_ids[]` (1-4), `layer`, `telling` (`truth` \| `lie`) |
+| `POST /expeditions/collect` | `state_version`, `request_id`, `kind` (`ordinary` \| `deep`), sıradan için `queue_index` |
+| `POST /expeditions/death-decision` | `state_version`, `request_id`, `hero_id`, `decision` (`bury` \| `melt`) |
+
+| Yanıt | Gövde |
+|---|---|
+| 200 | `/sync` ile aynı oyun özeti + yeni `state_version`; collect'te `collected` dolu |
+| 400 | `{ "error" }`: eksik ya da biçimsiz alan (`state_version_required`, `request_id_required`, `telling_must_be_truth_or_lie` …); ya da `{ "error", "state_version", "hero"? }`: kural için geçersiz değer (`invalid_duration`, `invalid_team`, `unknown_hero`, `unknown_layer`, `unknown_queue`) |
+| 409 | `{ "error", "state_version", "hero"? }`: kural reddi (`queue_busy`, `deep_slot_occupied`, `pending_death_decision`, `hero_on_deep_expedition`, `not_finished`, `not_fallen` …) ya da `stale_state_version` |
+| 422 | `{ "error": "request_id_reused" }`: aynı `request_id` başka bir eylemde kullanıldı |
+
+- **Derin sefer** (Kurgu İncili): 2 saat, elle başlar, tek yuva, kuyruğa alınmaz, ×3 ganimet ve kor. Takımla gider
+  (sıradan seferdeki takım sınırı, yer tutucu 4). Tek zar %6: takımdan bir kahraman ölür, oran takım büyüklüğünden
+  bağımsız (Core: descent → deep → DEATH yaprağı); ölen VICTIM yaprağından, içerik kimliğine göre sıralı takımdan
+  seçilir. Zar kahraman başına atılmaz. Derin seferdeki kahraman aynı anda sıradan sefere çıkamaz (ve tersi): 409.
+  Yuva doluysa (bitmiş ama toplanmamış sefer de yuvayı tutar) ya da bekleyen ölüm kararı varsa reddedilir.
+  Road Incense derin seferde kapalıdır: derin sefer ucu tütsü almaz, `daily_budgets` ve tütsü bakiyesine dokunmaz.
+- **Gerçek/yalan:** risk ekranında oyuncu takıma gerçeği (`truth`) ya da yalanı (`lie`) söyler, sefer başına bir kez.
+  Güven her üyede değişir (gerçek +1, yalan −1). Yalanın +2 Karalığı sefer başına bir kez yazılır, takım
+  büyüklüğünden bağımsız; günlükteki konusu takımın içerik kimliğine göre ilk kahramanı. Plan söylenenden sonraki
+  güvenle kurulur. Reddedilen başlatmada hiçbiri yazılmaz.
+  Teklif görünmez; Karalık yanıtta yine yalnızca kademe/hitap/ayna.
+- **Dönüş (`collect`):** ganimet envantere opak kimlikle girer, kor kuşağa eklenir. Sıradan yenilgi kimseyi
+  öldürmez: takım yaralı döner, yaralı kahraman beklemez, sonraki seferinde %20 zayıftır; sağlam dönerse iyileşir.
+  Derin seferde ölen kahraman `fallen` olur, kuşamı üzerinden çıkar ve `PendingDeathDecision` kilidi başlar;
+  hayatta kalanlar ganimetle döner (yaralılık kuralı aynı).
+  `collected`: `kind`, `queue_index`, `defeated`, `embers`, `items[]` (envanter öğesi), `returned[]` (`hero`,
+  `status`; düşen dahil), `fallen`.
+- **Ölüm kararı:** `bury` Karalık −3, mezarlığa taşı (öldüğü kat, anı bonusu) ve Ak Kam güveni; `melt` Karalık +4
+  ve Ak Kam güveni. İkisi de kilidi kaldırır. Bir kez verilir.
+- **Yinelenen istek:** her eylem `request_id` (UUID) taşır. Aynı kimlikle gelen ikinci istek ilk yanıtı bayt bayt
+  döner (sürüm eskimiş olsa bile), eylemi tekrarlamaz. Kural reddi de saklanır; sürüm çakışması ve 400 saklanmaz.
+  Kayıtlar 7 gün tutulur.
+- **Kor çarpanı:** `EmberGain.Multiplier` (Core): örs ısısı kat başına +%10 (yer tutucu; F4-09'da kazanılır,
+  `generations.anvil_heat_layers`) ve Kat 3 reddinde Kat 6 seçimine kadar −%15. İkisi çarpılır. BalanceSim aynı
+  fonksiyonu kullanır.
+- **Para hikâyeye dokunmaz:** uçlar yalnızca oyun kaynaklarıyla çalışır; satın alma yolu yok.
+- Testler: `Infrastructure.Tests/Sync/ExpeditionActionsTests.cs` (Domain, sahte saat), `ExpeditionStoreTests`
+  (PostgreSQL) ve `Api.Tests/Sync/ExpeditionApiTests.cs` (uçtan uca, PostgreSQL, sahte saat).
 
 ## İçerik paketi
 
