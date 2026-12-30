@@ -43,6 +43,8 @@ public sealed class ErlikDbContext : DbContext
 
     public DbSet<DailyBudget> DailyBudgets => Set<DailyBudget>();
 
+    public DbSet<ErlikBorcu.Domain.Game.Expeditions.OrdinaryExpedition> OrdinaryExpeditions => Set<ErlikBorcu.Domain.Game.Expeditions.OrdinaryExpedition>();
+
     // Karalık tabloları dışarıya açılmaz (kanon: sayı istemciye gitmez). Api'nin bunlara erişmediği ArchitectureTests'te denetlenir.
     internal DbSet<Karalik> Karalik => Set<Karalik>();
 

@@ -32,6 +32,14 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<long>("KolSeedStored")
+                        .HasColumnType("bigint")
+                        .HasColumnName("kol_seed");
+
+                    b.Property<DateTimeOffset?>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_synced_at");
+
                     b.Property<long>("StateVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
@@ -182,6 +190,112 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Expeditions.OrdinaryExpedition", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("QueueIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("queue_index");
+
+                    b.Property<int>("Depth")
+                        .HasColumnType("integer")
+                        .HasColumnName("depth");
+
+                    b.Property<int>("DescentNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("descent_number");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<int>("EffectiveMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("effective_minutes");
+
+                    b.Property<long>("EmberMultiplierRaw")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ember_multiplier_raw");
+
+                    b.Property<long>("Embers")
+                        .HasColumnType("bigint")
+                        .HasColumnName("embers");
+
+                    b.Property<bool>("EndsInDefeat")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ends_in_defeat");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<long>("Kills")
+                        .HasColumnType("bigint")
+                        .HasColumnName("kills");
+
+                    b.Property<string>("LayerId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("layer_id");
+
+                    b.Property<string>("Loot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("loot");
+
+                    b.Property<int>("MinutesElapsed")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes_elapsed");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("bigint")
+                        .HasColumnName("number");
+
+                    b.Property<int>("StartDepth")
+                        .HasColumnType("integer")
+                        .HasColumnName("start_depth");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Team")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("team");
+
+                    b.HasKey("AccountId", "QueueIndex");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.HasIndex("GenerationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ordinary_expeditions_generation_id_number");
+
+                    b.ToTable("ordinary_expeditions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ordinary_expeditions_depth", "depth BETWEEN start_depth AND 10000");
+
+                            t.HasCheckConstraint("ck_ordinary_expeditions_descent_number", "descent_number >= 0");
+
+                            t.HasCheckConstraint("ck_ordinary_expeditions_duration", "duration_minutes > 0");
+
+                            t.HasCheckConstraint("ck_ordinary_expeditions_effective", "effective_minutes BETWEEN 1 AND duration_minutes");
+
+                            t.HasCheckConstraint("ck_ordinary_expeditions_elapsed", "minutes_elapsed BETWEEN 0 AND effective_minutes");
+
+                            t.HasCheckConstraint("ck_ordinary_expeditions_number", "number >= 0");
+
+                            t.HasCheckConstraint("ck_ordinary_expeditions_progress", "kills >= 0 AND embers >= 0");
+
+                            t.HasCheckConstraint("ck_ordinary_expeditions_start_depth", "start_depth BETWEEN 0 AND 10000");
+                        });
+                });
+
             modelBuilder.Entity("ErlikBorcu.Domain.Game.Generation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -191,6 +305,10 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
+
+                    b.Property<int>("DescentNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("descent_number");
 
                     b.Property<long>("Embers")
                         .HasColumnType("bigint")
@@ -203,6 +321,10 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                     b.Property<int?>("Ending")
                         .HasColumnType("integer")
                         .HasColumnName("ending");
+
+                    b.Property<long>("ExpeditionsStarted")
+                        .HasColumnType("bigint")
+                        .HasColumnName("expeditions_started");
 
                     b.Property<string>("HeirName")
                         .IsRequired()
@@ -274,9 +396,13 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_generations_closed", "(ended_at IS NULL) = (ending IS NULL)");
 
+                            t.HasCheckConstraint("ck_generations_descent_number", "descent_number >= 0");
+
                             t.HasCheckConstraint("ck_generations_embers", "embers >= 0");
 
                             t.HasCheckConstraint("ck_generations_ending", "ending BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_generations_expeditions_started", "expeditions_started >= 0");
 
                             t.HasCheckConstraint("ck_generations_letter_left", "letter_left BETWEEN 0 AND 1");
 
@@ -439,7 +565,7 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_heroes_class", "class BETWEEN 0 AND 3");
 
-                            t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 3");
+                            t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 4");
 
                             t.HasCheckConstraint("ck_heroes_trust", "trust BETWEEN 0 AND 5");
                         });
@@ -802,6 +928,28 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                     b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Expeditions.OrdinaryExpedition", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.DailyBudget", null)
+                        .WithOne()
+                        .HasForeignKey("ErlikBorcu.Domain.Game.Expeditions.OrdinaryExpedition", "AccountId", "QueueIndex")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -1,4 +1,6 @@
 using ErlikBorcu.Application.Auth;
+using ErlikBorcu.Application.Sync;
+using ErlikBorcu.Infrastructure.Content;
 using ErlikBorcu.Infrastructure.Health;
 using ErlikBorcu.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +15,7 @@ namespace ErlikBorcu.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
-    /// PostgreSQL (EF Core) ve Redis bağlantılarını, Application portlarının uygulamalarını ve sağlık kontrollerini kaydeder.
+    /// PostgreSQL (EF Core) ve Redis bağlantılarını, içerik paketini, Application portlarının uygulamalarını ve sağlık kontrollerini kaydeder.
     /// Gereken ayarlar: ConnectionStrings:Postgres ve ConnectionStrings:Redis.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -30,6 +32,9 @@ public static class DependencyInjection
             // hata yerine günlüğe yazılır.
             .ConfigureWarnings(w => w.Log(CoreEventId.ManyServiceProvidersCreatedWarning)));
         services.AddScoped<IAuthStore, AuthStore>();
+        services.AddScoped<IGameStore, GameStore>();
+        // İçerik paketi ilk kullanımda yüklenir; Api açılışta ister, dosya yoksa uygulama açılmaz.
+        services.AddSingleton(_ => ContentPackLoader.Load(configuration));
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redis));
 
         var timeout = TimeSpan.FromSeconds(5);

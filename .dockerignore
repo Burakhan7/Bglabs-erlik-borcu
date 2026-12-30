@@ -3,6 +3,8 @@
 !global.json
 !core
 !server
+# Sunucunun içerik paketi (istemciyle aynı dosya); client/'ın geri kalanı gönderilmez.
+!client/Assets/Resources/Content/content.json
 **/bin
 **/obj
 **/.env

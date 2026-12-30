@@ -281,7 +281,7 @@ public class CheckConstraintTests : IClassFixture<CheckConstraintTests.Seeded>
     [Theory]
     [InlineData("UPDATE heroes SET trust = 6", "ck_heroes_trust")]
     [InlineData("UPDATE heroes SET trust = -1", "ck_heroes_trust")]
-    [InlineData("UPDATE heroes SET status = 4", "ck_heroes_status")]
+    [InlineData("UPDATE heroes SET status = 5", "ck_heroes_status")]
     [InlineData("UPDATE karalik SET value = 101", "ck_karalik_value")]
     [InlineData("UPDATE karalik SET value = -1", "ck_karalik_value")]
     [InlineData("UPDATE karalik_log SET after = 101", "ck_karalik_log_after")]

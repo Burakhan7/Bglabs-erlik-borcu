@@ -1,4 +1,5 @@
 using ErlikBorcu.Application.Auth;
+using ErlikBorcu.Application.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -17,6 +18,7 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<AuthOptions>, AuthOptionsValidator>();
         services.AddOptions<AuthOptions>().BindConfiguration(AuthOptions.Section).ValidateOnStart();
         services.AddScoped<AuthService>();
+        services.AddScoped<SyncService>();
         return services;
     }
 }

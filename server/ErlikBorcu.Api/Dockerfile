@@ -15,6 +15,8 @@ COPY core/ErlikBorcu.Core/ core/ErlikBorcu.Core/
 # Core, determinizm paketini bu dosyadan gömer (F1-11); yalnızca o dosya, test projesinin geri kalanı değil.
 COPY core/ErlikBorcu.Core.Tests/TestData/item-pack.json core/ErlikBorcu.Core.Tests/TestData/
 COPY server/ server/
+# Sunucunun içerik paketi istemcininkiyle aynı dosyadır (Api.csproj bunu content/content.json olarak yayınlar).
+COPY client/Assets/Resources/Content/content.json client/Assets/Resources/Content/
 RUN dotnet publish server/ErlikBorcu.Api/ErlikBorcu.Api.csproj -c Release --no-restore -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0

@@ -1,7 +1,9 @@
 using System.Text.Json;
 using ErlikBorcu.Api.Auth;
+using ErlikBorcu.Api.Sync;
 using ErlikBorcu.Application;
 using ErlikBorcu.Application.Auth;
+using ErlikBorcu.Core.Content;
 using ErlikBorcu.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -32,6 +34,9 @@ var app = builder.Build();
 // İmza anahtarı yoksa, base64 değilse ya da 32 bayttan kısaysa uygulama burada durur (veritabanına dokunmadan).
 _ = app.Services.GetRequiredService<IOptions<AuthOptions>>().Value;
 
+// İçerik paketi (istemciyle aynı content.json) yoksa ya da bozuksa da burada durur.
+_ = app.Services.GetRequiredService<ContentPack>();
+
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
 {
     await app.Services.MigrateDatabaseAsync();
@@ -57,6 +62,7 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 });
 
 app.MapAuthEndpoints();
+app.MapSyncEndpoints();
 
 app.Run();
 

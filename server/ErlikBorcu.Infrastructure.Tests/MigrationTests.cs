@@ -28,11 +28,11 @@ public class MigrationModelTests
     }
 
     [Fact]
-    public void Migrations_AreInitialAuthThenGameDataModel()
+    public void Migrations_AreInitialAuthThenGameDataModelThenSyncState()
     {
         using var db = new ErlikDbContext(new DbContextOptionsBuilder<ErlikDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
 
-        Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel }, db.Database.GetMigrations());
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel, MigrationTests.SyncState }, db.Database.GetMigrations());
     }
 }
 
@@ -42,10 +42,12 @@ public class MigrationTests : DatabaseTest
 {
     public const string GameDataModel = "20261230142726_GameDataModel";
 
+    public const string SyncState = "20261230145327_SyncState";
+
     private static readonly string[] Tables =
     {
         "__EFMigrationsHistory", "account_resources", "accounts", "daily_budgets", "generation_stats", "generations", "graveyard",
-        "guest_credentials", "heroes", "items", "karalik", "karalik_log", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
+        "guest_credentials", "heroes", "items", "karalik", "karalik_log", "ordinary_expeditions", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
     };
 
     protected override bool Migrate => false;
@@ -56,7 +58,7 @@ public class MigrationTests : DatabaseTest
         await Database.MigrateAsync();
 
         Assert.Equal(Tables, await TablesAsync(Database));
-        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel },
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState },
             await Database.QueryAsync("SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY 1"));
     }
 
@@ -86,6 +88,26 @@ public class MigrationTests : DatabaseTest
         db.Set<ErlikBorcu.Domain.Game.Karalik>().Add(start.Karalik);
         db.GenerationStats.Add(start.Stats);
         await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task FromF202Schema_GivesEachAccountItsOwnRandomKolSeed()
+    {
+        await Database.MigrateAsync(GameDataModel);
+        var accounts = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
+        await Database.ExecuteAsync(string.Join("\n", accounts.Select(a => $"INSERT INTO accounts (id, created_at) VALUES ('{a}', now());")));
+
+        await Database.MigrateAsync();
+
+        var seeds = await Database.QueryAsync("SELECT kol_seed FROM accounts");
+        Assert.Equal(accounts.Length, seeds.Count);
+        Assert.Equal(seeds.Count, seeds.Distinct().Count());
+        Assert.DoesNotContain("0", seeds);
+        // Sütunda varsayılan kalmaz: kol_seed'siz hesap yazılamaz.
+        Assert.Equal(new[] { "∅" }, await Database.QueryAsync(
+            "SELECT column_default FROM information_schema.columns WHERE table_name = 'accounts' AND column_name = 'kol_seed'"));
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
+            Database.ExecuteAsync($"INSERT INTO accounts (id, created_at) VALUES ('{Guid.NewGuid()}', now())"));
     }
 
     [Fact]
