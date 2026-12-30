@@ -74,6 +74,12 @@ public sealed class Generation
 
     public DateTimeOffset? EndedAt { get; private set; }
 
+    /// <summary>Yeniden İniş sayısı (iniş_no): ilk iniş 0, her Yeniden İniş +1. descent_seed = H(gen, DESCENT, iniş_no).</summary>
+    public int DescentNumber { get; private set; }
+
+    /// <summary>Bu kuşakta başlatılan sıradan sefer sayısı; bir sonraki seferin sefer_id'si.</summary>
+    public long ExpeditionsStarted { get; private set; }
+
     /// <summary>Kor: Kara Örs'ün yakıtı. Kuşağa aittir (kanon: kuşak değişiminde geçmez).</summary>
     [RuleProtected]
     public long Embers { get; private set; }
@@ -102,6 +108,9 @@ public sealed class Generation
     public int YsoldeBurialsSinceArrival { get; private set; }
 
     public bool IsOpen => EndedAt == null;
+
+    /// <summary>Yeni seferin kimliği (sefer_id); sayaç bir artar.</summary>
+    internal long NextExpeditionNumber() => checked(ExpeditionsStarted++);
 
     [RuleProtected]
     internal void SetEmbers(long value) => Embers = value;

@@ -14,6 +14,14 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.34" />
   </ItemGroup>
 
+  <!--
+    Sunucu, istemcinin paketiyle aynı content.json'u kullanır (tek kaynak: CSV -> ContentBuilder -> Unity kopyası).
+    Yayında content/content.json olarak durur; Dockerfile bu dosyayı da derleme bağlamına alır.
+  -->
+  <ItemGroup>
+    <Content Include="..\..\client\Assets\Resources\Content\content.json" Link="content\content.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ErlikBorcu.Application\ErlikBorcu.Application.csproj" />
     <ProjectReference Include="..\ErlikBorcu.Infrastructure\ErlikBorcu.Infrastructure.csproj" />

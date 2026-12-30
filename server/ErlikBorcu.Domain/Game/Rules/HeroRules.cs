@@ -26,6 +26,13 @@ public static class HeroRules
         hero.SetStatus(HeroStatus.Alive);
     }
 
+    /// <summary>Derin seferde öldü; göm ya da erit kararı verilene kadar bekler (F2-04).</summary>
+    public static void Fall(Hero hero)
+    {
+        EnsureNotGone(hero);
+        hero.SetStatus(HeroStatus.Fallen);
+    }
+
     /// <summary>Ölen kahraman eritildi. Karalık (+4) ve Ysolde (−1) ayrıca Core'dan kaydedilir.</summary>
     public static void Melt(Hero hero, GenerationStats stats)
     {

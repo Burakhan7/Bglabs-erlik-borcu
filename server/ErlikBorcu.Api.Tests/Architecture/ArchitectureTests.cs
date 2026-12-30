@@ -79,6 +79,41 @@ public class ArchitectureTests
 
     /// <summary>[RuleProtected] özelliklerin setter'ı private; işaretli sınıfların public kurucusu ve public setter'ı yok.</summary>
     [Fact]
+    public void SyncResponse_CarriesNoDomainTypesSeedsOrNumbers()
+    {
+        // Yanıt ağacı yalnızca Application.Sync kayıtları ve basit değerlerden oluşur; Domain varlığı, Core tipi ya da
+        // seed/karalık sayısı adı taşıyan alan yoktur.
+        var seen = new HashSet<Type>();
+        var queue = new Queue<Type>(new[] { typeof(ErlikBorcu.Application.Sync.SyncResponse), typeof(ErlikBorcu.Application.Sync.SyncConflict) });
+        var simple = new[] { typeof(string), typeof(bool), typeof(int), typeof(long), typeof(Guid), typeof(DateTimeOffset) };
+        while (queue.TryDequeue(out var type))
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            if (simple.Contains(type) || !seen.Add(type))
+            {
+                continue;
+            }
+
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
+            {
+                queue.Enqueue(type.GetGenericArguments()[0]);
+                continue;
+            }
+
+            Assert.Equal("ErlikBorcu.Application.Sync", type.Namespace);
+            foreach (var property in type.GetProperties())
+            {
+                Assert.DoesNotMatch("(?i)seed|kol|leaf|yaprak|karalik(value|number)|blackening|instance", property.Name);
+                queue.Enqueue(property.PropertyType);
+            }
+        }
+
+        Assert.Contains(typeof(ErlikBorcu.Application.Sync.KaralikView), seen);
+        Assert.Equal(new[] { "Address", "Mirror", "Tier" },
+            typeof(ErlikBorcu.Application.Sync.KaralikView).GetProperties().Select(p => p.Name).Order());
+    }
+
+    [Fact]
     public void ProtectedFields_HaveNoPublicWriters()
     {
         var problems = new List<string>();

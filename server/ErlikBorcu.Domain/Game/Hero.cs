@@ -13,6 +13,9 @@ public enum HeroStatus
     Buried = 2,
 
     Melted = 3,
+
+    /// <summary>Derin seferde öldü; göm ya da erit kararı bekliyor (Core: PendingDeathDecision). Hiçbir sefere konamaz.</summary>
+    Fallen = 4,
 }
 
 /// <summary>
@@ -66,6 +69,8 @@ public sealed class Hero
     public DateTimeOffset CreatedAt { get; private set; }
 
     public bool IsGone => Status is HeroStatus.Buried or HeroStatus.Melted;
+
+    public bool AwaitsDeathDecision => Status == HeroStatus.Fallen;
 
     [RuleProtected]
     internal void SetTrust(int value) => Trust = value;

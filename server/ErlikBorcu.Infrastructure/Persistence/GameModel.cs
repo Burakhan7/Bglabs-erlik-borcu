@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using ErlikBorcu.Domain.Accounts;
 using ErlikBorcu.Domain.Game;
+using ErlikBorcu.Domain.Game.Expeditions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -17,7 +18,13 @@ internal static class GameModel
 {
     public static void Configure(ModelBuilder model)
     {
-        model.Entity<Account>(e => e.Property(a => a.StateVersion).HasColumnName("state_version").IsConcurrencyToken());
+        model.Entity<Account>(e =>
+        {
+            e.Property(a => a.StateVersion).HasColumnName("state_version").IsConcurrencyToken();
+            // kol_seed (F2-03): seed ağacının kökü; yalnızca sunucuda.
+            e.Property(a => a.KolSeedStored).HasColumnName("kol_seed");
+            e.Property(a => a.LastSyncedAt).HasColumnName("last_synced_at");
+        });
 
         model.Entity<Generation>(e =>
         {
@@ -33,6 +40,8 @@ internal static class GameModel
                 t.HasCheckConstraint("ck_generations_ending", "ending BETWEEN 0 AND 3");
                 t.HasCheckConstraint("ck_generations_letter_left", "letter_left BETWEEN 0 AND 1");
                 t.HasCheckConstraint("ck_generations_closed", "(ended_at IS NULL) = (ending IS NULL)");
+                t.HasCheckConstraint("ck_generations_descent_number", "descent_number >= 0");
+                t.HasCheckConstraint("ck_generations_expeditions_started", "expeditions_started >= 0");
             });
             e.HasKey(g => g.Id);
             e.Property(g => g.Id).ValueGeneratedNever();
@@ -93,7 +102,7 @@ internal static class GameModel
             e.ToTable("heroes", t =>
             {
                 t.HasCheckConstraint("ck_heroes_trust", "trust BETWEEN 0 AND 5");
-                t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 3");
+                t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 4");
                 t.HasCheckConstraint("ck_heroes_class", "class BETWEEN 0 AND 3");
             });
             e.HasKey(h => h.Id);
@@ -204,6 +213,28 @@ internal static class GameModel
             e.HasOne<Account>().WithMany().HasForeignKey(b => b.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        model.Entity<OrdinaryExpedition>(e =>
+        {
+            e.ToTable("ordinary_expeditions", t =>
+            {
+                t.HasCheckConstraint("ck_ordinary_expeditions_number", "number >= 0");
+                t.HasCheckConstraint("ck_ordinary_expeditions_descent_number", "descent_number >= 0");
+                t.HasCheckConstraint("ck_ordinary_expeditions_duration", "duration_minutes > 0");
+                t.HasCheckConstraint("ck_ordinary_expeditions_effective", "effective_minutes BETWEEN 1 AND duration_minutes");
+                t.HasCheckConstraint("ck_ordinary_expeditions_elapsed", "minutes_elapsed BETWEEN 0 AND effective_minutes");
+                t.HasCheckConstraint("ck_ordinary_expeditions_start_depth", "start_depth BETWEEN 0 AND 10000");
+                t.HasCheckConstraint("ck_ordinary_expeditions_depth", "depth BETWEEN start_depth AND 10000");
+                t.HasCheckConstraint("ck_ordinary_expeditions_progress", "kills >= 0 AND embers >= 0");
+            });
+            e.HasKey(x => new { x.AccountId, x.QueueIndex });
+            e.Property(x => x.LayerId).HasMaxLength(64);
+            e.Property(x => x.Team).HasColumnType("jsonb").HasConversion(JsonColumn<IReadOnlyList<MemberSnapshot>>.Converter, JsonColumn<IReadOnlyList<MemberSnapshot>>.Comparer);
+            e.Property(x => x.Loot).HasColumnType("jsonb").HasConversion(JsonColumn<IReadOnlyList<ItemSnapshot>>.Converter, JsonColumn<IReadOnlyList<ItemSnapshot>>.Comparer);
+            e.HasIndex(x => new { x.GenerationId, x.Number }).IsUnique().HasDatabaseName("ux_ordinary_expeditions_generation_id_number");
+            e.HasOne<DailyBudget>().WithOne().HasForeignKey<OrdinaryExpedition>(x => new { x.AccountId, x.QueueIndex }).OnDelete(DeleteBehavior.Cascade);
+            OwnedByGeneration(e);
+        });
+
         SnakeCaseColumns(model);
     }
 
@@ -269,4 +300,18 @@ internal static class AffixJson
         (JsonSerializer.Deserialize<Row[]>(json, Options) ?? Array.Empty<Row>()).Select(r => new ItemAffix(r.Affix, r.Value)).ToArray();
 
     public static int Hash(IReadOnlyList<ItemAffix> affixes) => affixes.Aggregate(0, (h, a) => HashCode.Combine(h, a));
+}
+
+/// <summary>Anlık görüntü sütunları (sefer takımı, ganimet): System.Text.Json, snake_case.</summary>
+internal static class JsonColumn<T>
+    where T : class
+{
+    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
+    public static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<T, string> Converter =
+        new(v => JsonSerializer.Serialize(v, Options), v => JsonSerializer.Deserialize<T>(v, Options)!);
+
+    public static readonly ValueComparer<T> Comparer =
+        new((a, b) => JsonSerializer.Serialize(a, Options) == JsonSerializer.Serialize(b, Options),
+            v => JsonSerializer.Serialize(v, Options).GetHashCode(), v => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(v, Options), Options)!);
 }

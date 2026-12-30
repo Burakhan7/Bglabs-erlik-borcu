@@ -122,22 +122,23 @@ Migration eklemek: `dotnet ef migrations add Ad --project server/ErlikBorcu.Infr
 ## Veri modeli (server/)
 
 Kurgu İncili › Teknik notlar'daki tablolar (F2-02). Varlıklar `ErlikBorcu.Domain.Game`'de, EF Core eşlemesi
-`Infrastructure/Persistence/GameModel.cs`'te. Migration'lar: `InitialAuth` (F2-01), `GameDataModel` (F2-02).
+`Infrastructure/Persistence/GameModel.cs`'te. Migration'lar: `InitialAuth` (F2-01), `GameDataModel` (F2-02), `SyncState` (F2-03).
 
 | Tablo | Bağlı olduğu | Tutar |
 |---|---|---|
-| `accounts` | | + `state_version`: hesabın durum sürümü, EF Core eşzamanlılık belirteci |
+| `accounts` | | + `state_version`: hesabın durum sürümü, EF Core eşzamanlılık belirteci; `kol_seed` (yalnızca sunucu), `last_synced_at` |
 | `account_resources` | hesap | Yol Tütsüsü bakiyesi, süreli ve kalıcı Kuyu Kandili |
 | `daily_budgets` | hesap | kuyruk başına günlük yol bütçesi (oyun günü, kullanılan dakika, son işleme, son dönüş) |
 | `world_flags` | hesap | hikâye ve dünya bayrakları (anahtar → değer) |
 | `tamu_lords` | hesap | kat 1-9, efendi türü (yazılı, oyuncu verisi, gölge), kaynak kuşak; kat başına bir efendi |
-| `generations` | hesap | kuşak no, mirasçı adı, başlangıç Karalığı, son, mektup, Yadigâr; kor, can özü, Ak Kam güveni |
+| `generations` | hesap | kuşak no, mirasçı adı, başlangıç Karalığı, son, mektup, Yadigâr; kor, can özü, Ak Kam güveni; iniş no, başlatılan sefer sayısı |
 | `karalik`, `karalik_log` | kuşak | 0-100 değer; günlük: olay, konu, delta, önce, sonra |
 | `generation_stats` | kuşak | reroll, eritilen ve gömülen kahraman, yalan, pazarlık |
-| `heroes` | kuşak | sınıf, hikâyeli mi, güven 0-5, durum (yaşıyor, yaralı, gömüldü, eritildi) |
+| `heroes` | kuşak | sınıf, hikâyeli mi, güven 0-5, durum (yaşıyor, yaralı, gömüldü, eritildi, düştü: göm/erit kararı bekliyor) |
 | `graveyard` | kuşak | gömülen kahraman, öldüğü kat, anı bonusu, adandığı Karakız |
 | `story_choices` | kuşak | `kat3`, `kat6`, `kat8`, `final`; (kuşak, seçim) benzersiz |
 | `items` | kuşak | `ItemInstance`: nadirlik, affixler (jsonb), iz, set, Heirloom, reroll sayacı, kuşanan kahraman |
+| `ordinary_expeditions` | kuşak, kuyruk | süren sıradan sefer: plan anlık görüntüsü (kat, süre, takım ve kuşamı jsonb), ilerleme (dakika, öldürme, kor, derinlik, ganimet jsonb) |
 
 - **Kısıtlar veritabanında da durur:** güven, Ak Kam güveni ve kat aralıkları, Karalık 0-100, negatif olmayan
   bakiyeler. Ayrıca hesabın tek açık kuşağı, (kuşak, seçim) benzersizliği ve bir kahramanın tek mezarı da
@@ -158,6 +159,60 @@ Kurgu İncili › Teknik notlar'daki tablolar (F2-02). Varlıklar `ErlikBorcu.Do
 - PostgreSQL'li testler `server/ErlikBorcu.Infrastructure.Tests`'te (`Category=Docker`, `ERLIK_TEST_POSTGRES`).
   Kapsam: iki migration yolu (boştan ve F2-01 şemasından) aynı şemayı vermeli; ayrıca her tabloya yazıp okuma,
   kısıt ihlalleri, `state_version` çakışması ve Kuşak Değişimi.
+
+## Senkron: POST /sync (server/)
+
+Sunucu karar verir: istemci yalnızca bildiği `state_version`'ı gönderir, zaman göndermez. Sunucu son işlenen andan
+şimdiye kadar geçen süreyi kendi saatiyle (`TimeProvider`) bulur. Bu süre Core'da işlenir
+(`ExpeditionQueue.Visit`): 12 saatlik çevrimdışı sınır (Kuyu Kandiliyle 24), kuyruk başına 1.440 dakikalık günlük
+bütçe ve 01:00 UTC gün dönümü. Bütün akış `GameState.Sync` (Domain) → `SyncService` (Application) → `/sync` (Api)
+zincirindedir.
+
+```http
+POST /sync
+Authorization: Bearer <JWT>
+{ "state_version": 3 }
+```
+
+| Yanıt | Gövde |
+|---|---|
+| 200 | oyun özeti + yeni `state_version` (aşağıda) |
+| 409 | `{ "state_version": 4 }`: sürüm tutmadı, hiçbir şey yazılmadı |
+| 400 | `{ "error": "state_version_required" }` |
+| 401 | JWT yok ya da süresi dolmuş |
+
+200 gövdesi (`Application/Sync/SyncContracts.cs`):
+
+- **Kök alanlar:** `state_version`, `server_time`, `content_version`, `game_day`, `next_day_starts_at`.
+- **`generation`:** `number`, `heir_name`, `embers`, `descent`.
+- **`karalik`:** yalnızca `tier` (`er`, `erlik`, `master`, `abyss`), `address` (Karga'nın hitabı) ve `mirror`
+  (aynadaki yüz). Sayı gitmez.
+- **`well_lamp`:** `active`, `permanent`, `until`, `offline_cap_minutes`.
+- **`queues[]`:** `index`, `budget_remaining_minutes`, `minutes_processed` ve `expedition`.
+  - `expedition` boş olabilir. Alanları: `layer`, `team`, `duration_minutes`, `minutes_elapsed`, `finished`,
+    `defeated`, `depth`, `kills`, `embers` ve `loot[]`.
+  - `loot[]` öğeleri: `item`, `slot`, `rarity`, `affixes[]` (her biri `affix` ve `value`), `set`.
+- **`locks`:** `pending_death_decision`, `pending_deaths`, `locked_actions`.
+
+- **İlk sync** oyunu açar: ilk kuşak (mirasçı adı "Er"), karalik satırı ve ilk sıradan kuyruk.
+- **kol_seed** `accounts.kol_seed`'dedir. Hesap açılırken Domain'de CSPRNG ile üretilir. Var olan hesapları
+  migration PostgreSQL'in `gen_random_uuid()`'iyle doldurur. Seed ağacının köküdür ve hiçbir yanıtta yoktur.
+  Seed yaprakları ve RNG'den doğrudan gelen değerler de yanıtta yoktur (eşya `instance_id`; istemci ganimeti
+  listedeki sırasıyla anar).
+- **Bölünme kuralı:** seferin her dakikası `sefer_seed → MINUTE → dakika_no` yaprağından türer. Aynı süre tek
+  sync'te ya da birçok küçük sync'te işlense de sonuç aynıdır (`GameStateSyncTests`, `SyncApiTests`).
+  Çevrimdışı sınır her sync'te yeniden başlar: 20 saatlik tek bir boşluk 12 saat sayılır, saatlik sync'ler hepsini
+  sayar.
+- **Eşzamanlılık:** oturum bir işlemdir ve hesap satırını `SELECT … FOR UPDATE` ile kilitler. Aynı hesap için
+  ikinci istek bekler, sonra güncel sürümü görür ve 409 alır. `state_version` ayrıca EF eşzamanlılık belirtecidir.
+- **Bekleyen karar kilidi:** düşmüş bir kahraman (`HeroStatus.Fallen`) varken süre yine işlenir. Kilitli eylem
+  (`start_deep`) `locks`'ta görünür.
+- **İçerik paketi:** sunucu istemcinin `client/Assets/Resources/Content/content.json`'unu kullanır. Api bunu
+  `content/content.json` olarak yayınlar; yolu `Content:PackPath` ayarıyla değiştirebilirsin. Paket yoksa uygulama
+  açılmaz.
+- **Core köprüsü:** Core'da saklanan kuyruğu geri kuran genel bir API yok. `Domain/Game/Expeditions/CoreState.cs`
+  kuyruğun özel kurucusunu yansımayla çağırır. Bunu `QueueRestore_MatchesCore` testi Core'un kendisiyle
+  karşılaştırır.
 
 ## İçerik paketi
 
