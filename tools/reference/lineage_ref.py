@@ -65,7 +65,7 @@ class Blackening:
 
 # (olay, konu) ya da ("NextGeneration", mektup)
 BLACKENING = (
-    [("LieToHero", "hero_0001"), ("LieToHero", "hero_0001"), ("ExcessiveReroll", "item_0005"), ("ExcessiveReroll", "item_0005"),
+    [("LieToHero", "hero_0001"), ("LieToHero", "hero_0001"), ("ExcessiveReroll", "0000000000000005"), ("ExcessiveReroll", "0000000000000005"),
      ("FullAncestorSet", "set_0001"), ("FullAncestorSet", "set_0001"), ("MeltFallenHero", "hero_0002"),
      ("BuryFallenHero", "hero_0002"), ("Floor3Sacrifice", ""), ("Floor3Refusal", ""), ("Floor6Bargain", ""),
      ("MeltFallenHero", "hero_0003"), ("RememberTheName", "kat_0001"), ("WriteTheName", "kat_0001"),
@@ -75,7 +75,7 @@ BLACKENING = (
     + [("LieToHero", "hero_0001")] * 8
     + [("NextGeneration", "TellTheTruth"), ("RememberTheName", "kat_0001"), ("RememberTheName", "kat_0001"),
        ("WriteTheName", "kat_0002"), ("RememberTheName", "kat_0002"), ("BuryFallenHero", "hero_0002"),
-       ("FullAncestorSet", "set_0001"), ("ExcessiveReroll", "item_0005"), ("BuryFallenHero", "hero_0009"),
+       ("FullAncestorSet", "set_0001"), ("ExcessiveReroll", "0000000000000005"), ("BuryFallenHero", "hero_0009"),
        ("Floor3Refusal", ""), ("BlackMaidenStoryCompleted", "kat_0002"), ("Floor3Sacrifice", ""),
        ("NextGeneration", "PayTheDebt"), ("RememberTheName", "kat_0002"), ("RememberTheName", "kat_0001")]
 )

@@ -37,6 +37,14 @@ public enum GameActionError
     NothingToCollect,
     NotFinished,
     NotFallen,
+
+    // ---- Envanter (F2-05) ----
+    UnknownItem,
+    WrongSlot,
+    ItemEquipped,
+    NotEquipped,
+    CannotReroll,
+    NotEnoughEmbers,
 }
 
 public enum CollectKind
@@ -112,7 +120,7 @@ public sealed class GameRecords
 /// <c>Domain.Game.Rules</c> yazar. Her eylem önce geçen süreyi işler. Yeni satırlar <see cref="Added"/>'da, silinenler
 /// <see cref="Removed"/>'dadır.
 /// </summary>
-public sealed class GameState
+public sealed partial class GameState
 {
     /// <summary>Yer tutucu: bir seferdeki en fazla kahraman (kanonda sayı yok; dört sınıf).</summary>
     public const int MaxTeamSize = 4;

@@ -64,6 +64,7 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 app.MapAuthEndpoints();
 app.MapSyncEndpoints();
 app.MapExpeditionEndpoints();
+app.MapInventoryEndpoints();
 
 app.Run();
 

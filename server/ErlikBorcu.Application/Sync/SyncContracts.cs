@@ -21,6 +21,12 @@ public sealed record CollectRequest(long? StateVersion, Guid? RequestId, string?
 /// <summary>Ölüm kararı: "bury" ya da "melt".</summary>
 public sealed record DeathDecisionRequest(long? StateVersion, Guid? RequestId, Guid? HeroId, string? Decision);
 
+/// <summary>Kuşan: eşya (opak kimlik), kahraman ve yuva ("weapon", "armor", "ring").</summary>
+public sealed record EquipRequest(long? StateVersion, Guid? RequestId, Guid? ItemId, Guid? HeroId, string? Slot);
+
+/// <summary>Çıkar, erit ve reroll: tek eşya (opak kimlik).</summary>
+public sealed record ItemRequest(long? StateVersion, Guid? RequestId, Guid? ItemId);
+
 public sealed record SyncResponse(
     long StateVersion,
     DateTimeOffset ServerTime,
@@ -35,7 +41,8 @@ public sealed record SyncResponse(
     IReadOnlyList<QueueView> Queues,
     DeepView? Deep,
     LocksView Locks,
-    CollectedView? Collected);
+    CollectedView? Collected,
+    AnvilView? Anvil);
 
 /// <summary><c>ember_multiplier</c>: yeni seferin kor çarpanı, ham Fixed (1.0 = 1_000_000).</summary>
 public sealed record GenerationView(int Number, string HeirName, long Embers, int Descent, long EmberMultiplier);
@@ -97,3 +104,9 @@ public sealed record HeroReturnView(Guid Hero, string Status);
 
 /// <summary>Hata: kod ve güncel state_version (reddedilen eylem hiçbir şey yazmaz). <c>hero</c>: çakışan kahraman.</summary>
 public sealed record ActionError(string Error, long StateVersion, Guid? Hero = null);
+
+/// <summary>
+/// Kara Örs'ün sonucu (yalnızca erit ve reroll yanıtında): <c>action</c> "melt" ya da "reroll", eşyanın opak kimliği,
+/// kazanılan kor (eritme), ödenen bedel (reroll) ve reroll'da eşyanın yeni hali.
+/// </summary>
+public sealed record AnvilView(string Action, Guid Item, long EmbersGained, long EmbersSpent, ItemView? Result);

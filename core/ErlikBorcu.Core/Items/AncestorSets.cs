@@ -28,6 +28,42 @@ namespace ErlikBorcu.Core.Items
 
         /// <summary>Parçalar, kimliğe göre sıralı. İçerikte henüz parçası olmayan sette boş.</summary>
         public IReadOnlyList<Item> Pieces { get; }
+
+        /// <summary>
+        /// Bir kahramanın kuşamı bu setin bütün parçalarını taşıyor mu (Kurgu İncili, Karalık tablosu: "Bir atanın tam
+        /// setini giymek"). Parçası olmayan set giyilmiş sayılmaz. Kuşam bir kahramanındır (yuva başına bir eşya).
+        /// </summary>
+        public bool IsWornBy(IEnumerable<ItemInstance> equipment)
+        {
+            if (equipment == null)
+            {
+                throw new ArgumentNullException(nameof(equipment));
+            }
+
+            if (Pieces.Count == 0)
+            {
+                return false;
+            }
+
+            var worn = new HashSet<ItemId>();
+            foreach (var item in equipment)
+            {
+                if (item != null && item.BaseItem != null && item.SetId.HasValue && item.SetId.Value.Equals(Id))
+                {
+                    worn.Add(item.BaseItem.Id);
+                }
+            }
+
+            foreach (var piece in Pieces)
+            {
+                if (!worn.Contains(piece.Id))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     /// <summary>İçerik paketindeki Ata setleri.</summary>
@@ -110,6 +146,27 @@ namespace ErlikBorcu.Core.Items
         }
 
         public bool TryGetSet(SetId id, out AncestorSet set) => _sets.TryGetValue(id, out set!);
+
+        /// <summary>Kuşamın tamamını taşıdığı setler, kimliğe göre sıralı (<see cref="AncestorSet.IsWornBy"/>).</summary>
+        public IReadOnlyList<AncestorSet> WornBy(IEnumerable<ItemInstance> equipment)
+        {
+            if (equipment == null)
+            {
+                throw new ArgumentNullException(nameof(equipment));
+            }
+
+            var items = new List<ItemInstance>(equipment);
+            var worn = new List<AncestorSet>();
+            foreach (var set in Sets)
+            {
+                if (set.IsWornBy(items))
+                {
+                    worn.Add(set);
+                }
+            }
+
+            return worn.AsReadOnly();
+        }
 
         /// <summary>Katın atasının seti.</summary>
         public AncestorSet ForLayer(Layer layer) => GetSet(layer.Boss.SetId);

@@ -1,7 +1,7 @@
 1|LieToHero:hero_0001|Applied|20|22|Er
 1|LieToHero:hero_0001|Applied|22|24|Er
-1|ExcessiveReroll:item_0005|Applied|24|25|Er
-1|ExcessiveReroll:item_0005|AlreadyApplied|25|25|Er
+1|ExcessiveReroll:0000000000000005|Applied|24|25|Er
+1|ExcessiveReroll:0000000000000005|AlreadyApplied|25|25|Er
 1|FullAncestorSet:set_0001|Applied|25|30|Erlik
 1|FullAncestorSet:set_0001|AlreadyApplied|30|30|Erlik
 1|MeltFallenHero:hero_0002|Applied|30|34|Erlik
@@ -38,7 +38,7 @@
 2|RememberTheName:kat_0002|NotAvailable|6|6|Er
 2|BuryFallenHero:hero_0002|AlreadyApplied|6|6|Er
 2|FullAncestorSet:set_0001|Applied|6|11|Er
-2|ExcessiveReroll:item_0005|AlreadyApplied|11|11|Er
+2|ExcessiveReroll:0000000000000005|AlreadyApplied|11|11|Er
 2|BuryFallenHero:hero_0009|Applied|11|8|Er
 2|Floor3Refusal|Applied|8|0|Er
 2|BlackMaidenStoryCompleted:kat_0002|AlreadyApplied|0|0|Er

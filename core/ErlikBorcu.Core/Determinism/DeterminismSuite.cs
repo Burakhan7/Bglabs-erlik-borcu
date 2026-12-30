@@ -384,7 +384,7 @@ namespace ErlikBorcu.Core.Determinism
                 BlackeningEvent.MeltFallenHero => BlackeningOccurrence.MeltFallenHero(new HeroId("hero_" + n)),
                 BlackeningEvent.BuryFallenHero => BlackeningOccurrence.BuryFallenHero(new HeroId("hero_" + n)),
                 BlackeningEvent.LieToHero => BlackeningOccurrence.LieToHero(new HeroId("hero_" + n)),
-                BlackeningEvent.ExcessiveReroll => BlackeningOccurrence.ExcessiveReroll(new ItemId("item_" + n)),
+                BlackeningEvent.ExcessiveReroll => BlackeningOccurrence.ExcessiveReroll(new ItemInstanceId((ulong)subject)),
                 BlackeningEvent.FullAncestorSet => BlackeningOccurrence.FullAncestorSet(new SetId("set_" + n)),
                 BlackeningEvent.Floor3Sacrifice => BlackeningOccurrence.Floor3Sacrifice,
                 BlackeningEvent.Floor3Refusal => BlackeningOccurrence.Floor3Refusal,

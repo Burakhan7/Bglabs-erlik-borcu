@@ -1,4 +1,5 @@
 using ErlikBorcu.Core.Content;
+using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Lineage;
 
 namespace ErlikBorcu.Domain.Game;
@@ -52,7 +53,7 @@ internal static class BlackeningHistory
         BlackeningEvent.MeltFallenHero => BlackeningOccurrence.MeltFallenHero(new HeroId(subject)),
         BlackeningEvent.BuryFallenHero => BlackeningOccurrence.BuryFallenHero(new HeroId(subject)),
         BlackeningEvent.LieToHero => BlackeningOccurrence.LieToHero(new HeroId(subject)),
-        BlackeningEvent.ExcessiveReroll => BlackeningOccurrence.ExcessiveReroll(new ItemId(subject)),
+        BlackeningEvent.ExcessiveReroll => BlackeningOccurrence.ExcessiveReroll(new ItemInstanceId(Convert.ToUInt64(subject, 16))),
         BlackeningEvent.FullAncestorSet => BlackeningOccurrence.FullAncestorSet(new SetId(subject)),
         BlackeningEvent.Floor3Sacrifice => BlackeningOccurrence.Floor3Sacrifice,
         BlackeningEvent.Floor3Refusal => BlackeningOccurrence.Floor3Refusal,

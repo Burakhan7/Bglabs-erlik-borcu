@@ -2,6 +2,7 @@ using System.Reflection;
 using ErlikBorcu.Core.Combat;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Expeditions;
+using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Lineage;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Random;
@@ -17,7 +18,7 @@ public class LineageTests
         BlackeningEvent.MeltFallenHero => BlackeningOccurrence.MeltFallenHero(new HeroId(subject)),
         BlackeningEvent.BuryFallenHero => BlackeningOccurrence.BuryFallenHero(new HeroId(subject)),
         BlackeningEvent.LieToHero => BlackeningOccurrence.LieToHero(new HeroId(subject)),
-        BlackeningEvent.ExcessiveReroll => BlackeningOccurrence.ExcessiveReroll(new ItemId(subject)),
+        BlackeningEvent.ExcessiveReroll => BlackeningOccurrence.ExcessiveReroll(new ItemInstanceId(Convert.ToUInt64(subject, 16))),
         BlackeningEvent.FullAncestorSet => BlackeningOccurrence.FullAncestorSet(new SetId(subject)),
         BlackeningEvent.Floor3Sacrifice => BlackeningOccurrence.Floor3Sacrifice,
         BlackeningEvent.Floor3Refusal => BlackeningOccurrence.Floor3Refusal,
@@ -31,7 +32,7 @@ public class LineageTests
     private static BlackeningOccurrence Sample(BlackeningEvent kind) => Occurrence(kind, kind switch
     {
         BlackeningEvent.MeltFallenHero or BlackeningEvent.BuryFallenHero or BlackeningEvent.LieToHero => "hero_0001",
-        BlackeningEvent.ExcessiveReroll => "item_0001",
+        BlackeningEvent.ExcessiveReroll => "0000000000000001",
         BlackeningEvent.FullAncestorSet => "set_0001",
         _ => "kat_0001",
     });
@@ -53,7 +54,7 @@ public class LineageTests
         // Karalık: üç kuşak.
         var script = new List<(string Kind, string Subject)>
         {
-            ("LieToHero", "hero_0001"), ("LieToHero", "hero_0001"), ("ExcessiveReroll", "item_0005"), ("ExcessiveReroll", "item_0005"),
+            ("LieToHero", "hero_0001"), ("LieToHero", "hero_0001"), ("ExcessiveReroll", "0000000000000005"), ("ExcessiveReroll", "0000000000000005"),
             ("FullAncestorSet", "set_0001"), ("FullAncestorSet", "set_0001"), ("MeltFallenHero", "hero_0002"),
             ("BuryFallenHero", "hero_0002"), ("Floor3Sacrifice", ""), ("Floor3Refusal", ""), ("Floor6Bargain", ""),
             ("MeltFallenHero", "hero_0003"), ("RememberTheName", "kat_0001"), ("WriteTheName", "kat_0001"),
@@ -66,7 +67,7 @@ public class LineageTests
         {
             ("NextGeneration", "TellTheTruth"), ("RememberTheName", "kat_0001"), ("RememberTheName", "kat_0001"),
             ("WriteTheName", "kat_0002"), ("RememberTheName", "kat_0002"), ("BuryFallenHero", "hero_0002"),
-            ("FullAncestorSet", "set_0001"), ("ExcessiveReroll", "item_0005"), ("BuryFallenHero", "hero_0009"),
+            ("FullAncestorSet", "set_0001"), ("ExcessiveReroll", "0000000000000005"), ("BuryFallenHero", "hero_0009"),
             ("Floor3Refusal", ""), ("BlackMaidenStoryCompleted", "kat_0002"), ("Floor3Sacrifice", ""),
             ("NextGeneration", "PayTheDebt"), ("RememberTheName", "kat_0002"), ("RememberTheName", "kat_0001"),
         });
@@ -197,15 +198,32 @@ public class LineageTests
     }
 
     [Fact]
+    public void ExcessiveReroll_IsPerItem_NotPerBaseItem()
+    {
+        // Aynı taban eşyadan iki ayrı eşya: her biri kendi 21. reroll'unda +1 alır.
+        var drops = Enumerable.Range(0, 200).Select(m => ExpeditionTests.Drop(0, (ulong)m)).ToArray();
+        var pair = drops.Where(d => d.BaseItem != null).GroupBy(d => d.BaseItem!.Id).First(g => g.Count() > 1).Take(2).ToArray();
+        var (first, second) = (pair[0], pair[1]);
+        Assert.Equal(first.BaseItem!.Id, second.BaseItem!.Id);
+        Assert.NotEqual(first.Id, second.Id);
+        var b = Blackening.FirstGeneration();
+        b = Apply(b, BlackeningOccurrence.ExcessiveReroll(first.Id), BlackeningOutcome.Applied);
+        b = Apply(b, BlackeningOccurrence.ExcessiveReroll(first.Id), BlackeningOutcome.AlreadyApplied);
+        b = Apply(b, BlackeningOccurrence.ExcessiveReroll(second.Id), BlackeningOutcome.Applied);
+        Assert.Equal(22, b.Value);
+        Assert.Equal(first.Id.ToString(), b.Log[0].Occurrence.Subject);
+    }
+
+    [Fact]
     public void OnceRules_GiveZeroDeltaTheSecondTime()
     {
         var hero = new HeroId("hero_0007");
-        var item = new ItemId("item_0003");
+        var item = new ItemInstanceId(3);
         var set = new SetId("set_0002");
         var b = Blackening.FirstGeneration();
         b = Apply(b, BlackeningOccurrence.ExcessiveReroll(item), BlackeningOutcome.Applied);
         b = Apply(b, BlackeningOccurrence.ExcessiveReroll(item), BlackeningOutcome.AlreadyApplied);
-        b = Apply(b, BlackeningOccurrence.ExcessiveReroll(new ItemId("item_0004")), BlackeningOutcome.Applied); // başka eşya
+        b = Apply(b, BlackeningOccurrence.ExcessiveReroll(new ItemInstanceId(4)), BlackeningOutcome.Applied); // başka eşya
         b = Apply(b, BlackeningOccurrence.FullAncestorSet(set), BlackeningOutcome.Applied);
         b = Apply(b, BlackeningOccurrence.FullAncestorSet(set), BlackeningOutcome.AlreadyApplied);  // çıkarıp yeniden giymek
         b = Apply(b, BlackeningOccurrence.BuryFallenHero(hero), BlackeningOutcome.Applied);
