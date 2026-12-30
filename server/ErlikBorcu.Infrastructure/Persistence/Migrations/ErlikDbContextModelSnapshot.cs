@@ -32,6 +32,11 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<long>("StateVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("state_version");
+
                     b.HasKey("Id");
 
                     b.ToTable("accounts", (string)null);
@@ -115,6 +120,656 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                     b.ToTable("refresh_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.AccountResources", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("IncenseBalance")
+                        .HasColumnType("integer")
+                        .HasColumnName("incense_balance");
+
+                    b.Property<bool>("WellLampPermanent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("well_lamp_permanent");
+
+                    b.Property<DateTimeOffset?>("WellLampUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("well_lamp_until");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("account_resources", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_account_resources_incense", "incense_balance >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.DailyBudget", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("QueueIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("queue_index");
+
+                    b.Property<long>("GameDay")
+                        .HasColumnType("bigint")
+                        .HasColumnName("game_day");
+
+                    b.Property<long>("LastTickMinute")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_tick_minute");
+
+                    b.Property<long>("LastVisitMinute")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_visit_minute");
+
+                    b.Property<long>("UsedMinutes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("used_minutes");
+
+                    b.HasKey("AccountId", "QueueIndex");
+
+                    b.ToTable("daily_budgets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_daily_budgets_queue_index", "queue_index >= 0");
+
+                            t.HasCheckConstraint("ck_daily_budgets_used_minutes", "used_minutes BETWEEN 0 AND 1440");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Generation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<long>("Embers")
+                        .HasColumnType("bigint")
+                        .HasColumnName("embers");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<int?>("Ending")
+                        .HasColumnType("integer")
+                        .HasColumnName("ending");
+
+                    b.Property<string>("HeirName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("heir_name");
+
+                    b.Property<Guid?>("HeirloomItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("heirloom_item_id");
+
+                    b.Property<int?>("LetterLeft")
+                        .HasColumnType("integer")
+                        .HasColumnName("letter_left");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<long>("SoulEssence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("soul_essence");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<int>("StartingBlackening")
+                        .HasColumnType("integer")
+                        .HasColumnName("starting_blackening");
+
+                    b.Property<int>("YsoldeAnswers")
+                        .HasColumnType("integer")
+                        .HasColumnName("ysolde_answers");
+
+                    b.Property<bool>("YsoldeArrived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ysolde_arrived");
+
+                    b.Property<int>("YsoldeBurialsSinceArrival")
+                        .HasColumnType("integer")
+                        .HasColumnName("ysolde_burials_since_arrival");
+
+                    b.Property<bool>("YsoldeFloor7Decided")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ysolde_floor7_decided");
+
+                    b.Property<int>("YsoldeTrust")
+                        .HasColumnType("integer")
+                        .HasColumnName("ysolde_trust");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("AccountId", "Id")
+                        .HasName("ak_generations_account_id_id");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_generations_open")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("HeirloomItemId");
+
+                    b.HasIndex("AccountId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_generations_account_id_number");
+
+                    b.ToTable("generations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_generations_closed", "(ended_at IS NULL) = (ending IS NULL)");
+
+                            t.HasCheckConstraint("ck_generations_embers", "embers >= 0");
+
+                            t.HasCheckConstraint("ck_generations_ending", "ending BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_generations_letter_left", "letter_left BETWEEN 0 AND 1");
+
+                            t.HasCheckConstraint("ck_generations_number", "number >= 1");
+
+                            t.HasCheckConstraint("ck_generations_soul_essence", "soul_essence >= 0");
+
+                            t.HasCheckConstraint("ck_generations_starting_blackening", "starting_blackening BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_generations_ysolde_answers", "ysolde_answers BETWEEN 0 AND 2");
+
+                            t.HasCheckConstraint("ck_generations_ysolde_burials", "ysolde_burials_since_arrival >= 0");
+
+                            t.HasCheckConstraint("ck_generations_ysolde_trust", "ysolde_trust BETWEEN 0 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.GenerationStats", b =>
+                {
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("Bargains")
+                        .HasColumnType("integer")
+                        .HasColumnName("bargains");
+
+                    b.Property<int>("HeroesBuried")
+                        .HasColumnType("integer")
+                        .HasColumnName("heroes_buried");
+
+                    b.Property<int>("HeroesMelted")
+                        .HasColumnType("integer")
+                        .HasColumnName("heroes_melted");
+
+                    b.Property<int>("Lies")
+                        .HasColumnType("integer")
+                        .HasColumnName("lies");
+
+                    b.Property<long>("TotalRerolls")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_rerolls");
+
+                    b.HasKey("GenerationId");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.ToTable("generation_stats", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_generation_stats_non_negative", "total_rerolls >= 0 AND heroes_melted >= 0 AND heroes_buried >= 0 AND lies >= 0 AND bargains >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.GraveyardEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("BuriedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("buried_at");
+
+                    b.Property<int>("DeathLayer")
+                        .HasColumnType("integer")
+                        .HasColumnName("death_layer");
+
+                    b.Property<string>("DedicatedToMaiden")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("dedicated_to_maiden");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<Guid>("HeroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hero_id");
+
+                    b.Property<int>("MemoryBonusPermille")
+                        .HasColumnType("integer")
+                        .HasColumnName("memory_bonus_permille");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HeroId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_graveyard_hero_id");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.ToTable("graveyard", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_graveyard_death_layer", "death_layer BETWEEN 1 AND 9");
+
+                            t.HasCheckConstraint("ck_graveyard_memory_bonus", "memory_bonus_permille >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Hero", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("Class")
+                        .HasColumnType("integer")
+                        .HasColumnName("class");
+
+                    b.Property<string>("ContentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<bool>("IsStory")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_story");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Trust")
+                        .HasColumnType("integer")
+                        .HasColumnName("trust");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.ToTable("heroes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_heroes_class", "class BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_heroes_trust", "trust BETWEEN 0 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.InventoryItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Affixes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("affixes");
+
+                    b.Property<string>("BaseItemId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("base_item_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("EquippedHeroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("equipped_hero_id");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<long>("InstanceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("instance_id");
+
+                    b.Property<bool>("IsHeirloom")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_heirloom");
+
+                    b.Property<int>("Rarity")
+                        .HasColumnType("integer")
+                        .HasColumnName("rarity");
+
+                    b.Property<int>("RerollCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("reroll_count");
+
+                    b.Property<string>("SetId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("set_id");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer")
+                        .HasColumnName("slot");
+
+                    b.Property<string>("SourceLayer")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_layer");
+
+                    b.Property<string>("TraceAncestor")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("trace_ancestor");
+
+                    b.Property<int?>("TraceErlikGeneration")
+                        .HasColumnType("integer")
+                        .HasColumnName("trace_erlik_generation");
+
+                    b.Property<string>("TraceHero")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("trace_hero");
+
+                    b.Property<int?>("TraceKind")
+                        .HasColumnType("integer")
+                        .HasColumnName("trace_kind");
+
+                    b.Property<bool>("TraceRead")
+                        .HasColumnType("boolean")
+                        .HasColumnName("trace_read");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquippedHeroId");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.HasIndex("AccountId", "InstanceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_items_account_id_instance_id");
+
+                    b.ToTable("items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_items_rarity", "rarity BETWEEN 0 AND 4");
+
+                            t.HasCheckConstraint("ck_items_reroll_count", "reroll_count >= 0");
+
+                            t.HasCheckConstraint("ck_items_slot", "slot BETWEEN 0 AND 2");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Karalik", b =>
+                {
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("RecordedChanges")
+                        .HasColumnType("integer")
+                        .HasColumnName("recorded_changes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Value")
+                        .HasColumnType("integer")
+                        .HasColumnName("value");
+
+                    b.HasKey("GenerationId");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.ToTable("karalik", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_karalik_recorded_changes", "recorded_changes >= 0");
+
+                            t.HasCheckConstraint("ck_karalik_value", "value BETWEEN 0 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.KaralikLogEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("After")
+                        .HasColumnType("integer")
+                        .HasColumnName("after");
+
+                    b.Property<int>("Before")
+                        .HasColumnType("integer")
+                        .HasColumnName("before");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Delta")
+                        .HasColumnType("integer")
+                        .HasColumnName("delta");
+
+                    b.Property<int>("Event")
+                        .HasColumnType("integer")
+                        .HasColumnName("event");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("subject");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.HasIndex("GenerationId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ux_karalik_log_generation_id_sequence");
+
+                    b.ToTable("karalik_log", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_karalik_log_after", "after BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_karalik_log_before", "before BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_karalik_log_sequence", "sequence >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.StoryChoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Choice")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("choice");
+
+                    b.Property<DateTimeOffset>("ChosenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("chosen_at");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("outcome");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.HasIndex("GenerationId", "Choice")
+                        .IsUnique()
+                        .HasDatabaseName("ux_story_choices_generation_id_choice");
+
+                    b.ToTable("story_choices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_story_choices_choice", "choice IN ('kat3', 'kat6', 'kat8', 'final')");
+
+                            t.HasCheckConstraint("ck_story_choices_outcome", "outcome <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.TamuLord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Layer")
+                        .HasColumnType("integer")
+                        .HasColumnName("layer");
+
+                    b.Property<Guid?>("SourceGenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_generation_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Layer")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tamu_lords_account_id_layer");
+
+                    b.HasIndex("AccountId", "SourceGenerationId");
+
+                    b.ToTable("tamu_lords", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tamu_lords_kind", "kind BETWEEN 0 AND 2");
+
+                            t.HasCheckConstraint("ck_tamu_lords_layer", "layer BETWEEN 1 AND 9");
+
+                            t.HasCheckConstraint("ck_tamu_lords_player_data_source", "kind <> 1 OR source_generation_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_tamu_lords_written_source", "kind <> 0 OR source_generation_id IS NULL");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.WorldFlag", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("value");
+
+                    b.HasKey("AccountId", "Key");
+
+                    b.ToTable("world_flags", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_world_flags_key", "key ~ '^[a-z0-9_.:-]{1,64}$'");
+                        });
+                });
+
             modelBuilder.Entity("ErlikBorcu.Domain.Accounts.GuestCredential", b =>
                 {
                     b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
@@ -125,6 +780,185 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("ErlikBorcu.Domain.Accounts.RefreshToken", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.AccountResources", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithOne()
+                        .HasForeignKey("ErlikBorcu.Domain.Game.AccountResources", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.DailyBudget", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Generation", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.InventoryItem", null)
+                        .WithMany()
+                        .HasForeignKey("HeirloomItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.GenerationStats", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.GraveyardEntry", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Hero", null)
+                        .WithMany()
+                        .HasForeignKey("HeroId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Hero", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.InventoryItem", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Hero", null)
+                        .WithMany()
+                        .HasForeignKey("EquippedHeroId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Karalik", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.KaralikLogEntry", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.StoryChoice", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.TamuLord", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "SourceGenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.WorldFlag", b =>
                 {
                     b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
                         .WithMany()

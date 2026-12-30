@@ -1,0 +1,143 @@
+using ErlikBorcu.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+namespace ErlikBorcu.Infrastructure.Tests;
+
+public class MigrationModelTests
+{
+    /// <summary>Model değişip migration eklenmemişse kırılır (dotnet ef migrations add unutulmuş).</summary>
+    [Fact]
+    public void Migrations_MatchTheModel()
+    {
+        using var db = new ErlikDbContext(new DbContextOptionsBuilder<ErlikDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
+        var snapshot = db.GetService<IMigrationsAssembly>().ModelSnapshot?.Model;
+        Assert.NotNull(snapshot);
+        if (snapshot is IMutableModel mutable)
+        {
+            snapshot = mutable.FinalizeModel();
+        }
+
+        snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(snapshot);
+        var differences = db.GetService<IMigrationsModelDiffer>()
+            .GetDifferences(snapshot.GetRelationalModel(), db.GetService<IDesignTimeModel>().Model.GetRelationalModel());
+
+        Assert.Empty(differences.Select(d => d.GetType().Name + " " + d));
+    }
+
+    [Fact]
+    public void Migrations_AreInitialAuthThenGameDataModel()
+    {
+        using var db = new ErlikDbContext(new DbContextOptionsBuilder<ErlikDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
+
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel }, db.Database.GetMigrations());
+    }
+}
+
+/// <summary>İki yol: boş veritabanından sıfırdan, ve F2-01 şemasından (verisiyle) yükseltme. Sonuç şeması aynı olmalı.</summary>
+[Trait("Category", "Docker")]
+public class MigrationTests : DatabaseTest
+{
+    public const string GameDataModel = "20261230142726_GameDataModel";
+
+    private static readonly string[] Tables =
+    {
+        "__EFMigrationsHistory", "account_resources", "accounts", "daily_budgets", "generation_stats", "generations", "graveyard",
+        "guest_credentials", "heroes", "items", "karalik", "karalik_log", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
+    };
+
+    protected override bool Migrate => false;
+
+    [Fact]
+    public async Task FromEmptyDatabase_CreatesAllTables()
+    {
+        await Database.MigrateAsync();
+
+        Assert.Equal(Tables, await TablesAsync(Database));
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel },
+            await Database.QueryAsync("SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY 1"));
+    }
+
+    [Fact]
+    public async Task FromF201Schema_KeepsAuthDataAndStartsStateVersionAtZero()
+    {
+        await Database.MigrateAsync(PostgresDatabase.InitialAuth);
+        var account = Guid.NewGuid();
+        await Database.ExecuteAsync($"""
+            INSERT INTO accounts (id, created_at) VALUES ('{account}', now());
+            INSERT INTO guest_credentials (account_id, secret_hash, created_at) VALUES ('{account}', '\x0102', now());
+            INSERT INTO refresh_tokens (id, account_id, family_id, token_hash, created_at, expires_at)
+                VALUES ('{Guid.NewGuid()}', '{account}', '{Guid.NewGuid()}', '\x0304', now(), now() + interval '30 days');
+            """);
+
+        await Database.MigrateAsync();
+
+        Assert.Equal(Tables, await TablesAsync(Database));
+        Assert.Equal(new[] { $"{account}|0" }, await Database.QueryAsync("SELECT id, state_version FROM accounts"));
+        Assert.Equal(new[] { "1|1" }, await Database.QueryAsync(
+            "SELECT (SELECT count(*) FROM guest_credentials), (SELECT count(*) FROM refresh_tokens)"));
+
+        // F2-01'den kalan hesaba oyun verisi yazılabilir.
+        await using var db = Database.Context();
+        var start = ErlikBorcu.Domain.Game.Rules.LineageRules.StartFirst(account, "Er", TestWorld.Now);
+        db.Generations.Add(start.Generation);
+        db.Set<ErlikBorcu.Domain.Game.Karalik>().Add(start.Karalik);
+        db.GenerationStats.Add(start.Stats);
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task BothPaths_ProduceTheSameSchema()
+    {
+        await Database.MigrateAsync();
+        await using var upgraded = await PostgresDatabase.CreateAsync();
+        try
+        {
+            await upgraded.MigrateAsync(PostgresDatabase.InitialAuth);
+            await upgraded.MigrateAsync();
+
+            Assert.Equal(await SchemaAsync(Database), await SchemaAsync(upgraded));
+        }
+        finally
+        {
+            await upgraded.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Down_ReturnsToF201Schema()
+    {
+        await Database.MigrateAsync();
+        await Database.MigrateAsync(PostgresDatabase.InitialAuth);
+
+        Assert.Equal(new[] { "__EFMigrationsHistory", "accounts", "guest_credentials", "refresh_tokens" }, await TablesAsync(Database));
+        Assert.Empty(await Database.QueryAsync(
+            "SELECT 1 FROM information_schema.columns WHERE table_name = 'accounts' AND column_name = 'state_version'"));
+    }
+
+    private static async Task<List<string>> TablesAsync(PostgresDatabase db)
+    {
+        var tables = await db.QueryAsync("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
+        tables.Sort(StringComparer.Ordinal);
+        return tables;
+    }
+
+    /// <summary>Sütunlar (tip, boşluk, varsayılan), kısıtlar ve indeksler; sıralı.</summary>
+    private static async Task<List<string>> SchemaAsync(PostgresDatabase db)
+    {
+        var rows = new List<string>();
+        rows.AddRange(await db.QueryAsync("""
+            SELECT 'col', table_name, column_name, data_type, coalesce(character_maximum_length, 0), is_nullable, coalesce(column_default, '')
+            FROM information_schema.columns WHERE table_schema = 'public'
+            """));
+        rows.AddRange(await db.QueryAsync("""
+            SELECT 'con', conrelid::regclass::text, conname, pg_get_constraintdef(oid)
+            FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+            """));
+        rows.AddRange(await db.QueryAsync("SELECT 'idx', tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'"));
+        rows.Sort(StringComparer.Ordinal);
+        return rows;
+    }
+}

@@ -1,11 +1,13 @@
 using ErlikBorcu.Domain.Accounts;
+using ErlikBorcu.Domain.Game;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
 namespace ErlikBorcu.Infrastructure.Persistence;
 
 /// <summary>
-/// Sunucu veritabanı. Tablo ve sütun adları snake_case. F2-01 yalnızca kimlik tablolarını kurar; diğerleri F2-02'de.
+/// Sunucu veritabanı. Tablo ve sütun adları snake_case. Kimlik tabloları F2-01'de, oyun verisi F2-02'de
+/// (<see cref="GameModel"/>).
 /// Migration ekle: <c>dotnet ef migrations add Ad --project server/ErlikBorcu.Infrastructure --output-dir Persistence/Migrations</c>
 /// </summary>
 public sealed class ErlikDbContext : DbContext
@@ -20,6 +22,31 @@ public sealed class ErlikDbContext : DbContext
     public DbSet<GuestCredential> GuestCredentials => Set<GuestCredential>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Generation> Generations => Set<Generation>();
+
+    public DbSet<GenerationStats> GenerationStats => Set<GenerationStats>();
+
+    public DbSet<Hero> Heroes => Set<Hero>();
+
+    public DbSet<GraveyardEntry> Graveyard => Set<GraveyardEntry>();
+
+    public DbSet<StoryChoice> StoryChoices => Set<StoryChoice>();
+
+    public DbSet<TamuLord> TamuLords => Set<TamuLord>();
+
+    public DbSet<InventoryItem> Items => Set<InventoryItem>();
+
+    public DbSet<WorldFlag> WorldFlags => Set<WorldFlag>();
+
+    public DbSet<AccountResources> AccountResources => Set<AccountResources>();
+
+    public DbSet<DailyBudget> DailyBudgets => Set<DailyBudget>();
+
+    // Karalık tabloları dışarıya açılmaz (kanon: sayı istemciye gitmez). Api'nin bunlara erişmediği ArchitectureTests'te denetlenir.
+    internal DbSet<Karalik> Karalik => Set<Karalik>();
+
+    internal DbSet<KaralikLogEntry> KaralikLog => Set<KaralikLogEntry>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -62,6 +89,8 @@ public sealed class ErlikDbContext : DbContext
             e.HasIndex(t => t.AccountId).HasDatabaseName("ix_refresh_tokens_account_id");
             e.HasOne<Account>().WithMany().HasForeignKey(t => t.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        GameModel.Configure(model);
     }
 }
 
