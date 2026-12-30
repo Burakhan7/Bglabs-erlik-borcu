@@ -25,7 +25,9 @@ söyler: istemci yalnızca niyet gönderir, sonucu sunucu hesaplar.
 │   ├── sheets/                 # Tasarım CSV'leri
 │   └── dist/                   # Üretilen içerik paketi (git'e girmez)
 ├── tools/
-│   └── ErlikBorcu.ContentBuilder/  # CSV doğrulayıcı ve paketleyici (+ .Tests)
+│   ├── ErlikBorcu.ContentBuilder/  # CSV doğrulayıcı ve paketleyici (+ .Tests)
+│   ├── BalanceSim/                 # Denge simülatörü, konsol (+ BalanceSim.Tests)
+│   └── reference/                  # Core'un bağımsız Python referansları
 └── ops/                        # docker-compose ve işletim dosyaları
 ```
 
@@ -188,7 +190,7 @@ Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `
 | `core-dll-sync` | Core'u derler, `client/` altındaki DLL'le aynı mı bakar | Her PR, `main`'e push |
 | `build-test` | Üstteki ikisi geçtiyse geçer (branch korumasındaki zorunlu kontrol) | Her PR, `main`'e push |
 | `unity-gate` | Unity işleri koşsun mu, karar verir | Her PR, `main`'e push |
-| `unity-test` | EditMode ve PlayMode testleri | PR'da `client/`, `core/` veya `unity.yml` değişince; `main`'e push |
+| `unity-test` | EditMode ve PlayMode testleri | `client/` değişince (PR'da ve `main`'e push'ta); elle `workflow_dispatch` |
 | `unity-build` | Android APK, Windows EXE ve Linux IL2CPP oyuncusu (determinizm karşılaştırması); çıktılar 7 gün saklanır | `unity-test` ile aynı |
 
 Çıktılar: Actions > ilgili `unity` çalışması > Artifacts (`BlackAnvil-Android`, `BlackAnvil-StandaloneWindows64`,
@@ -530,6 +532,57 @@ Core'a gömülü test paketidir; oyunun gerçek içeriği değişince hash deği
 3. Aynı hash logcat'te de görünür: `adb logcat -s Unity | grep DETERMINISM_HASH=`.
 4. Hash'i `core/determinism/golden.txt`'teki `suite` satırıyla karşılaştır. Aynıysa telefon da sunucuyla aynı sonucu
    üretiyor demektir; farklıysa PR'a hash'i ve cihaz modelini yaz.
+
+## Denge simülatörü (tools/BalanceSim)
+
+Bir oyuncuyu gün gün simüle eder; kuralların hepsi Core'dan gelir. Kuyruk, bütçe, çevrimdışı sınır, tütsü, derin
+sefer, ölüm zarı ve Karalık burada yeniden yazılmaz. Simülatörün kendisi yalnızca oyuncunun ne zaman döndüğünü ve
+döndüğünde ne yaptığını belirler (`Player.cs`).
+
+```bash
+dotnet run --project tools/BalanceSim -- --profile five_a_day --days 30 --seed 1 --incense on --out rapor.csv
+dotnet run --project tools/BalanceSim -- --profile all --incense off            # üç profil
+dotnet run --project tools/BalanceSim -- --profile five_a_day --runs 200        # Monte Carlo: medyan, p10, p90
+```
+
+| Argüman | Değer |
+|---|---|
+| `--profile` | `continuous`, `five_a_day`, `two_a_day` ya da `all` (varsayılan) |
+| `--days` | Gün sayısı (varsayılan 30) |
+| `--seed` | Seed (varsayılan 1) |
+| `--incense` | `on` (varsayılan) ya da `off` |
+| `--maiden-stories` | Bitirilen Karakız hikâyesi, 0-9 (varsayılan 0); gereken ölümü azaltır |
+| `--runs` | Monte Carlo koşu sayısı; koşu i'nin seed'i `seed + i` |
+| `--out` | Dosya; `.json` ise JSON, değilse CSV |
+| `--content` | İçerik paketi (varsayılan `client/Assets/Resources/Content/content.json`) |
+
+**Her dönüşte sıra:**
+
+1. Sıradan kuyruğu ve derin seferi topla.
+2. Ölü varsa göm. Bu, simülatörün kararıdır (gizli son yolu); oyundaki karar F2-04'te.
+3. Derin yuva boşsa yeni derin sefer başlat.
+4. Kuyruk boşsa 24 saatlik sıradan sefer başlat.
+5. `--incense on` ise günün tütsüsünü kalan bütçeye harca.
+
+**Günlük satır:**
+
+- dönüş, derin sefer, ölüm, gömülen;
+- sıradan dakika;
+- loot ve kor: zamanla, tütsüyle ve derin seferden ayrı;
+- tütsü adedi ve dakikası;
+- çevrimdışı sınır yüzünden boşa geçen dakika;
+- bitmiş seferin oyuncuyu beklediği dakika;
+- Karalık kademesi (sayı değil).
+
+**Özet:**
+
+- gizli sona kalan derin sefer tahmini;
+- gizli son koşulunun, yani 9 − hikâye gömülü ölümün, sağlandığı gün (sağlanmadıysa tahmini gün);
+- günlük ortalamalar.
+
+Günde 4-6 dönüşlü profilin (`five_a_day`) günü kanonun 25-38 aralığının dışına çıkarsa özet
+`KANON ARALIĞI DIŞINDA` yazar; test kırılmaz. Aynı seed ve aynı girdi bayt bayt aynı raporu verir. Determinizm F1-11'den
+gelir, çünkü simülatör yalnızca Core'u çağırır.
 
 ## Çalışma akışı
 

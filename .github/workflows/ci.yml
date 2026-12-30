@@ -63,6 +63,13 @@ jobs:
           echo "$out"
           echo "beklenen: $expected"
           grep -q "hash $expected\$" <<< "$out"
+      - name: Denge simülatörü (30 gün, üç profil, tütsülü ve tütsüsüz)
+        # F1-12: raporu CI günlüğünde görmek için; doğrulamaları BalanceSim.Tests yapar.
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          dotnet run --project tools/BalanceSim --no-build --configuration Release -- --profile all --incense on | tail -n 25
+          dotnet run --project tools/BalanceSim --no-build --configuration Release -- --profile all --incense off | tail -n 25
       - name: İçerik tablolarını doğrula
         # Testler kırılsa da çalışır; iki sonucu birden görmek için.
         if: success() || failure()
