@@ -119,6 +119,46 @@ Jetonlar: `account_id`, `access_token`, `access_token_expires_at`, `refresh_toke
 
 Migration eklemek: `dotnet ef migrations add Ad --project server/ErlikBorcu.Infrastructure --output-dir Persistence/Migrations`
 
+## Veri modeli (server/)
+
+Kurgu İncili › Teknik notlar'daki tablolar (F2-02). Varlıklar `ErlikBorcu.Domain.Game`'de, EF Core eşlemesi
+`Infrastructure/Persistence/GameModel.cs`'te. Migration'lar: `InitialAuth` (F2-01), `GameDataModel` (F2-02).
+
+| Tablo | Bağlı olduğu | Tutar |
+|---|---|---|
+| `accounts` | | + `state_version`: hesabın durum sürümü, EF Core eşzamanlılık belirteci |
+| `account_resources` | hesap | Yol Tütsüsü bakiyesi, süreli ve kalıcı Kuyu Kandili |
+| `daily_budgets` | hesap | kuyruk başına günlük yol bütçesi (oyun günü, kullanılan dakika, son işleme, son dönüş) |
+| `world_flags` | hesap | hikâye ve dünya bayrakları (anahtar → değer) |
+| `tamu_lords` | hesap | kat 1-9, efendi türü (yazılı, oyuncu verisi, gölge), kaynak kuşak; kat başına bir efendi |
+| `generations` | hesap | kuşak no, mirasçı adı, başlangıç Karalığı, son, mektup, Yadigâr; kor, can özü, Ak Kam güveni |
+| `karalik`, `karalik_log` | kuşak | 0-100 değer; günlük: olay, konu, delta, önce, sonra |
+| `generation_stats` | kuşak | reroll, eritilen ve gömülen kahraman, yalan, pazarlık |
+| `heroes` | kuşak | sınıf, hikâyeli mi, güven 0-5, durum (yaşıyor, yaralı, gömüldü, eritildi) |
+| `graveyard` | kuşak | gömülen kahraman, öldüğü kat, anı bonusu, adandığı Karakız |
+| `story_choices` | kuşak | `kat3`, `kat6`, `kat8`, `final`; (kuşak, seçim) benzersiz |
+| `items` | kuşak | `ItemInstance`: nadirlik, affixler (jsonb), iz, set, Heirloom, reroll sayacı, kuşanan kahraman |
+
+- **Kısıtlar veritabanında da durur:** güven, Ak Kam güveni ve kat aralıkları, Karalık 0-100, negatif olmayan
+  bakiyeler. Ayrıca hesabın tek açık kuşağı, (kuşak, seçim) benzersizliği ve bir kahramanın tek mezarı da
+  veritabanında zorlanır. Kuşağa bağlı her satır `(account_id, generation_id)` bileşik yabancı anahtarıyla
+  `generations(account_id, id)`'ye bağlanır, bu yüzden başka hesabın kuşağına bağlanamaz.
+- **Kuşak Değişimi** tek SaveChanges'tir (`LineageRules.Succeed`). Eski kuşak kapanır, yeni kuşak ve karalik
+  satırı açılır, Yadigâr yeni kuşağa taşınır. Mezarlık hesapta kalır, seçimler yeni kuşakta yeniden verilebilir.
+- **Korunan alanlar:** karalik, kahraman güveni ve durumu, Ak Kam güveni, mezarlık, kor, can özü ve story_choices.
+  Bunların setter'ı private, yazan metotları internal (`[RuleProtected]`). Tek yazma yolu `Domain.Game.Rules`'tur.
+  Bu sınıflar Core'un sonucunu (`Blackening`, `HeroTrust`, `YsoldeTrust`) ya da yalnızca oyun kaynaklarını sayan
+  bir enum alır (`EmberSource`: sefer, derin sefer, eritme, mezar taşı). Satın alma tarafı F8-03'te.
+- **Karalık gizliliği:** sayılar (`Value`, `Delta`, `Before`, `After`, `StartingBlackening`) internal'dır. Domain'in
+  internal'larını yalnızca Infrastructure ve onun testleri görür. `Karalik.Tier` kademeyi verir.
+- **Mimari testler** (`Api.Tests/Architecture`) derlenmiş kodun IL'ini okur ve şunları denetler:
+  - Api karalik satırlarına dokunmaz ve Infrastructure'dan yalnızca `DependencyInjection`'ı kullanır.
+  - Application Infrastructure'a bağlı değildir.
+  - Korunan yazıcıları yalnızca `Domain.Game.Rules` çağırır.
+- PostgreSQL'li testler `server/ErlikBorcu.Infrastructure.Tests`'te (`Category=Docker`, `ERLIK_TEST_POSTGRES`).
+  Kapsam: iki migration yolu (boştan ve F2-01 şemasından) aynı şemayı vermeli; ayrıca her tabloya yazıp okuma,
+  kısıt ihlalleri, `state_version` çakışması ve Kuşak Değişimi.
+
 ## İçerik paketi
 
 `tools/ErlikBorcu.ContentBuilder`, `content/sheets/*.csv` dosyalarını doğrular ve tek bir JSON paketine

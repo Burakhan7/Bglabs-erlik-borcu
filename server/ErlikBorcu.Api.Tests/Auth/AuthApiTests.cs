@@ -377,8 +377,8 @@ public sealed class AuthApiPostgresTests : AuthApiTests
             }
         }
 
-        tables.Sort(StringComparer.Ordinal);
-        Assert.Equal(new[] { "__EFMigrationsHistory", "accounts", "guest_credentials", "refresh_tokens" }, tables);
+        // Tablo listesinin tamamı Infrastructure.Tests › MigrationTests'te.
+        Assert.Subset(tables.ToHashSet(), new HashSet<string> { "__EFMigrationsHistory", "accounts", "guest_credentials", "refresh_tokens" });
     }
 
     [Fact]
