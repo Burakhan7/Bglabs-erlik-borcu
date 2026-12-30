@@ -274,6 +274,39 @@ public class ItemGeneratorTests
     }
 
     [Fact]
+    public void SetWornBy_NeedsEveryPiece_OnOneHero()
+    {
+        var g = Generator;
+        var rng = new XorShift128Plus(7);
+        var pieces = new Dictionary<string, ItemInstance>();
+        ItemInstance? plain = null;
+        for (var i = 0; i < 100_000 && (pieces.Count < 4 || plain == null); i++)
+        {
+            var item = g.Generate(L(i % 2), rng);
+            if (item.IsSetPiece)
+            {
+                pieces.TryAdd(item.BaseItem!.Id.Value, item);
+            }
+            else if (item.Slot == ItemSlot.Ring)
+            {
+                plain ??= item;
+            }
+        }
+
+        var set1 = g.Sets.GetSet(new SetId("set_0001"));
+        var full = new[] { pieces["item_0001"], pieces["item_0002"], pieces["item_0003"] };
+        Assert.True(set1.IsWornBy(full));
+        Assert.Equal(new[] { "set_0001" }, g.Sets.WornBy(full).Select(s => s.Id.Value));
+        // Eksik parça ya da yüzük yuvasında başka setin parçası: tam değil.
+        Assert.False(set1.IsWornBy(full.Take(2)));
+        Assert.False(set1.IsWornBy(new[] { pieces["item_0001"], pieces["item_0002"], plain! }));
+        var mixed = new[] { pieces["item_0001"], pieces["item_0002"], pieces["item_0004"] };
+        Assert.Equal(new[] { "set_0002" }, g.Sets.WornBy(mixed).Select(s => s.Id.Value)); // set_0002'nin tek parçası
+        // Parçası olmayan set hiçbir kuşamla giyilmiş sayılmaz.
+        Assert.False(g.Sets.GetSet(new SetId("set_0003")).IsWornBy(full));
+    }
+
+    [Fact]
     public void AncestralDrops_AreSetPiecesOfTheLayersSet()
     {
         var g = Generator;

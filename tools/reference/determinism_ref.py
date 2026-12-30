@@ -79,7 +79,7 @@ def subject_of(kind, n):
     if kind in ("MeltFallenHero", "BuryFallenHero", "LieToHero"):
         return f"hero_{n:04d}"
     if kind == "ExcessiveReroll":
-        return f"item_{n:04d}"
+        return f"{n:016x}"  # eşyanın kendisi (ItemInstanceId), taban tipi değil
     if kind == "FullAncestorSet":
         return f"set_{n:04d}"
     if kind in ("BlackMaidenStoryCompleted", "WriteTheName", "RememberTheName"):

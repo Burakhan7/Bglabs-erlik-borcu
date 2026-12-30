@@ -17,7 +17,8 @@ public static class GameSummary
     /// <summary>Bekleyen ölüm kararı varken açılmayan eylemler.</summary>
     public static readonly IReadOnlyList<string> DeathDecisionLocks = new[] { "start_deep" };
 
-    public static SyncResponse Build(GameState state, ContentPack pack, DateTimeOffset now, CollectOutcome? collected = null)
+    public static SyncResponse Build(GameState state, ContentPack pack, DateTimeOffset now, CollectOutcome? collected = null,
+        AnvilOutcome? anvil = null)
     {
         var generation = state.Generation!;
         var tier = state.Tier ?? BlackeningTier.Er;
@@ -49,7 +50,11 @@ public static class GameSummary
                 ? null
                 : new CollectedView(Snake(collected.Kind), collected.QueueIndex, collected.Defeated, collected.Embers,
                     collected.Items.Select(Item).ToArray(), collected.Returned.Select(r => new HeroReturnView(r.HeroId, Snake(r.Status))).ToArray(),
-                    collected.Fallen));
+                    collected.Fallen),
+            anvil == null
+                ? null
+                : new AnvilView(Snake(anvil.Action), anvil.ItemId, anvil.EmbersGained, anvil.EmbersSpent,
+                    anvil.Result == null ? null : Item(anvil.Result)));
     }
 
     public static string Snake<T>(T value)

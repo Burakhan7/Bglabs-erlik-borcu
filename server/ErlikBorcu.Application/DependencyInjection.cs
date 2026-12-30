@@ -19,7 +19,9 @@ public static class DependencyInjection
         services.AddOptions<AuthOptions>().BindConfiguration(AuthOptions.Section).ValidateOnStart();
         services.AddScoped<AuthService>();
         services.AddScoped<SyncService>();
+        services.AddScoped<GameActionRunner>();
         services.AddScoped<ExpeditionService>();
+        services.AddScoped<InventoryService>();
         return services;
     }
 }

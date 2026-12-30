@@ -69,15 +69,21 @@ public class RateLimitTests
             ["RateLimits:Guest:WindowSeconds"] = "1",
         });
         using var client = api.CreateClient();
-        using var first = await client.PostJson("/auth/guest", new { install_secret = TestApi.NewInstallSecret() });
-        using var second = await client.PostJson("/auth/guest", new { install_secret = TestApi.NewInstallSecret() });
+
+        // Pencere sınırlayıcının ilk istekle oluştuğu anda başlar ve izin istek işlenmeden alınır. İki istek sırayla
+        // gönderilseydi soğuk başlangıçtaki ilk isteğin süresi (yavaş CI'da 1 saniyeyi aşabiliyor) ikinciyi yeni
+        // pencereye düşürürdü; aynı anda gönderilince ikisi de aynı pencerede izin ister.
+        var burst = await Task.WhenAll(
+            client.PostJson("/auth/guest", new { install_secret = TestApi.NewInstallSecret() }),
+            client.PostJson("/auth/guest", new { install_secret = TestApi.NewInstallSecret() }));
+        var burstStatuses = burst.Select(r => r.StatusCode).OrderBy(s => (int)s).ToArray();
+        foreach (var response in burst) response.Dispose();
 
         // Sınırlayıcı gerçek saati kullanır (FakeTimeProvider'ı değil); bir saniyelik pencere beklenir.
         await Task.Delay(TimeSpan.FromSeconds(1.5));
         using var third = await client.PostJson("/auth/guest", new { install_secret = TestApi.NewInstallSecret() });
 
-        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+        Assert.Equal(new[] { HttpStatusCode.Created, HttpStatusCode.TooManyRequests }, burstStatuses);
         Assert.Equal(HttpStatusCode.Created, third.StatusCode);
     }
 }

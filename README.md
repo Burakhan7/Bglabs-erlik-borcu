@@ -277,6 +277,44 @@ gelir. Akış: `GameState` (Domain) → `ExpeditionService` (Application) → `E
 - **Para hikâyeye dokunmaz:** uçlar yalnızca oyun kaynaklarıyla çalışır; satın alma yolu yok.
 - Testler: `Infrastructure.Tests/Sync/ExpeditionActionsTests.cs` (Domain, sahte saat), `ExpeditionStoreTests`
   (PostgreSQL) ve `Api.Tests/Sync/ExpeditionApiTests.cs` (uçtan uca, PostgreSQL, sahte saat).
+- Eylem akışı (oturum, `request_id`, `state_version`, ret kaydı) `Application/Sync/GameActionRunner.cs`'te; sefer ve
+  envanter uçları aynısını kullanır.
+
+## Envanter uçları: /inventory (server/)
+
+Sefer uçlarıyla aynı kurallar: JWT, `state_version`, `request_id`, satır kilidi, aynı durum kodları. Eşyaya hep opak
+kimlikle (`item_id` = envanterdeki `id`) başvurulur. Akış: `GameState.Equip/Unequip/Melt/Reroll` (Domain,
+`GameState.Inventory.cs`) → `InventoryService` (Application) → `InventoryEndpoints` (Api).
+
+| Uç | Gövde |
+|---|---|
+| `POST /inventory/equip` | `state_version`, `request_id`, `item_id`, `hero_id`, `slot` (`weapon` \| `armor` \| `ring`) |
+| `POST /inventory/unequip` | `state_version`, `request_id`, `item_id` |
+| `POST /inventory/melt` | `state_version`, `request_id`, `item_id` |
+| `POST /inventory/reroll` | `state_version`, `request_id`, `item_id` |
+
+- **200:** oyun özeti; erit ve reroll'da ayrıca `anvil`: `action` (`melt` \| `reroll`), `item`, `embers_gained`,
+  `embers_spent`, `result` (reroll'da eşyanın yeni hali).
+- **400:** `item_id_required`, `item_id_and_hero_id_required`, `slot_must_be_weapon_armor_or_ring`; kurala göre
+  geçersiz: `unknown_item`, `unknown_hero`, `wrong_slot`.
+- **409:** `hero_on_ordinary_expedition`, `hero_on_deep_expedition` (`hero` alanında kahraman),
+  `hero_awaiting_death_decision`, `item_equipped`, `not_equipped`, `cannot_reroll`, `not_enough_embers`,
+  `stale_state_version`.
+- **Kuşan:** yuva eşyanınkiyle aynı olmalı. F1-04 modelinde sınıf kısıtı yoktur; kahraman yuva başına bir eşya
+  kuşanır. Yuvadaki önceki eşya envantere döner; eşya başka kahramandaysa ondan alınır.
+- **Tam set:** bir kahraman bir atanın bütün set parçalarını kuşanınca Karalık +5, set başına bir kez (Core'un kuralı:
+  kuşak başına); çıkarınca geri düşmez. Karalık yanıtta yine yalnızca kademe/hitap/ayna.
+- **Erit:** kor kuşağa yazılır (`AnvilBalance`, yer tutucu), eşya silinir. Heirloom da elle eritilebilir. Kuşanılmış
+  eşya doğrudan eritilmez: önce çıkarılır (`item_equipped`).
+- **Reroll:** bedel kordan düşer (`AnvilBalance`, yer tutucu). Sonuç sunucu seed'inden gelir:
+  `kol_seed → REROLL(instance_id, eşyanın reroll sayacı)`. Aynı eşyanın aynı sıradaki reroll'u her zaman aynı
+  sonucu verir; isteği tekrarlamak, yeniden girmek ya da uygulamayı silip kurmak sonucu değiştirmez. İstemci seed,
+  `instance_id` ve reroll sayacı görmez. 21. reroll'da Karalık +1, eşya başına bir kez.
+- **Seferdeki kahraman:** sıradan ya da derin seferdeki (toplanana kadar) kahramanın kuşamı değiştirilemez, o
+  kuşamdaki eşya başka kahramana verilemez, reroll edilemez (409). Seferin sonucu başlarken sabitlenen takıma ve
+  kuşama bağlıdır, dönüşte o kuşam geri yazılır.
+- Testler: `Infrastructure.Tests/Sync/InventoryActionsTests.cs` (Domain) ve `Api.Tests/Sync/InventoryApiTests.cs`
+  (uçtan uca, PostgreSQL, sahte saat).
 
 ## İçerik paketi
 
@@ -553,9 +591,15 @@ Karalığa dokunmaz; sonucu döner, uygulamak sunucunun işidir (F2-05). Ak Örs
   - Kilitli affix (ileride Kırık Kalıp) değeriyle ve yerinde kalır ve havuza girmez. Şimdilik liste hep boş gelir.
   - Common eşyanın affix'i yoktur, reroll edilemez (`CanReroll`).
 - **Karalık olayı:** Bir eşyanın 21. reroll'u bir kez `ExcessiveReroll` olayı üretir (kanon: 20'den fazla reroll,
-  eşya başına bir kez). Delta (+1) F1-10'da.
+  eşya başına bir kez). Delta (+1) F1-10'da. `BlackeningOccurrence.ExcessiveReroll` eşyanın kendisini
+  (`ItemInstanceId`, 16 haneli onaltılık) konu alır, taban eşya tipini değil: aynı taban eşyadan iki ayrı eşya ayrı
+  sayılır (F2-05'te düzeltildi).
 - **Kuşak sayacı:** `GenerationRerolls` kuşak boyunca yapılan toplam reroll'u sayar. `ExceedsFatesmithThreshold`
   500'ü aşınca doğru olur (kanon: o kuşağın eski Erlik'i Kat 4'e iner).
+
+- **Tam set:** `AncestorSet.IsWornBy(kuşam)` ve `SetCatalog.WornBy(kuşam)` bir kahramanın kuşamının setin bütün
+  parçalarını taşıyıp taşımadığını söyler. Parçası olmayan set giyilmiş sayılmaz. Karalık (+5, set başına kuşakta bir
+  kez) `FullAncestorSet` olayıyla.
 
 `AnvilBalance`'taki eritme koru ve reroll bedeli yer tutucudur (denge değeri, F1-12'de ayarlanacak). Test vektörleri
 `tools/reference/anvil_ref.py`'den gelir.

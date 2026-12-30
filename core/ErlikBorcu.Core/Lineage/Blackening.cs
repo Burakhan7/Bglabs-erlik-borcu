@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ErlikBorcu.Core.Content;
+using ErlikBorcu.Core.Items;
 
 namespace ErlikBorcu.Core.Lineage
 {
@@ -77,7 +78,12 @@ namespace ErlikBorcu.Core.Lineage
 
         public static BlackeningOccurrence LieToHero(HeroId hero) => new BlackeningOccurrence(BlackeningEvent.LieToHero, hero.Value);
 
-        public static BlackeningOccurrence ExcessiveReroll(ItemId item) => new BlackeningOccurrence(BlackeningEvent.ExcessiveReroll, item.Value);
+        /// <summary>
+        /// Aynı eşyaya 20'den fazla reroll. Konu eşyanın kendisidir (<see cref="ItemInstanceId"/>, 16 haneli onaltılık),
+        /// taban eşya tipi değil: aynı taban eşyadan iki ayrı eşya ayrı ayrı sayılır (kanon: "eşya başına bir kez").
+        /// </summary>
+        public static BlackeningOccurrence ExcessiveReroll(ItemInstanceId item) =>
+            new BlackeningOccurrence(BlackeningEvent.ExcessiveReroll, item.ToString());
 
         public static BlackeningOccurrence FullAncestorSet(SetId set) => new BlackeningOccurrence(BlackeningEvent.FullAncestorSet, set.Value);
 
