@@ -243,7 +243,7 @@ namespace ErlikBorcu.Client
             {
                 BlackeningOccurrence.LieToHero(hero),
                 BlackeningOccurrence.LieToHero(hero),
-                BlackeningOccurrence.ExcessiveReroll(new ItemId("item_0001")),
+                BlackeningOccurrence.ExcessiveReroll(new ItemInstanceId(1)),
                 BlackeningOccurrence.FullAncestorSet(set),
                 BlackeningOccurrence.MeltFallenHero(hero),
                 BlackeningOccurrence.FullAncestorSet(set),
