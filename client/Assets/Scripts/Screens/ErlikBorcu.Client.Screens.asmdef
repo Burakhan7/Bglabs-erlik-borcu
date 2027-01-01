@@ -1,0 +1,9 @@
+{
+    "name": "ErlikBorcu.Client.Screens",
+    "rootNamespace": "ErlikBorcu.Client.Screens",
+    "references": ["ErlikBorcu.Client.Net"],
+    "overrideReferences": true,
+    "precompiledReferences": ["ErlikBorcu.Core.dll", "Newtonsoft.Json.dll"],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

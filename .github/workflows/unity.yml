@@ -182,6 +182,34 @@ jobs:
             echo "::error::IL2CPP oyuncusunun determinizm hash'i altın hash'ten farklı ya da set koşmadı."
             exit 1
           fi
+      # F3-02: Ancestral Yard'ın iki düzeninin ekran görüntüleri. Oyuncu örnek durumla (YardDemo) açılır, sunucuya bağlanmaz,
+      # PNG'leri yazıp çıkar (client/Assets/Scripts/Yard/YardScreenshots.cs). GPU yok: xvfb + Mesa yazılım OpenGL'i.
+      # Görüntü alınamazsa build kırılmaz (başsız makinede grafik sürücüsü sorunu oyunun hatası değildir); adım sarı görünür.
+      - name: Ancestral Yard ekran görüntüleri (Linux oyuncusu, xvfb)
+        if: matrix.targetPlatform == 'StandaloneLinux64'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth libgl1 libglu1-mesa libegl1 libgl1-mesa-dri > /dev/null
+          out="$RUNNER_TEMP/yard-shots"
+          mkdir -p "$out"
+          set +e
+          timeout 300 xvfb-run -a -s "-screen 0 1600x1600x24" build/StandaloneLinux64/BlackAnvil.x86_64 \
+            -force-glcore -screen-fullscreen 0 -screen-width 720 -screen-height 1280 -yardShots "$out" -logFile "$out/player.log"
+          code=$?
+          set -e
+          grep -h 'YARD_SHOT=' "$out/player.log" || tail -n 40 "$out/player.log"
+          ls -la "$out"
+          echo "Oyuncu çıkış kodu $code"
+          test "$code" = 0 && test "$(find "$out" -name '*.png' | wc -l)" -ge 8
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && matrix.targetPlatform == 'StandaloneLinux64'
+        with:
+          name: yard-screenshots
+          path: ${{ runner.temp }}/yard-shots
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v7.0.2
         if: always() && matrix.targetPlatform == 'StandaloneLinux64'
         with:

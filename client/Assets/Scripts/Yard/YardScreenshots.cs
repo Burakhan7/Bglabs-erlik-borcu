@@ -1,0 +1,109 @@
+using System;
+using System.Collections;
+using System.IO;
+using ErlikBorcu.Client.Screens;
+using UnityEngine;
+
+namespace ErlikBorcu.Client.Yard
+{
+    /// <summary>
+    /// CI ekran görüntüsü (F3-02): <c>BlackAnvil -yardShots klasör -screen-fullscreen 0</c>. Hub'a örnek durumu
+    /// (<see cref="YardDemo"/>) verir, iki düzende birkaç ekranın PNG'sini yazar ve çıkar. Sunucuya bağlanmaz, eylem göndermez.
+    /// Bayrak yoksa hiçbir şey yapmaz.
+    /// </summary>
+    public sealed class YardScreenshots : MonoBehaviour
+    {
+        public const string Flag = "-yardShots";
+
+        private const string LogPrefix = "YARD_SHOT=";
+
+        private string _directory;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void FromCommandLine()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var i = Array.IndexOf(args, Flag);
+            if (i < 0 || i + 1 >= args.Length)
+            {
+                return;
+            }
+
+            var go = new GameObject("Yard Screenshots");
+            DontDestroyOnLoad(go);
+            go.AddComponent<YardScreenshots>()._directory = args[i + 1];
+        }
+
+        private IEnumerator Start()
+        {
+            var exitCode = 1;
+            var hub = FindAnyObjectByType<YardHub>();
+            if (hub == null)
+            {
+                Debug.LogError("[Erlik] -yardShots: sahnede YardHub yok.");
+                Application.Quit(exitCode);
+                yield break;
+            }
+
+            // Açılış ekranı (Unity splash) sönmeden çekilen görüntü kararır.
+            while (!UnityEngine.Rendering.SplashScreen.isFinished)
+            {
+                yield return null;
+            }
+
+            Directory.CreateDirectory(_directory);
+            var content = YardContent.From(CoreSmokeTest.LoadContent());
+            hub.UseSource(() => YardDemo.Input(content));
+            var navigation = hub.Navigation;
+
+            yield return Shot(hub, YardHub.Layout.Portrait, "portrait-sefer", () => navigation.Select(YardTab.Expedition));
+            yield return Shot(hub, YardHub.Layout.Portrait, "portrait-avlu", () => navigation.Select(YardTab.Yard));
+            yield return Shot(hub, YardHub.Layout.Portrait, "portrait-kapi", () => navigation.Open(YardPlace.Door));
+            yield return Shot(hub, YardHub.Layout.Portrait, "portrait-ayna", () => navigation.Open(YardPlace.Mirror));
+            yield return Shot(hub, YardHub.Layout.Landscape, "landscape-sefer", () => navigation.Select(YardTab.Expedition));
+            yield return Shot(hub, YardHub.Layout.Landscape, "landscape-konak", () =>
+            {
+                navigation.Select(YardTab.Gear);
+                navigation.SelectHero(YardDemo.Aybike);
+            });
+            yield return Shot(hub, YardHub.Layout.Landscape, "landscape-kapi", () =>
+            {
+                navigation.Open(YardPlace.Door);
+                navigation.BeginReplace(YardDemo.Visitor);
+            });
+            yield return Shot(hub, YardHub.Layout.Landscape, "landscape-mezarlik", () => navigation.Open(YardPlace.Graveyard));
+
+            exitCode = 0;
+            Application.Quit(exitCode);
+        }
+
+        private IEnumerator Shot(YardHub hub, YardHub.Layout layout, string name, Action navigate)
+        {
+            var size = layout == YardHub.Layout.Portrait ? new Vector2Int(720, 1280) : new Vector2Int(1280, 720);
+            Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
+            for (var i = 0; i < 10 && (Screen.width != size.x || Screen.height != size.y); i++)
+            {
+                yield return null;
+            }
+
+            hub.ForceLayout(layout);
+            if (navigate != null)
+            {
+                navigate();
+            }
+
+            hub.Refresh();
+            for (var i = 0; i < 3; i++)
+            {
+                yield return null;
+            }
+
+            yield return new WaitForEndOfFrame();
+            var texture = ScreenCapture.CaptureScreenshotAsTexture();
+            var path = Path.Combine(_directory, name + ".png");
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Destroy(texture);
+            Debug.Log(LogPrefix + path + " " + Screen.width + "x" + Screen.height);
+        }
+    }
+}

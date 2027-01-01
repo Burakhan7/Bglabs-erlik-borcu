@@ -71,7 +71,14 @@ public sealed record SyncResponse(
     BossSessionView? BossSession,
     BossResultView? BossResult,
     LodgeView Lodge,
-    DoorResultView? DoorResult);
+    DoorResultView? DoorResult,
+    IReadOnlyList<GraveView> Graveyard);
+
+/// <summary>
+/// Mezarlıktaki taş (F3-02): gömülen kahramanın kimliği, adı, sınıfı, gömüldüğü kuşağın numarası, öldüğü kat ve gömülme anı.
+/// Mezarlık hesaba bağlıdır; önceki kuşakların taşları da gelir. Sıra gömülme sırasıdır.
+/// </summary>
+public sealed record GraveView(Guid Hero, string Name, string Class, int Generation, int DeathLayer, DateTimeOffset BuriedAt);
 
 /// <summary>
 /// Konak ve kapı (F2-08). <c>roster</c>: kadro (yaşayan ve yaralı); <c>base_roster</c>: temel sayı, açık sefer yuvalarını

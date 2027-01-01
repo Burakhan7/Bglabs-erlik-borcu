@@ -1,7 +1,7 @@
 {
     "name": "ErlikBorcu.Client.EditMode.Tests",
     "rootNamespace": "ErlikBorcu.Client.Tests",
-    "references": ["ErlikBorcu.Client", "ErlikBorcu.Client.Net", "UnityEngine.TestRunner", "UnityEditor.TestRunner", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Universal.2D.Runtime"],
+    "references": ["ErlikBorcu.Client", "ErlikBorcu.Client.Net", "ErlikBorcu.Client.Screens", "UnityEngine.TestRunner", "UnityEditor.TestRunner", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Universal.2D.Runtime"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll", "ErlikBorcu.Core.dll", "Newtonsoft.Json.dll"],

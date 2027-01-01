@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <Compile Include="..\..\client\Assets\Scripts\Net\**\*.cs" Link="ClientNet\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- F3-02: ekran modelleri (Unity'siz); gerçek sunucu yanıtlarından kurulup sınanır. -->
+    <Compile Include="..\..\client\Assets\Scripts\Screens\**\*.cs" Link="Screens\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

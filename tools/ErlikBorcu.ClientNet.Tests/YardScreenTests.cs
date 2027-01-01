@@ -1,0 +1,105 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using ErlikBorcu.Client.Net;
+using ErlikBorcu.Client.Screens;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace ErlikBorcu.ClientNet.Tests
+{
+    /// <summary>
+    /// F3-02: Ancestral Yard'ın ekran modeli gerçek sunucu yanıtlarından kurulur (istemci katmanı → model; ekranda kural yok).
+    /// Üst bar, kadro, kapı, Kuyu ve çevrimdışı hal; modelde Karalık alanı yok.
+    /// </summary>
+    [Trait("Category", "Docker")]
+    public sealed class YardScreenTests : ClientHarness
+    {
+        private readonly CancellationToken _ct = CancellationToken.None;
+
+        private readonly YardContent _content = YardContent.From(Pack);
+
+        private readonly YardNavigation _navigation = new YardNavigation();
+
+        private YardModel Model() => YardModels.Build(YardInput.From(Game, _content, busy: false), _navigation);
+
+        [Fact]
+        public async Task YardModel_ComesFromTheServer_AndItsButtonsDriveTheClient()
+        {
+            Ok(await Game.CreateGuestAsync(Heir, false, _ct), "misafir");
+            var state = Game.State;
+            var model = Model();
+
+            Assert.True(model.HasState);
+            Assert.True(model.Actions.Enabled, model.Actions.Reason);
+            var first = Pack.Layers.OrderBy(l => l.Order).First();
+            Assert.Equal("Kat " + first.Order + " · " + first.Name, model.Top.Floor);
+            Assert.Equal("Kor " + YardModels.Group(state.Generation.Embers), model.Top.Embers);
+            Assert.NotNull(model.Mirror.Tier);
+            Assert.NotEqual(YardModels.CrowLine(null), model.Crow);
+            Assert.Equal(state.Heroes.Select(h => h.Name), model.Lodge.Roster.Select(r => r.Name));
+            Assert.Empty(model.Graveyard.Stones);
+            Assert.Empty(PrivacyGuard.Violations(JToken.FromObject(model)));
+
+            // Kapı: bekleyen varsa adları sunucudan, kabul konakta yer varsa açık; kabul modeldeki kimlikle gider.
+            Assert.Equal(state.Lodge.Door.Select(d => d.Name), model.Door.Waiting.Select(r => r.Name));
+            Assert.Equal(state.Lodge.Door.Count > 0, model.Place(YardPlace.Door).HasWork);
+            foreach (var row in model.Door.Waiting.ToList())
+            {
+                var current = Model().Door.Waiting.Single(r => r.Id == row.Id);
+                var room = Game.State.Lodge.Roster < Game.State.Lodge.Slots;
+                Assert.Equal(room, current.Accept.Enabled);
+                Ok(room ? await Game.AcceptDoorAsync(current.Id, _ct) : await Game.DeclineDoorAsync(current.Id, _ct), "kapı");
+            }
+
+            model = Model();
+            Assert.Empty(model.Door.Waiting);
+            Assert.False(model.Place(YardPlace.Door).HasWork);
+            Assert.Equal(Game.State.Heroes.Count, model.Lodge.Roster.Count);
+
+            // Kuyu: boş kuyruğun geliştirici düğmesi, modelin verdiği takım ve katla sefer başlatır.
+            var queue = model.Well.Queues[0];
+            Assert.True(queue.Start.Enabled, queue.Start.Reason);
+            Assert.Equal(first.Id.Value, queue.StartLayer);
+            var team = queue.StartTeam.ToList();
+            Assert.NotEmpty(team);
+            Ok(await Game.StartOrdinaryAsync(queue.Index, queue.StartTeam, queue.StartLayer, YardModels.DebugExpeditionMinutes, _ct), "sefer başlat");
+
+            model = Model();
+            queue = model.Well.Queues[0];
+            Assert.True(queue.HasExpedition);
+            Assert.Equal("Kalan ≈ 2 sa 0 dk", queue.Remaining);
+            Assert.False(queue.Collect.Enabled);
+            StringAssert(model.Strip, first.Name);
+            Assert.Equal(team.Count, model.Lodge.Roster.Count(r => r.Activity == "seferde"));
+            Assert.All(model.Lodge.Roster.Where(r => team.Contains(r.Id)), r => Assert.Equal("seferde", r.Activity));
+
+            // Kalan süre sunucu saatiyle azalır (yeni istek olmadan); bitti bilgisi sunucudan gelir.
+            AdvanceBoth(TimeSpan.FromMinutes(30));
+            Assert.Equal("Kalan ≈ 1 sa 30 dk", Model().Well.Queues[0].Remaining);
+            AdvanceBoth(TimeSpan.FromMinutes(91));
+            Ok(await Game.SyncAsync(null, _ct), "sync");
+            model = Model();
+            Assert.Equal("Bitti: dönüş bekliyor.", model.Well.Queues[0].Remaining);
+            Assert.True(model.Well.Queues[0].Collect.Enabled);
+            Assert.True(model.Place(YardPlace.Well).HasWork);
+
+            // Çevrimdışı: son bilinen durum görünür, eylemler kapalı ve nedeni yazılı.
+            Transport.Drop = _ => true;
+            await Game.SyncAsync(null, _ct);
+            Transport.Drop = null;
+            model = Model();
+            Assert.True(Game.Offline);
+            Assert.False(model.Actions.Enabled);
+            Assert.StartsWith("Çevrimdışı", model.Actions.Reason);
+            Assert.False(model.Well.Queues[0].Collect.Enabled);
+            Assert.True(model.Well.Queues[0].HasExpedition);
+
+            Ok(await Game.SyncAsync(null, _ct), "yeniden çevrimiçi");
+            Assert.True(Model().Actions.Enabled);
+        }
+
+        private static void StringAssert(string text, string expected) => Assert.Contains(expected, text);
+    }
+}

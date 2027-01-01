@@ -244,11 +244,20 @@ public sealed class ExpeditionApiTests : PostgresApiTest
         var locked = await player.PostOkAsync(Deep, DeepBody(player, other, "truth"), HttpStatusCode.Conflict);
         Assert.Equal("pending_death_decision", locked["error"]!.GetValue<string>());
 
+        var name = player.Last!["heroes"]!.AsArray().Single(h => h!["id"]!.GetValue<Guid>() == fallen)!["name"]!.GetValue<string>();
+        Assert.Empty(player.Last!["graveyard"]!.AsArray());
         var buried = await player.PostOkAsync(Decide, new { state_version = player.Version, request_id = Guid.NewGuid(), hero_id = fallen, decision = "bury" });
 
         Assert.False(buried["locks"]!["pending_death_decision"]!.GetValue<bool>());
         Assert.DoesNotContain(buried["heroes"]!.AsArray(), h => h!["id"]!.GetValue<Guid>() == fallen);
         Assert.Equal(new[] { "17|0" }, await KaralikAsync(player));
+        // F3-02: taş yanıtta (Mezarlık): ad, sınıf, kuşak, kat; /sync de aynısını verir.
+        var stone = Assert.Single(buried["graveyard"]!.AsArray())!;
+        Assert.Equal(fallen, stone["hero"]!.GetValue<Guid>());
+        Assert.Equal(name, stone["name"]!.GetValue<string>());
+        Assert.Equal((1, 1), (stone["generation"]!.GetValue<int>(), stone["death_layer"]!.GetValue<int>()));
+        var synced = await player.SyncAsync(player.Version);
+        Assert.Equal(buried["graveyard"]!.ToJsonString(), synced["graveyard"]!.ToJsonString());
         Assert.Equal(new[] { "2|1|1" }, await QueryAsync($"""
             SELECT h.status || '|' || g.death_layer || '|' || (SELECT count(*) FROM graveyard WHERE account_id = h.account_id)
             FROM heroes h JOIN graveyard g ON g.hero_id = h.id WHERE h.id = '{fallen}'

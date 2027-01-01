@@ -1,3 +1,5 @@
+using ErlikBorcu.Core.Content;
+
 namespace ErlikBorcu.Domain.Game;
 
 /// <summary>
@@ -56,3 +58,12 @@ public sealed class GraveyardEntry
         DedicatedToMaiden = maidenLayer;
     }
 }
+
+/// <summary>
+/// Mezarlıktaki taşın kahramanı: adı ve sınıfı (F3-02, avludaki Mezarlık). Kahraman başka bir kuşaktan olabilir; satırı
+/// yalnızca okunur, açık kuşağın kadrosuna girmez.
+/// </summary>
+public sealed record GraveName(Guid HeroId, string Name, HeroClass Class);
+
+/// <summary>Mezarlığın gösterilen hali: taş, kahramanın adı ve sınıfı, gömüldüğü kuşağın numarası.</summary>
+public sealed record GraveStone(Guid HeroId, string Name, HeroClass Class, int Generation, int DeathLayer, DateTimeOffset BuriedAt);

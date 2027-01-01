@@ -252,7 +252,7 @@ public sealed class SyncApiTests : PostgresApiTest
     {
         "anvil", "boss_result", "boss_session", "collected", "content_version", "crow_address", "deep", "floors", "floors[]", "floors[].boss_defeated",
         "floors[].boss_gate_open", "floors[].depth", "floors[].layer", "game_day", "generation", "generation.descent", "generation.ember_multiplier",
-        "generation.embers", "generation.heir_name", "generation.number",
+        "generation.embers", "generation.heir_name", "generation.number", "graveyard",
         "heroes", "heroes[]", "heroes[].class", "heroes[].id", "heroes[].name", "heroes[].status", "heroes[].story", "heroes[].trust", "inventory",
         "door_result", "lodge", "lodge.base_roster", "lodge.door", "lodge.door[]", "lodge.door[].arrived_at", "lodge.door[].class",
         "lodge.door[].id", "lodge.door[].kind", "lodge.door[].name", "lodge.door[].origin", "lodge.door[].profession", "lodge.door[].wish",
