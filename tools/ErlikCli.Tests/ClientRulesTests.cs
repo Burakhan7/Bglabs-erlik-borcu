@@ -21,7 +21,7 @@ public sealed class ClientRulesTests
         Assert.DoesNotContain(references, r => r.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) || r.StartsWith("Npgsql", StringComparison.Ordinal));
 
         var project = XDocument.Load(Path.Combine(RepoRoot(), "tools", "ErlikCli", "ErlikCli.csproj"));
-        var projects = project.Descendants("ProjectReference").Select(p => Path.GetFileName(p.Attribute("Include")!.Value)).ToList();
+        var projects = project.Descendants("ProjectReference").Select(p => Path.GetFileName(p.Attribute("Include")!.Value.Replace('\\', '/'))).ToList();
         Assert.Equal(new[] { "ErlikBorcu.Core.csproj" }, projects);
         Assert.Empty(project.Descendants("PackageReference"));
     }
