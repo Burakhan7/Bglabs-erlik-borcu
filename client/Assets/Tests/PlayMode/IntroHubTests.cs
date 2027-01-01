@@ -111,7 +111,8 @@ namespace ErlikBorcu.Client.Tests
             {
                 Assert.IsTrue(hub.IsIntroVisible, title);
                 StringAssert.StartsWith(title, hub.IntroTitle);
-                Assert.IsTrue(hub.IsYardVisible || layout == YardHub.Layout.Portrait, "avlu karanlığın altında, ayrı sahne değil");
+                Assert.IsTrue(hub.IsYardVisible, "avlu karanlığın altında, ayrı sahne değil (dikeyde de)");
+                Assert.IsFalse(hub.IsCrowVisible, "avlunun balonu susar; Crow sahneden konuşur");
                 Assert.AreEqual(hub.transform.childCount - 1, hub.IntroRoot.GetSiblingIndex(), "katman her şeyin üstünde");
                 Assert.IsFalse(hub.Model.Actions.Enabled, "avlunun eylemleri kapalı");
                 Assert.IsTrue(hub.Model.StoryMoment);
@@ -155,6 +156,7 @@ namespace ErlikBorcu.Client.Tests
 
             Assert.IsFalse(hub.IsIntroVisible);
             Assert.AreEqual(6, server.Sent.Count, "kapatmak sunucuya gitmez");
+            Assert.AreEqual(layout == YardHub.Layout.Landscape, hub.IsYardVisible, "avlu olağan düzenine döner");
             Assert.IsTrue(hub.Model.Actions.Enabled, "avlu açıldı");
             Assert.IsTrue(hub.Model.StoryMoment, "ilk dönüş hâlâ hikâye anı");
             AssertNothingForSale(hub);

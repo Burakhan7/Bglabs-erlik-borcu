@@ -257,6 +257,16 @@ namespace ErlikBorcu.Client.Tests.Screens
             Assert.IsNotNull(voice.Speak(IntroScript.NameTrigger, Step("name")), "girişin satırı sahneden");
             Assert.IsNull(voice.Current, "balon değişmez");
             Assert.IsNotNull(voice.Observe(Step("done")), "giriş bitince avluya giriş tetiklenir");
+
+            // Eritmeden sonraki sayfalarda adım done'dır; avlunun satırı hazırdır ama katman kapanana dek balon görünmez.
+            var flow = Flow();
+            Build(Step("first_melt"), flow);
+            var after = Step("done");
+            after.Crow = voice.Current;
+            Assert.IsNotNull(Build(after, flow).Intro);
+            Assert.IsNull(Build(after, flow).Crow);
+            flow.Close();
+            Assert.IsNotNull(Build(after, flow).Crow, "katman kapanınca balon");
         }
 
         // ---- Hikâye anı kilidi ----

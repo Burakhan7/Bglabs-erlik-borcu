@@ -648,7 +648,8 @@ namespace ErlikBorcu.Client.Yard
             }
 
             var open = Navigation.OpenPlace;
-            var yardOnly = CurrentLayout == Layout.Portrait && open == null;
+            // Giriş sürerken dikeyde de avlu görünür (karanlıkta); panel katmanın altında kalmaz.
+            var yardOnly = CurrentLayout == Layout.Portrait && (open == null || model.Intro != null);
             yard.gameObject.SetActive(CurrentLayout == Layout.Landscape || yardOnly);
             _panel.gameObject.SetActive(!yardOnly);
             _close.gameObject.SetActive(open != null);
@@ -658,7 +659,7 @@ namespace ErlikBorcu.Client.Yard
             Ui.Clear(_panelBody);
             _panelView.Draw(model, open);
             _scroll.verticalNormalizedPosition = 1;
-            _intro.Draw(model.Intro);
+            _intro.Draw(model.Intro, (RectTransform)_places[YardPlace.Anvil].transform);
         }
 
         // ---- Yer tutucu renkler ve yerler (sahnede yoksa) ----
