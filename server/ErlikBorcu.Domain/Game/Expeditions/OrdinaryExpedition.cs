@@ -31,7 +31,7 @@ public sealed record ItemSnapshot(ulong InstanceId, string SourceLayer, string? 
         }
 
         var affixes = Affixes.Select(a => pack.TryGetAffix(new AffixId(a.AffixId), out var affix)
-            ? new RolledAffix(affix, Fixed.FromRaw(a.ValueRaw))
+            ? RolledAffix.Restore(affix, Fixed.FromRaw(a.ValueRaw))
             : throw new InvalidOperationException($"{a.AffixId} içerik paketinde yok.")).ToList();
         var trace = TraceKind is { } kind
             ? ItemTrace.Restore(kind, TraceAncestor == null ? null : new GlossaryId(TraceAncestor), TraceErlikGeneration,

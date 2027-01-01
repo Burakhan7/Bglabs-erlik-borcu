@@ -133,6 +133,37 @@ public class RestoreTests
     }
 
     [Fact]
+    public void Affix_RestoredFromIdAndRawValue_IsEqual_AndGivesTheSameModifier()
+    {
+        // İstemci (F3-01) dondurulan kuşamı sunucunun gönderdiği (affix kimliği, ham değer) çiftinden kurar.
+        var generator = new ItemGenerator(P);
+        var rng = Kol.Gen(1).Descent(0).Sefer(2).Minute(0).CreateRandom();
+        var seen = 0;
+        for (var i = 0; i < 40; i++)
+        {
+            foreach (var rolled in generator.Generate(P.Layers[i % 3], rng).Affixes)
+            {
+                Assert.True(P.TryGetAffix(rolled.Affix.Id, out var affix));
+                var restored = RolledAffix.Restore(affix, Fixed.FromRaw(rolled.Value.Raw));
+                Assert.Equal(rolled, restored);
+                Assert.Equal(rolled.ToModifier(), restored.ToModifier());
+                seen++;
+            }
+        }
+
+        Assert.True(seen > 0);
+    }
+
+    [Fact]
+    public void Affix_Restore_KeepsAValueOutsideTodaysRange_AndRejectsNull()
+    {
+        var affix = P.Affixes[0];
+        var above = Fixed.FromRaw(affix.ValueMax.Raw + 1);
+        Assert.Equal(above, RolledAffix.Restore(affix, above).Value);
+        Assert.Throws<ArgumentNullException>(() => RolledAffix.Restore(null!, Fixed.One));
+    }
+
+    [Fact]
     public void Ysolde_Restored_AppliesLikeCore()
     {
         var core = YsoldeTrust.NotYetArrived.Arrive().Apply(YsoldeTrustEvent.AnswerQuestion, out _);

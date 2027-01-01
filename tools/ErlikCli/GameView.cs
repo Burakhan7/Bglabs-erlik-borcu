@@ -21,20 +21,10 @@ public sealed class GameView
     public IReadOnlyList<JsonObject> Heroes => List("heroes");
 
     /// <summary>
-    /// Envanter, CLI'nin kendi sırasıyla (yuva, nadirlik büyükten küçüğe, kimlik): sunucu yanıtındaki sıra eylem yanıtıyla
-    /// /sync arasında değişebildiği için sıra numarasıyla başvuru bu sıraya dayanır ve çağrılar arasında kaymaz.
+    /// Envanter, sunucunun verdiği sırayla (kazanılma anı, sonra opak kimlik; F3-01). Sıra bütün yanıtlarda aynıdır, sıra
+    /// numarasıyla başvuru bu yüzden eylem yanıtı ile /sync arasında kaymaz. CLI listeyi kendisi sıralamaz.
     /// </summary>
-    public IReadOnlyList<JsonObject> Inventory => _inventory ??= List("inventory")
-        .OrderBy(i => Array.IndexOf(SlotOrder, Str(i, "slot")))
-        .ThenByDescending(i => Array.IndexOf(RarityOrder, Str(i, "rarity")))
-        .ThenBy(i => Id(i))
-        .ToList();
-
-    private static readonly string[] SlotOrder = { "weapon", "armor", "ring" };
-
-    private static readonly string[] RarityOrder = { "common", "wrought", "rare", "epic", "ancestral" };
-
-    private IReadOnlyList<JsonObject>? _inventory;
+    public IReadOnlyList<JsonObject> Inventory => List("inventory");
 
     public IReadOnlyList<JsonObject> Queues => List("queues");
 

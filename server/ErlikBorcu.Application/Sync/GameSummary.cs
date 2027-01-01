@@ -42,8 +42,9 @@ public static class GameSummary
             Snake(BlackeningTiers.MirrorOf(tier)),
             new WellLampView(lamp, resources.WellLampPermanent, resources.WellLampPermanent ? null : resources.WellLampUntil,
                 ExpeditionQueue.OfflineCap(lamp)),
-            state.Heroes.Where(h => !h.IsGone).Select(h => new HeroView(h.Id, h.Name, Snake(h.Class), Snake(h.Status), h.Trust, h.IsStory)).ToArray(),
-            state.Items.Select(Item).ToArray(),
+            RosterOrder(state.Heroes.Where(h => !h.IsGone)).Select(h => new HeroView(h.Id, h.Name, Snake(h.Class), Snake(h.Status), h.Trust, h.IsStory))
+                .ToArray(),
+            InventoryOrder(state.Items).Select(Item).ToArray(),
             state.Queues.Select(q => new QueueView(q.QueueIndex,
                 ExpeditionQueue.DailyBudgetMinutes - (q.GameDay == day.Number ? q.UsedMinutes : 0),
                 processed.GetValueOrDefault(q.QueueIndex),
@@ -53,7 +54,7 @@ public static class GameSummary
             collected == null
                 ? null
                 : new CollectedView(Snake(collected.Kind), collected.QueueIndex, collected.Defeated, collected.Embers,
-                    collected.Items.Select(Item).ToArray(), collected.Returned.Select(r => new HeroReturnView(r.HeroId, Snake(r.Status))).ToArray(),
+                    InventoryOrder(collected.Items).Select(Item).ToArray(), collected.Returned.Select(r => new HeroReturnView(r.HeroId, Snake(r.Status))).ToArray(),
                     collected.Fallen),
             anvil == null
                 ? null
@@ -66,6 +67,22 @@ public static class GameSummary
                 Snake(d.Class), d.Profession, d.Wish, d.Origin, d.ArrivedAt)).ToArray()),
             door?.DoorHero == null ? null : new DoorResultView(door.DoorHero.Id, Snake(door.DoorHero.Status), door.Hero?.Id, door.Departed));
     }
+
+    /// <summary>
+    /// Envanterin bütün yanıtlardaki tek sırası (F3-01): kazanılma anı, aynı anda düşenlerde Core'un eşya kimliği (seed'den
+    /// türer, düşüş sırasıyla artar; yanıta girmez). Opak kimlik rastgeledir: sıra ona bağlı olsaydı aynı seed ve aynı girdiyle
+    /// iki hesabın yanıtı farklı çıkardı. Eylem yanıtı bellekteki durumdan, /sync veritabanından kurulur (GameStore aynı sırayla
+    /// yükler); an mikrosaniyeye kesilir (PostgreSQL timestamptz'nin çözünürlüğü), yoksa bellekteki 100 ns'lik fark iki yanıtın
+    /// sırasını ayırırdı. İstemci listeyi kendisi sıralamaz.
+    /// </summary>
+    public static IEnumerable<InventoryItem> InventoryOrder(IEnumerable<InventoryItem> items) =>
+        items.OrderBy(i => Microseconds(i.CreatedAt)).ThenBy(i => i.InstanceId).ThenBy(i => i.Id);
+
+    /// <summary>Kadronun bütün yanıtlardaki tek sırası: kadroya giriş anı, sonra içerik kimliği ve opak kimlik.</summary>
+    public static IEnumerable<Domain.Game.Hero> RosterOrder(IEnumerable<Domain.Game.Hero> heroes) =>
+        heroes.OrderBy(h => Microseconds(h.CreatedAt)).ThenBy(h => h.ContentId, StringComparer.Ordinal).ThenBy(h => h.Id);
+
+    private static long Microseconds(DateTimeOffset at) => at.UtcTicks / 10;
 
     public static string Snake<T>(T value)
         where T : struct, Enum => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
@@ -108,7 +125,7 @@ public static class GameSummary
 
     private static BossResultView BossResult(BossResult r) =>
         new(r.SessionId, Snake(r.Status), r.Error, r.ErrorIndex,
-            r.Status is BossSessionStatus.Won or BossSessionStatus.Lost ? r.Hash : null, r.Embers, r.Items.Select(Item).ToArray(),
+            r.Status is BossSessionStatus.Won or BossSessionStatus.Lost ? r.Hash : null, r.Embers, InventoryOrder(r.Items).Select(Item).ToArray(),
             r.Returned.Select(h => new HeroReturnView(h.HeroId, Snake(h.Status))).ToArray(), r.FloorCleared);
 
     private static ExpeditionView? Expedition(OrdinaryExpedition? e) => e == null

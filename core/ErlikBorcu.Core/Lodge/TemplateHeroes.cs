@@ -78,6 +78,40 @@ namespace ErlikBorcu.Core.Lodge
             return pack.Heroes.Any(h => h.Kind == HeroKind.Template);
         }
 
+        /// <summary>
+        /// Başlangıç kadrosundaki kahramanın adı. Hikâyeli satırın adı içeriktedir. Şablon satırının adı yoktur; kapıdaki
+        /// şablon kahraman gibi sınıf havuzundan alınır. Başlangıç kadrosunun yaprağı olmadığından seçim seed'siz ve sabittir:
+        /// şablon satırının, içerikteki şablon satırları arasında kimlik sırasıyla kaçıncı olduğu havuzdaki adı seçer.
+        /// Yer tutucudur; havuzlar F4-02'de içeriğe taşınınca ad oradan gelir.
+        /// </summary>
+        public static string RosterName(ContentPack pack, Hero hero)
+        {
+            if (pack == null)
+            {
+                throw new ArgumentNullException(nameof(pack));
+            }
+
+            if (hero == null)
+            {
+                throw new ArgumentNullException(nameof(hero));
+            }
+
+            if (hero.Name != null)
+            {
+                return hero.Name;
+            }
+
+            var index = pack.Heroes.Where(h => h.Kind == HeroKind.Template && h.Name == null)
+                .Select(h => h.Id.Value).OrderBy(id => id, StringComparer.Ordinal).ToList().IndexOf(hero.Id.Value);
+            if (index < 0)
+            {
+                throw new ArgumentException($"{hero.Id} bu paketin kahramanı değil.", nameof(hero));
+            }
+
+            var names = Pools[hero.Class].Names;
+            return names[index % names.Count];
+        }
+
         public static TemplateHero Generate(ContentPack pack, XorShift128Plus rng)
         {
             if (pack == null)
