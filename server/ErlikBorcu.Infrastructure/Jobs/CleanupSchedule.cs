@@ -76,11 +76,32 @@ internal sealed class CleanupSchedule : BackgroundService
         }, _storage);
     }
 
+    /// <summary>
+    /// Hangfire sunucusunu bir kez kapatır. Host.StopAsync aynı anda iki kez gelebilir (ör. WebApplicationFactory'nin Dispose'u ile
+    /// Program'daki Run()); Hangfire'ın Dispose'una eşzamanlı ikinci çağrı beklemeyi atlayıp olayı kapatır, ilk çağrı ise o olayı
+    /// sonsuza dek bekler. Bu yüzden sunucuyu yalnızca ilk çağrı alır ve bekleme host'un kapanma süresiyle sınırlıdır.
+    /// </summary>
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
-        _server?.SendStop();
-        _server?.Dispose();
+        var server = Interlocked.Exchange(ref _server, null);
+        if (server is null)
+        {
+            return;
+        }
+
+        server.SendStop();
+        try
+        {
+            await server.WaitForShutdownAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _log.LogWarning("Hangfire: sunucu kapanma süresi içinde durmadı; bırakılıyor.");
+        }
+
+        // WaitForShutdownAsync çağrıldığı için Dispose yeniden beklemez.
+        server.Dispose();
     }
 
     private void Schedule()

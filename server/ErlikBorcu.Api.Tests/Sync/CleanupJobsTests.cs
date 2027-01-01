@@ -3,6 +3,7 @@ using ErlikBorcu.Api.Tests.Auth;
 using ErlikBorcu.Application.Cleanup;
 using ErlikBorcu.Domain.Game;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace ErlikBorcu.Api.Tests.Sync;
 
@@ -101,6 +102,11 @@ public class CleanupJobsTests : PostgresApiTest
         // Pano yalnızca Development'ta bağlanır.
         using var dashboard = await client.GetAsync("/hangfire");
         Assert.Equal(System.Net.HttpStatusCode.NotFound, dashboard.StatusCode);
+
+        // Host durdurma aynı anda iki kez gelebilir (WebApplicationFactory + Program'daki Run()); ikisi de takılmadan biter.
+        var schedule = api.Services.GetServices<IHostedService>().Single(s => s.GetType().Name == "CleanupSchedule");
+        await Task.WhenAll(schedule.StopAsync(CancellationToken.None), schedule.StopAsync(CancellationToken.None))
+            .WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     // ---- Yardımcılar ----
