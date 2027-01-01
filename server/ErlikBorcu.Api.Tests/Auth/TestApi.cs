@@ -1,12 +1,14 @@
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using ErlikBorcu.Api.Tests.Privacy;
 using ErlikBorcu.Application.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ErlikBorcu.Api.Tests.Auth;
@@ -14,6 +16,8 @@ namespace ErlikBorcu.Api.Tests.Auth;
 /// <summary>
 /// Süreç içi API. <paramref name="postgres"/> verilirse gerçek PostgreSQL (açılışta migration), verilmezse
 /// <see cref="InMemoryAuthStore"/>. Saat <see cref="FakeTimeProvider"/>; hız sınırları testleri bozmasın diye yüksek.
+/// Ortam varsayılan olarak Development'tır (<paramref name="environment"/> ile Staging/Production). Bütün günlük kayıtları
+/// <see cref="Logs"/>'a da düşer; <paramref name="services"/> testin servis değişikliklerini uygular.
 /// </summary>
 public sealed class TestApi : WebApplicationFactory<Program>
 {
@@ -21,12 +25,20 @@ public sealed class TestApi : WebApplicationFactory<Program>
 
     private readonly string? _postgres;
     private readonly IReadOnlyDictionary<string, string?> _settings;
+    private readonly string? _environment;
+    private readonly Action<IServiceCollection>? _services;
 
-    public TestApi(string? postgres = null, IReadOnlyDictionary<string, string?>? settings = null)
+    public TestApi(string? postgres = null, IReadOnlyDictionary<string, string?>? settings = null, string? environment = null,
+        Action<IServiceCollection>? services = null)
     {
         _postgres = postgres;
         _settings = settings ?? new Dictionary<string, string?>();
+        _environment = environment;
+        _services = services;
     }
+
+    /// <summary>Uygulamanın yazdığı bütün günlük kayıtları (yapılandırılmış özellikleriyle).</summary>
+    public LogCapture Logs { get; } = new();
 
     public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
 
@@ -50,14 +62,22 @@ public sealed class TestApi : WebApplicationFactory<Program>
             builder.UseSetting(key, value);
         }
 
+        if (_environment != null)
+        {
+            builder.UseEnvironment(_environment);
+        }
+
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Time);
+            services.AddSingleton<ILoggerProvider>(Logs);
             if (_postgres == null)
             {
                 services.RemoveAll<IAuthStore>();
                 services.AddSingleton<IAuthStore>(Store);
             }
+
+            _services?.Invoke(services);
         });
     }
 }

@@ -154,7 +154,8 @@ Kurgu İncili › Teknik notlar'daki tablolar (F2-02). Varlıklar `ErlikBorcu.Do
   Bu sınıflar Core'un sonucunu (`Blackening`, `HeroTrust`, `YsoldeTrust`) ya da yalnızca oyun kaynaklarını sayan
   bir enum alır (`EmberSource`: sefer, derin sefer, eritme, mezar taşı). Satın alma tarafı F8-03'te.
 - **Karalık gizliliği:** sayılar (`Value`, `Delta`, `Before`, `After`, `StartingBlackening`) internal'dır. Domain'in
-  internal'larını yalnızca Infrastructure ve onun testleri görür. `Karalik.Tier` kademeyi verir.
+  internal'larını yalnızca Infrastructure ve onun testleri görür. `Karalik.Tier` kademeyi verir. `Karalik` ve
+  `KaralikLogEntry`'nin `ToString`'i sayı yazmaz (kademe, sıra, olay), günlüğe düşerse de sayı görünmez.
 - **Mimari testler** (`Api.Tests/Architecture`) derlenmiş kodun IL'ini okur ve şunları denetler:
   - Api karalik satırlarına dokunmaz ve Infrastructure'dan yalnızca `DependencyInjection`'ı kullanır.
   - Application Infrastructure'a bağlı değildir.
@@ -188,8 +189,9 @@ Authorization: Bearer <JWT>
 
 - **Kök alanlar:** `state_version`, `server_time`, `content_version`, `game_day`, `next_day_starts_at`.
 - **`generation`:** `number`, `heir_name`, `embers`, `descent`, `ember_multiplier` (milyonda; 1 000 000 = ×1).
-- **`karalik`:** yalnızca `tier` (`er`, `erlik`, `master`, `abyss`), `address` (Karga'nın hitabı) ve `mirror`
-  (aynadaki yüz). Sayı gitmez.
+- **`crow_address`** (Karga'nın hitabı: `er`, `erlik`, `master`, `master_low_voice`) ve **`mirror_face`**
+  (aynadaki yüz: `own_face`, `anvil_soot`, `fathers_lines`, `unknown_face`): Karalıktan giden tek bilgi, ikisi de
+  kademenin adı. Sayı, kademe sırası ve adında karalık geçen alan yoktur (aşağıda, Blackening gizliliği).
 - **`well_lamp`:** `active`, `permanent`, `until`, `offline_cap_minutes`.
 - **`queues[]`:** `index`, `budget_remaining_minutes`, `minutes_processed` ve `expedition`.
   - `expedition` boş olabilir. Alanları: `layer`, `team`, `duration_minutes`, `minutes_elapsed`, `finished`,
@@ -319,6 +321,40 @@ kimlikle (`item_id` = envanterdeki `id`) başvurulur. Akış: `GameState.Equip/U
   kuşama bağlıdır, dönüşte o kuşam geri yazılır.
 - Testler: `Infrastructure.Tests/Sync/InventoryActionsTests.cs` (Domain) ve `Api.Tests/Sync/InventoryApiTests.cs`
   (uçtan uca, PostgreSQL, sahte saat).
+
+## Blackening gizliliği (server/, F2-07)
+
+Kanon kuralı 12: hiçbir uç nokta Karalık sayısını dönmez. İstemciye yalnızca `crow_address` ve `mirror_face` gider.
+Sayıyı bir kez gösterecek final ekranı (F5-05) henüz yoktur; `BlackeningPrivacyTests.RevealOnce` onun için ayrılmış boş
+listedir. Denetim çalışma zamanında, `Api.Tests/Privacy` altındadır (PostgreSQL, `Category=Docker`, core-server'da koşar).
+
+- **Koşular (`PrivacyRuns`):** aynı senaryo takımı, karalığı 25, 26, 37, 41, 49, 60, 61, 63, 85, 86 ve 88 olan on bir
+  hesapta koşar.
+  - Her hesabın karalık günlüğü, Core'un yeniden oynatmasıyla tutan gerçek olaylardan kurulur.
+  - kol_seed ve saat aynıdır, ortam Production'dır, günlük düzeyi Debug'dır.
+  - Senaryo takımı her uca en az bir başarılı ve bir hatalı çağrı yapar: 400, 401, 409, 503, boss reddi, idempotent
+    tekrar ve bozuk JSON. 18 uç, 51 adlı senaryo; her yetkili istekten önceki refresh de kaydedilir, koşu başına
+    90 istek.
+- **Uç envanteri:** `EndpointDataSource`'taki her uç için başarılı ve hatalı senaryo aranır. Senaryosu olmayan yeni
+  bir uç testi kırar. Bilerek kapsam dışı bırakılanların listesi (`OutOfScope`) boştur.
+- **Alan adları:** gövdede ve başlıklarda `kara`, `black`, `dark` geçen ad yoktur.
+- **Sayılar:** koşunun karalık sayıları, yani değer, günlükteki önce/sonra değerleri ve kurulan olayların deltaları,
+  hiçbir gövde alanında, metnin içinde, başlıkta ve günlük kaydında çıkmaz.
+  - Çakışma açıkça ele alınır. Sayı o koşunun kümesindeyse, kümesinde olmayan bir koşuda aynı yerde de aynı olmalıdır;
+    o zaman alan karalığı izlemiyordur.
+  - Kümeden bilerek çıkarılanlar iki sayıdır: başlangıç 20 ve senaryonun kendi gömme kararının -3'ü. İkisi de
+    kanon sabitidir.
+- **Yan kanal:** aynı kademedeki 41 ve 49 için bütün yanıtlar, zaman damgaları, kimlikler ve jetonlar dışında bayt
+  bayt aynıdır. Bu, ölçeklenmiş bir çarpan gibi dolaylı sızıntıyı da yakalar. Kahraman güveni çarpanı
+  (×1.00–1.10) güvene bağlıdır, karalığa değil.
+- **Hata yolları:** Development dışında işlenmeyen istisna ayrıntısız bir ProblemDetails (500) olur
+  (`AddProblemDetails` + `UseExceptionHandler`). Staging ve Production bunu gösterir, Development geliştirici
+  sayfasını açar (`ErrorPageTests`).
+- **Şema ve önbellek:**
+  - Yayınlanan OpenAPI/Swagger belgesi yoktur.
+  - Yanıt sözleşmelerinde karalık adlı alan, Core `Lineage` tipi ya da enum yoktur (`SchemaAndCacheTests`).
+  - Yanıt, çıktı ya da dağıtık önbellek kayıtlı değildir. Redis yalnızca sağlık denetiminde kullanılır
+    (`Redis_IsUsedOnlyByTheHealthCheck`).
 
 ## Boss uçları: /boss (server/)
 

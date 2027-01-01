@@ -113,6 +113,17 @@ public abstract class PostgresApiTest : IAsyncLifetime
         _ => Array.Empty<string>(),
     };
 
+    /// <summary>
+    /// Karalıktan yanıta giden tek bilgi (F2-07): Karga'nın hitabı ve aynadaki yüz, "hitap|ayna". Gövdede adı karalık ya da
+    /// blackening olan bir alan yoktur.
+    /// </summary>
+    protected static string Standing(JsonObject body)
+    {
+        Assert.DoesNotContain(Paths(body), p => p.Contains("karalik", StringComparison.OrdinalIgnoreCase) ||
+            p.Contains("blackening", StringComparison.OrdinalIgnoreCase));
+        return body["crow_address"]!.GetValue<string>() + "|" + body["mirror_face"]!.GetValue<string>();
+    }
+
     private static string Join(string prefix, string key) => prefix.Length == 0 ? key : prefix + "." + key;
 
     /// <summary>

@@ -39,6 +39,11 @@ public sealed record BossSubmitRequest(long? StateVersion, Guid? RequestId, Guid
 /// <summary>Oturumu bırak (yenilgi sayılır).</summary>
 public sealed record BossAbandonRequest(long? StateVersion, Guid? RequestId, Guid? SessionId);
 
+/// <summary>
+/// Oyun özeti. Karalıktan yalnızca <c>crow_address</c> (Karga'nın hitabı: er, erlik, master, master_low_voice) ve
+/// <c>mirror_face</c> (aynadaki yüz: own_face, anvil_soot, fathers_lines, unknown_face) gider. İkisi de kademenin adıdır;
+/// sayı ve kademe sırası gitmez (kanon kuralı 12, F2-07).
+/// </summary>
 public sealed record SyncResponse(
     long StateVersion,
     DateTimeOffset ServerTime,
@@ -46,7 +51,8 @@ public sealed record SyncResponse(
     long GameDay,
     DateTimeOffset NextDayStartsAt,
     GenerationView Generation,
-    KaralikView Karalik,
+    string CrowAddress,
+    string MirrorFace,
     WellLampView WellLamp,
     IReadOnlyList<HeroView> Heroes,
     IReadOnlyList<ItemView> Inventory,
@@ -61,9 +67,6 @@ public sealed record SyncResponse(
 
 /// <summary><c>ember_multiplier</c>: yeni seferin kor çarpanı, ham Fixed (1.0 = 1_000_000).</summary>
 public sealed record GenerationView(int Number, string HeirName, long Embers, int Descent, long EmberMultiplier);
-
-/// <summary>Kademe (er, erlik, master, abyss), Karga'nın hitabı ve aynadaki yüz.</summary>
-public sealed record KaralikView(string Tier, string Address, string Mirror);
 
 public sealed record WellLampView(bool Active, bool Permanent, DateTimeOffset? Until, int OfflineCapMinutes);
 

@@ -37,6 +37,9 @@ public sealed class Karalik
     /// <summary>İstemciye gidebilen tek Karalık bilgisi: kademe (hitap ve ayna buradan).</summary>
     public BlackeningTier Tier => BlackeningTiers.TierOf(Value);
 
+    /// <summary>Günlüğe ya da bir hata iletisine düşerse sayı değil yalnızca kademe görünür (F2-07).</summary>
+    public override string ToString() => $"Karalik(generation={GenerationId}, tier={Tier})";
+
     internal void Set(int value, int recordedChanges, DateTimeOffset now)
     {
         Value = value;
@@ -89,4 +92,7 @@ public sealed class KaralikLogEntry
     internal int After { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>Günlüğe ya da bir hata iletisine düşerse delta, önceki ve sonraki değer görünmez (F2-07).</summary>
+    public override string ToString() => $"KaralikLogEntry(generation={GenerationId}, sequence={Sequence}, event={Event})";
 }

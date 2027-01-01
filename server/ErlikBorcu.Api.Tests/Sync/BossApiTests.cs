@@ -32,7 +32,7 @@ public sealed class BossApiTests : PostgresApiTest
     public async Task AutoPlayerLog_Victory_IsReplayed_AndRewarded()
     {
         var (player, session) = await OpenAsync(win: true);
-        var (log, result) = Play(session);
+        var (log, result) = BossClient.Play(Pack, session);
         Assert.True(result.Won);
         var embers = await EmbersAsync(player);
         var items = await ItemCountAsync(player);
@@ -67,7 +67,7 @@ public sealed class BossApiTests : PostgresApiTest
     public async Task OneChangedInput_IsRejected_NoReward()
     {
         var (player, session) = await OpenAsync(win: true);
-        var (log, result) = Play(session);
+        var (log, result) = BossClient.Play(Pack, session);
         var embers = await EmbersAsync(player);
         var items = await ItemCountAsync(player);
         // Tek girdi değişir: 3. girdinin sahibi başka kahraman (sıra onda değil).
@@ -94,7 +94,7 @@ public sealed class BossApiTests : PostgresApiTest
     {
         // Faz 2 kapısı: kaybedilen savaşı "kazandım" diye bildirmek ve hash uydurmak ödül almaz.
         var (player, session) = await OpenAsync(win: false);
-        var (log, result) = Play(session);
+        var (log, result) = BossClient.Play(Pack, session);
         Assert.False(result.Won);
         var embers = await EmbersAsync(player);
         var items = await ItemCountAsync(player);
@@ -107,7 +107,7 @@ public sealed class BossApiTests : PostgresApiTest
 
         // Yeni oturum (yeni seed): uydurma hash ve tek satırlık uydurma kayıt.
         var second = (await player.PostOkAsync(Start, StartBody(player)))["boss_session"]!;
-        var fake = await player.PostOkAsync(Submit, SubmitBody(player, second, Play(second).Log, "victory", new string('a', 64)));
+        var fake = await player.PostOkAsync(Submit, SubmitBody(player, second, BossClient.Play(Pack, second).Log, "victory", new string('a', 64)));
         Assert.Equal("result_mismatch", fake["boss_result"]!["error"]!.GetValue<string>());
         var third = (await player.PostOkAsync(Start, StartBody(player)))["boss_session"]!;
         var shortLog = await player.PostOkAsync(Submit, SubmitBody(player, third, new[] { "hero_0001 Attack boss" }, "victory", new string('a', 64)));
@@ -186,7 +186,7 @@ public sealed class BossApiTests : PostgresApiTest
 
         // Yeni oturum: yeni oturum_no, yeni seed (tekrar deneme kovalamaya kapı yok).
         var second = (await player.PostOkAsync(Start, StartBody(player)))["boss_session"]!;
-        Assert.Equal(Hex(kol.Gen(1).Descent(0).Boss(1, 1)), second["boss_seed"]!.GetValue<string>());
+        Assert.Equal(BossClient.Hex(kol.Gen(1).Descent(0).Boss(1, 1)), second["boss_seed"]!.GetValue<string>());
         Assert.NotEqual(first["boss_seed"]!.GetValue<string>(), second["boss_seed"]!.GetValue<string>());
         Assert.True(second["team"]!.AsArray().All(m => m!["injured"]!.GetValue<bool>())); // yaralı %20 zayıf girer
 
@@ -197,10 +197,10 @@ public sealed class BossApiTests : PostgresApiTest
         Assert.Equal(new[] { "0|4", "1|5" }, await QueryAsync(
             $"SELECT number || '|' || status FROM boss_sessions WHERE account_id = '{player.AccountId}' ORDER BY number"));
         Assert.Equal("boss_session_expired", await ErrorAsync(player, Submit,
-            SubmitBody(player, second, Play(second).Log, "victory", "x"), HttpStatusCode.Conflict));
+            SubmitBody(player, second, BossClient.Play(Pack, second).Log, "victory", "x"), HttpStatusCode.Conflict));
 
         var third = (await player.PostOkAsync(Start, StartBody(player)))["boss_session"]!;
-        Assert.Equal(Hex(kol.Gen(1).Descent(0).Boss(1, 2)), third["boss_seed"]!.GetValue<string>());
+        Assert.Equal(BossClient.Hex(kol.Gen(1).Descent(0).Boss(1, 2)), third["boss_seed"]!.GetValue<string>());
         Assert.Equal(new[] { "3" }, await QueryAsync($"SELECT boss_sessions_started FROM floor_progress WHERE account_id = '{player.AccountId}'"));
     }
 
@@ -210,7 +210,7 @@ public sealed class BossApiTests : PostgresApiTest
     public async Task DuplicateSubmit_ReturnsTheFirstResult_RewardWrittenOnce()
     {
         var (player, session) = await OpenAsync(win: true);
-        var (log, result) = Play(session);
+        var (log, result) = BossClient.Play(Pack, session);
         var embers = await EmbersAsync(player);
         var items = await ItemCountAsync(player);
         var body = SubmitBody(player, session, log, "victory", result.Hash);
@@ -235,9 +235,9 @@ public sealed class BossApiTests : PostgresApiTest
         var start = player.Last!;
         var kol = await KolAsync(player);
         var descent = kol.Gen(1).Descent(0);
-        Assert.Equal(Hex(descent.Boss(1, 0)), session["boss_seed"]!.GetValue<string>());
+        Assert.Equal(BossClient.Hex(descent.Boss(1, 0)), session["boss_seed"]!.GetValue<string>());
 
-        var (log, result) = Play(session);
+        var (log, result) = BossClient.Play(Pack, session);
         var submit = await player.PostOkAsync(Submit, SubmitBody(player, session, log, "victory", result.Hash));
         var stored = unchecked((ulong)long.Parse((await QueryAsync($"SELECT kol_seed FROM accounts WHERE id = '{player.AccountId}'")).Single()));
         var hidden = new ulong[]
@@ -257,9 +257,9 @@ public sealed class BossApiTests : PostgresApiTest
             }
 
             Assert.All(lootIds, id => Assert.DoesNotContain(id, text));
-            Assert.Equal(new[] { "address", "mirror", "tier" }, body["karalik"]!.AsObject().Select(p => p.Key).Order());
+            Assert.Equal("er|own_face", Standing(body));
             Assert.DoesNotContain(Paths(body), p => p.Contains("seed", StringComparison.Ordinal) && p != "boss_session.boss_seed");
-            Assert.True(name == "start" || !text.Contains(Hex(descent.Boss(1, 0)), StringComparison.Ordinal), "kapanan oturumun seed'i yanıtta");
+            Assert.True(name == "start" || !text.Contains(BossClient.Hex(descent.Boss(1, 0)), StringComparison.Ordinal), "kapanan oturumun seed'i yanıtta");
         }
 
         Assert.Equal(new[]
@@ -284,6 +284,39 @@ public sealed class BossApiTests : PostgresApiTest
                 !p.StartsWith("boss_result.items[].affixes[]", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
     }
 
+    // ---- İniş başına (F2-06'dan devreden denetim, F2-07) ----
+
+    /// <summary>
+    /// "Yenilmiş boss yeniden dövüşülemez" kuralı kat ilerlemesiyle birlikte iniş başına tutulur
+    /// (floor_progress: kuşak, iniş, kat). Yeni inişte boss yeniden açılır: derinlik sıfırdan dolar, oturum numarası 0'dan
+    /// başlar, seed yeni descent_seed'in yaprağıdır. Yeniden İniş uç noktası henüz yok; iniş numarası onun yazacağı gibi
+    /// doğrudan artırılır.
+    /// </summary>
+    [Fact]
+    public async Task DefeatedBoss_IsPerDescent_ANewDescentReopensItWithANewSeed()
+    {
+        var (player, session) = await OpenAsync(win: true);
+        var (log, result) = BossClient.Play(Pack, session);
+        await player.PostOkAsync(Submit, SubmitBody(player, session, log, "victory", result.Hash));
+        Assert.Equal("boss_already_defeated", await ErrorAsync(player, Start, StartBody(player), HttpStatusCode.Conflict));
+
+        await ExecuteAsync(ConnectionString, $"UPDATE generations SET descent_number = 1 WHERE account_id = '{player.AccountId}' AND ended_at IS NULL");
+        var floor = Floor(await player.SyncAsync(player.Version));
+        Assert.Equal((0, false, false), (floor["depth"]!.GetValue<int>(), floor["boss_gate_open"]!.GetValue<bool>(), floor["boss_defeated"]!.GetValue<bool>()));
+        Assert.Equal("depth_not_full", await ErrorAsync(player, Start, StartBody(player), HttpStatusCode.Conflict));
+
+        await ExpeditionAsync(player, 120);
+        var reopened = (await player.PostOkAsync(Start, StartBody(player)))["boss_session"]!;
+
+        var kol = await KolAsync(player);
+        Assert.Equal(BossClient.Hex(kol.Gen(1).Descent(1).Boss(1, 0)), reopened["boss_seed"]!.GetValue<string>());
+        Assert.NotEqual(session["boss_seed"]!.GetValue<string>(), reopened["boss_seed"]!.GetValue<string>());
+        Assert.Equal(new[] { "0|true|1", "1|false|1" }, await QueryAsync($"""
+            SELECT descent_number || '|' || boss_defeated || '|' || boss_sessions_started FROM floor_progress
+            WHERE account_id = '{player.AccountId}' ORDER BY descent_number
+            """));
+    }
+
     // ---- Yardımcılar ----
 
     /// <summary>
@@ -298,58 +331,13 @@ public sealed class BossApiTests : PostgresApiTest
         await ExpeditionAsync(player, 120);
         Assert.True(Floor(player.Last!)["boss_gate_open"]!.GetValue<bool>());
 
-        var kol = FindKol(player.Last!, win);
+        var heroes = player.Last!["heroes"]!.AsArray();
+        var kol = BossClient.FindKol(Pack, i => heroes[i]!["status"]!.GetValue<string>() == "wounded", 0, win);
         await ExecuteAsync(ConnectionString, $"UPDATE accounts SET kol_seed = {unchecked((long)kol)} WHERE id = '{player.AccountId}'");
         var session = (await player.PostOkAsync(Start, StartBody(player)))["boss_session"]!;
-        Assert.Equal(Hex(RootSeeds.KolFromStored(kol).Gen(1).Descent(0).Boss(1, 0)), session["boss_seed"]!.GetValue<string>());
-        Assert.Equal(win, Play(session).Result.Won);
+        Assert.Equal(BossClient.Hex(RootSeeds.KolFromStored(kol).Gen(1).Descent(0).Boss(1, 0)), session["boss_seed"]!.GetValue<string>());
+        Assert.Equal(win, BossClient.Play(Pack, session).Result.Won);
         return (player, session);
-    }
-
-    private const ulong SearchFrom = 0x5EED_B055_0000_0000UL;
-
-    /// <summary>Kadronun şu anki haliyle (kuşamsız) ilk oturumu istenen sonuçla biten ilk kol_seed.</summary>
-    private static ulong FindKol(JsonObject body, bool win)
-    {
-        var heroes = body["heroes"]!.AsArray();
-        var roster = Pack.Heroes.OrderBy(h => h.Id.Value, StringComparer.Ordinal).ToArray();
-        var team = roster.Select((h, i) => new ExpeditionMember(h.Id, h.Class, Array.Empty<ItemInstance>(),
-            heroes[i]!["status"]!.GetValue<string>() == "wounded", HeroTrust.None)).ToArray();
-        var initial = BattleState.Create(BattleBalance.For(Pack.Layers.Single(l => l.Id.Value == Layer).Boss), team, Fixed.One);
-        // Arama büyük değerlerden: kol_seed'in ondalık ve onaltılık yazımı yanıtta rastlantıyla geçmesin.
-        for (var kol = SearchFrom; kol < SearchFrom + 500; kol++)
-        {
-            var seed = RootSeeds.KolFromStored(kol).Gen(1).Descent(0).Boss(1, 0);
-            if (BattleReplay.Run(seed, initial, AutoPlayer.Play(seed, initial)).Result!.Won == win)
-            {
-                return kol;
-            }
-        }
-
-        throw new InvalidOperationException("Uygun kol_seed bulunamadı.");
-    }
-
-    /// <summary>
-    /// İstemcinin yaptığı: yanıttaki boss_seed ve dondurulan takımla savaşı Core'da kurar, otomatik oyuncuyla oynar.
-    /// Takımın statları yanıttakilerle aynı olmalı (istemci aynı başlangıcı görür).
-    /// </summary>
-    private static (string[] Log, BattleResult Result) Play(JsonNode session)
-    {
-        var seed = new BossSeed(ulong.Parse(session["boss_seed"]!.GetValue<string>(), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
-        var members = session["team"]!.AsArray().Select(m => new ExpeditionMember(new HeroId(m!["combat_id"]!.GetValue<string>()),
-            Enum.Parse<HeroClass>(m["class"]!.GetValue<string>(), ignoreCase: true), Array.Empty<ItemInstance>(), m["injured"]!.GetValue<bool>(),
-            new HeroTrust(m["trust"]!.GetValue<int>()))).ToArray();
-        var boss = Pack.GetBoss(new BossId(session["boss"]!.GetValue<string>()));
-        var initial = BattleState.Create(BattleBalance.For(boss), members, Fixed.FromRaw(session["difficulty"]!.GetValue<long>()));
-        Assert.Equal(initial.Boss.MaxHp, session["boss_max_hp"]!.GetValue<long>());
-        foreach (var (hero, view) in initial.Heroes.Zip(session["team"]!.AsArray()))
-        {
-            Assert.Equal((hero.MaxHp, hero.Damage.Raw, hero.Toughness.Raw, hero.Speed.Raw),
-                (view!["max_hp"]!.GetValue<long>(), view["damage"]!.GetValue<long>(), view["toughness"]!.GetValue<long>(), view["speed"]!.GetValue<long>()));
-        }
-
-        var log = AutoPlayer.Play(seed, initial);
-        return (log.Select(i => i.ToString()).ToArray(), BattleReplay.Run(seed, initial, log).Result!);
     }
 
     /// <summary>Bütün kadroyla kat 1'e sıradan sefer, süre dolunca dönüşü toplar.</summary>
@@ -387,8 +375,6 @@ public sealed class BossApiTests : PostgresApiTest
         int.Parse((await QueryAsync($"SELECT count(*) FROM items WHERE account_id = '{player.AccountId}'")).Single());
 
     private static JsonNode Floor(JsonObject body) => body["floors"]!.AsArray().Single(f => f!["layer"]!.GetValue<string>() == Layer)!;
-
-    private static string Hex(BossSeed seed) => seed.Value.ToString("x16", CultureInfo.InvariantCulture);
 
     private static async Task<string> ErrorAsync(Player player, string path, object body, HttpStatusCode expected) =>
         (await player.PostOkAsync(path, body, expected))["error"]!.GetValue<string>();

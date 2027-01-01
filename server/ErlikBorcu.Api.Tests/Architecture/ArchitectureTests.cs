@@ -75,6 +75,23 @@ public class ArchitectureTests
             Domain.GetCustomAttributes<InternalsVisibleToAttribute>().Select(a => a.AssemblyName).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>
+    /// Redis yalnızca sağlık denetiminde (bağlantı ve PING) kullanılır: sunucu ona oyun verisi yazmaz, istemciye
+    /// Redis'ten bir şey dönmez (F2-07). Redis'e veri yazan bir kullanım eklenirse burası kırılır ve karalık taraması oraya
+    /// genişletilir.
+    /// </summary>
+    [Fact]
+    public void Redis_IsUsedOnlyByTheHealthCheck()
+    {
+        var redis = typeof(StackExchange.Redis.IConnectionMultiplexer).Assembly;
+        var offenders = Server.SelectMany(a => Usages(a, t => t.Assembly == redis))
+            .Where(u => !u.StartsWith("ErlikBorcu.Infrastructure.Health.RedisHealthCheck", StringComparison.Ordinal) &&
+                        !u.StartsWith("ErlikBorcu.Infrastructure.DependencyInjection", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
     // ---- Korunan alanların tek yazma yolu ----
 
     /// <summary>[RuleProtected] özelliklerin setter'ı private; işaretli sınıfların public kurucusu ve public setter'ı yok.</summary>
@@ -110,16 +127,17 @@ public class ArchitectureTests
                     continue;
                 }
 
-                Assert.DoesNotMatch("(?i)seed|kol|leaf|yaprak|karalik(value|number)|blackening|instance", property.Name);
+                Assert.DoesNotMatch("(?i)seed|kol|leaf|yaprak|kara|black|dark|instance", property.Name);
                 queue.Enqueue(property.PropertyType);
             }
         }
 
         Assert.Contains(typeof(ErlikBorcu.Application.Sync.BossSessionView), seen);
 
-        Assert.Contains(typeof(ErlikBorcu.Application.Sync.KaralikView), seen);
-        Assert.Equal(new[] { "Address", "Mirror", "Tier" },
-            typeof(ErlikBorcu.Application.Sync.KaralikView).GetProperties().Select(p => p.Name).Order());
+        // Karalıktan yalnızca hitap ve ayna, ikisi de kademe adı (string); kademe sırası bile sayı olarak gitmez (F2-07).
+        var response = typeof(ErlikBorcu.Application.Sync.SyncResponse);
+        Assert.Equal(typeof(string), response.GetProperty(nameof(ErlikBorcu.Application.Sync.SyncResponse.CrowAddress))!.PropertyType);
+        Assert.Equal(typeof(string), response.GetProperty(nameof(ErlikBorcu.Application.Sync.SyncResponse.MirrorFace))!.PropertyType);
     }
 
     [Fact]
