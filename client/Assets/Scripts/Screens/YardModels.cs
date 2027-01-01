@@ -464,7 +464,7 @@ namespace ErlikBorcu.Client.Screens
                 Id = d.Id,
                 Name = d.Name,
                 Detail = ClassName(d.Class) + " · " + d.Profession + " · " + KindName(d.Kind),
-                Story = Join(" ", Sentence("Dileği", d.Wish), Sentence("Nereden", d.Origin)),
+                Story = Join(" · ", Sentence("Dileği", d.Wish), Sentence("Nereden", d.Origin)),
                 Accept = ButtonModel.Gated("Kabul et", gate, !full, fullReason),
                 Replace = ButtonModel.Gated(navigation.ReplaceFor == d.Id ? "Değiştirmeyi bırak" : "Birinin yerine al", gate,
                     (state?.Heroes ?? new List<HeroView>()).Count > 0, "Kadroda kimse yok."),

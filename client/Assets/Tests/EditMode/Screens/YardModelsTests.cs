@@ -85,6 +85,7 @@ namespace ErlikBorcu.Client.Tests.Screens
             Assert.IsTrue(row.Decline.Enabled);
             CollectionAssert.IsEmpty(row.Candidates, "değiştirme açılmadan aday listesi yok");
             StringAssert.Contains("günün gelen kahramanı", row.Detail);
+            Assert.AreEqual("Dileği: Borcunu ödemek · Nereden: Salt Pass köyleri", row.Story);
         }
 
         [Test]

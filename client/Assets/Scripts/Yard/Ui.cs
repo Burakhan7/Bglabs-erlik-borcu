@@ -79,14 +79,15 @@ namespace ErlikBorcu.Client.Yard
             button.targetGraphic = image;
             button.interactable = enabled;
             var colors = button.colors;
-            colors.disabledColor = new Color(1f, 1f, 1f, 0.35f);
+            // Kapalı düğme açıkça sönük: zemin koyulaşır, yazı soluklaşır (renk kodu ya da uyarı işareti yok).
+            colors.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.45f);
             button.colors = colors;
             if (onClick != null)
             {
                 button.onClick.AddListener(onClick);
             }
 
-            var text = Text("Label", rect, label, size, Palette.TextOn(background), TextAnchor.MiddleCenter);
+            var text = Text("Label", rect, label, size, enabled ? Palette.TextOn(background) : Palette.Mist, TextAnchor.MiddleCenter);
             Fill((RectTransform)text.transform, 6, 2, 6, 2);
             return button;
         }

@@ -45,6 +45,12 @@ namespace ErlikBorcu.Client.Yard
                 yield break;
             }
 
+            // Açılış ekranı (Unity splash) sönmeden çekilen görüntü kararır.
+            while (!UnityEngine.Rendering.SplashScreen.isFinished)
+            {
+                yield return null;
+            }
+
             Directory.CreateDirectory(_directory);
             var content = YardContent.From(CoreSmokeTest.LoadContent());
             hub.UseSource(() => YardDemo.Input(content));
