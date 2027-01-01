@@ -76,6 +76,8 @@ $RECYCLE.BIN/
 !.env.example
 !.env.staging.example
 appsettings.*.local.json
+# ErlikCli'nin kimlik dosyaları (kurulum sırrı, jetonlar; F2-09). Nerede çalıştırılırsa orada açılır.
+.erlikcli/
 
 # Python
 __pycache__/
