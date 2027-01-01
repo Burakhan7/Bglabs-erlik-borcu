@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Komut satırı test istemcisi (F2-09). Sunucuyla yalnızca HTTP üzerinden konuşur: Api, Application, Domain ve
+    Infrastructure'a referans vermez (ErlikCli.Tests'teki mimari testi bunu denetler). Core'u, Unity istemcisi gibi boss
+    savaşını yerelde oynatmak için kullanır; oyun kuralı burada kopyalanmaz.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>ErlikCli</RootNamespace>
+    <AssemblyName>ErlikCli</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- İstemcinin ve sunucunun kullandığı content.json (tek kaynak); boss savaşı ve eşya affix'leri bundan kurulur. -->
+  <ItemGroup>
+    <None Include="..\..\client\Assets\Resources\Content\content.json" Link="content\content.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\core\ErlikBorcu.Core\ErlikBorcu.Core.csproj" />
+  </ItemGroup>
+
+</Project>

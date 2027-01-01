@@ -27,6 +27,7 @@ söyler: istemci yalnızca niyet gönderir, sonucu sunucu hesaplar.
 ├── tools/
 │   ├── ErlikBorcu.ContentBuilder/  # CSV doğrulayıcı ve paketleyici (+ .Tests)
 │   ├── BalanceSim/                 # Denge simülatörü, konsol (+ BalanceSim.Tests)
+│   ├── ErlikCli/                   # Komut satırı test istemcisi, yalnızca HTTP (+ ErlikCli.Tests: Faz 2 kapısı)
 │   └── reference/                  # Core'un bağımsız Python referansları
 └── ops/                        # docker-compose ve işletim dosyaları
 ```
@@ -44,6 +45,8 @@ Infrastructure ◄── Api (yalnızca servis kaydı)
 - `Api` → `Infrastructure` yalnızca başlangıçtaki `AddInfrastructure` ve `MigrateDatabaseAsync` çağrıları içindir;
   uç noktalar yalnızca `Application` servislerini çağırır.
 - Her proje `Core`'u kullanabilir; `Core` hiçbir projeye ve Unity'ye bağlı değildir.
+- `tools/ErlikCli` yalnızca `Core`'a bağlıdır. Sunucuyla Unity istemcisi gibi yalnızca HTTP üzerinden konuşur. Bu kuralı
+  `ErlikCli.Tests` denetler.
 
 ## Derleme ve test
 
@@ -589,7 +592,7 @@ Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `
 
 | İş | Ne yapar | Ne zaman |
 |---|---|---|
-| `core-server` | Core ve sunucuyu derler; PostgreSQL ve Redis ile tüm .NET testlerini (kimlik entegrasyon testleri dahil) koşar | Her PR, `main`'e push |
+| `core-server` | Core'u, sunucuyu ve araçları derler. PostgreSQL ve Redis ile bütün .NET testlerini (kimlik entegrasyon testleri dahil) koşar. Ardından iki adım daha koşar: Faz 2 kapısı (`play-floor1`, `forge-boss`) ve ErlikCli'nin çalışan API'ye karşı denemesi | Her PR, `main`'e push |
 | `core-dll-sync` | Core'u derler, `client/` altındaki DLL'le aynı mı bakar | Her PR, `main`'e push |
 | `build-test` | Üstteki ikisi geçtiyse geçer (branch korumasındaki zorunlu kontrol) | Her PR, `main`'e push |
 | `unity-gate` | Unity işleri koşsun mu, karar verir | Her PR, `main`'e push |
@@ -949,6 +952,31 @@ Core'a gömülü test paketidir; oyunun gerçek içeriği değişince hash deği
 3. Aynı hash logcat'te de görünür: `adb logcat -s Unity | grep DETERMINISM_HASH=`.
 4. Hash'i `core/determinism/golden.txt`'teki `suite` satırıyla karşılaştır. Aynıysa telefon da sunucuyla aynı sonucu
    üretiyor demektir; farklıysa PR'a hash'i ve cihaz modelini yaz.
+
+## Komut satırı test istemcisi (tools/ErlikCli, F2-09)
+
+Sunucunun uçlarını komut satırından oynar. Sunucuya yalnızca HTTP üzerinden bağlanır. Boss savaşını Unity istemcisi gibi
+yerelde Core'la oynatır ve girdi kaydını gönderir. Kurulum, bütün komutlar, zaman ve staging'de elle deneme:
+[tools/ErlikCli/README.md](tools/ErlikCli/README.md).
+
+```bash
+dotnet run --project tools/ErlikCli -- guest --server local
+dotnet run --project tools/ErlikCli -- play-floor1 --server local    # gerçek zamanda yaklaşık 2 saat sürer
+```
+
+**Faz 2 kapısı:** "Kat 1 sonuna kadar oynanıyor; boss sonucu sahtelenmeye çalışıldığında sunucu reddediyor." Bu kapı
+`tools/ErlikCli.Tests` içindeki `Category=Gate` testleridir:
+
+- `play-floor1` misafir hesaptan Goldblack zaferine kadar oynar.
+- `forge-boss` üç sahte deneme yapar. Üçü de `rejected` dönmeli; kor, ganimet ve kat ilerlemesi değişmemeli.
+
+İkisi süreç içi sunucuya karşı koşar. Sunucu gerçek PostgreSQL kullanır. Saat sahtedir ve CLI'nin beklemesi bu saati
+ilerletir. Kol_seed test host'unda sabitlenir. Bu yüzden her koşu aynı seferleri ve aynı savaşı oynar. Sunucuda saati
+değiştiren bir uç yoktur.
+
+```bash
+ERLIK_TEST_POSTGRES="Host=…;Username=…;Password=…" dotnet test tools/ErlikCli.Tests --filter Category=Gate
+```
 
 ## Denge simülatörü (tools/BalanceSim)
 
