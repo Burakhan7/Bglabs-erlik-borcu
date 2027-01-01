@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ErlikBorcu.Core.Barks;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Stats;
 
@@ -286,17 +287,23 @@ namespace ErlikBorcu.Core.Content
     /// <summary>replikler.csv satırı.</summary>
     public sealed class Bark
     {
-        internal Bark(BarkId id, GlossaryEntry speaker, string trigger, string? condition, int weight, int cooldownSeconds,
-            string text, IReadOnlyList<string> canonTags)
+        /// <summary>Satış içeren satırın kanon etiketi (kural 16). Böyle bir satır hiçbir hikâye karakterine verilmez.</summary>
+        public const string SalesTag = "satis";
+
+        internal Bark(BarkId id, GlossaryEntry speaker, string trigger, string? condition, BarkCondition conditions, int weight,
+            int cooldownSeconds, int cooldownTriggers, string text, IReadOnlyList<string> canonTags)
         {
             Id = id;
             Speaker = speaker;
             Trigger = trigger;
             Condition = condition;
+            Conditions = conditions;
             Weight = weight;
             CooldownSeconds = cooldownSeconds;
+            CooldownTriggers = cooldownTriggers;
             Text = text;
             CanonTags = canonTags;
+            IsSales = ((IList<string>)canonTags).Contains(SalesTag);
         }
 
         public BarkId Id { get; }
@@ -307,12 +314,22 @@ namespace ErlikBorcu.Core.Content
         /// <summary>tetikleyici: kodun yayınladığı olay (on_item_melt…).</summary>
         public string Trigger { get; }
 
-        /// <summary>kosul ifadesi (ayrıştırma F3-03'te); boşsa null = her zaman.</summary>
+        /// <summary>kosul sütununun metni; boşsa null = her zaman.</summary>
         public string? Condition { get; }
+
+        /// <summary>kosul, ayrıştırılmış: hitap (yoksa her hitap) ve bağlam koşulları (<see cref="BarkConditions"/>).</summary>
+        public BarkCondition Conditions { get; }
 
         public int Weight { get; }
 
+        /// <summary>bekleme_sn: aynı satır yeniden gelmeden önce geçmesi gereken süre (sunucu saatiyle, saniye).</summary>
         public int CooldownSeconds { get; }
+
+        /// <summary>bekleme_tetik: aynı satır, kendi tetikleyicisinin bu kadar tetiklenmesi geçmeden yeniden gelmez (0 = hemen gelebilir).</summary>
+        public int CooldownTriggers { get; }
+
+        /// <summary>Satış etiketli mi (<see cref="SalesTag"/>).</summary>
+        public bool IsSales { get; }
 
         public string Text { get; }
 

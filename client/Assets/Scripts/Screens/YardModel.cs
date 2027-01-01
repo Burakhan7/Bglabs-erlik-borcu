@@ -17,8 +17,11 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Üstteki otomatik savaş şeridi (yer tutucu: seferdeki takımın satırı).</summary>
         public string Strip { get; set; }
 
-        /// <summary>Crow'un balonu (yer tutucu satır; replik motoru F3-03).</summary>
+        /// <summary>Crow'un balonu (replik motoru, F3-03); null = bu an satır yok, balon görünmez.</summary>
         public string Crow { get; set; }
+
+        /// <summary>Alçak ton (dördüncü kademe): balon sönük ve küçük. Metin aynıdır. Görsel fark yer tutucu (F3-09).</summary>
+        public bool CrowLow { get; set; }
 
         /// <summary>Bağlantı durumu satırı (çevrimdışı, önbellekten…); her şey yolundaysa boş.</summary>
         public string Status { get; set; }

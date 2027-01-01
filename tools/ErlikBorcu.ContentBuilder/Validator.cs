@@ -1,3 +1,4 @@
+using ErlikBorcu.Core.Barks;
 using System.Text.RegularExpressions;
 
 namespace ErlikBorcu.ContentBuilder;
@@ -176,6 +177,11 @@ public static class Validator
             }
         }
 
+        if (byName.TryGetValue("replikler", out var barks))
+        {
+            ValidateBarks(barks, byName.TryGetValue("sozluk", out var terms) ? terms : null, errors);
+        }
+
         if (byName.TryGetValue("sozluk", out var glossary))
         {
             var scanner = new ProperNounScanner(glossary.Rows.Select(r => r["terim"]), exemptions);
@@ -206,6 +212,62 @@ public static class Validator
             .OrderBy(e => Array.FindIndex(Schema.Tables, t => e.File.EndsWith(t.FileName, StringComparison.Ordinal)))
             .ThenBy(e => e.Line)
             .ToList();
+    }
+
+    /// <summary>Crow'un hitapları: her tetikleyicide her biri için en az bir satır olmalı (yazım bütçesi 5 × 3).</summary>
+    public static readonly string[] CrowAddresses = { "er", "erlik", "master" };
+
+    /// <summary>Hikâye karakterlerinin sözlük türleri (kural 16: hiçbiri satış yapmaz).</summary>
+    private static readonly string[] StoryKinds = { "karakter", "ata" };
+
+    private static void ValidateBarks(Table barks, Table? glossary, List<ValidationError> errors)
+    {
+        // Yinelenen kimliği benzersiz-kimlik kuralı bildirir; burada ilki yeter.
+        var kinds = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in glossary?.Rows ?? Enumerable.Empty<Row>())
+        {
+            kinds.TryAdd(row["id"], row["tur"]);
+        }
+
+        var crowLines = new List<(Row Row, BarkAddress? Address)>();
+        foreach (var row in barks.Rows)
+        {
+            BarkCondition condition;
+            try
+            {
+                condition = BarkConditions.Parse(row["kosul"]);
+            }
+            catch (FormatException e)
+            {
+                errors.Add(new ValidationError(barks.Path, row.Line, Rules.Condition, $"kosul: {e.Message}"));
+                continue;
+            }
+
+            var sales = row["kanon_etiketleri"].Split('|').Contains(Core.Content.Bark.SalesTag);
+            if (sales && kinds.TryGetValue(row["konusan"], out var kind) && StoryKinds.Contains(kind))
+            {
+                errors.Add(new ValidationError(barks.Path, row.Line, Rules.Sales,
+                    $"satış etiketli satır hikâye karakterine ({row["konusan"]}) verilemez (kural 16)"));
+            }
+
+            if (row["konusan"] == BarkEngine.Crow.Value && !sales && row["tetikleyici"].Length > 0)
+            {
+                crowLines.Add((row, condition.Address));
+            }
+        }
+
+        foreach (var trigger in crowLines.GroupBy(l => l.Row["tetikleyici"], StringComparer.Ordinal))
+        {
+            foreach (var address in CrowAddresses)
+            {
+                var wanted = BarkConditions.AddressOf(address);
+                if (!trigger.Any(l => l.Address == null || l.Address == wanted))
+                {
+                    errors.Add(new ValidationError(barks.Path, trigger.First().Row.Line, Rules.MissingAddress,
+                        $"\"{trigger.Key}\" için Crow'un \"{address}\" hitabında satır yok"));
+                }
+            }
+        }
     }
 
     public static IEnumerable<string> ReadExemptions(string path) =>

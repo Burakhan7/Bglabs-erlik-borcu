@@ -5,6 +5,7 @@ using ErlikBorcu.Core.Expeditions.Deep;
 using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Lineage;
 using ErlikBorcu.Core.Lodge;
+using ErlikBorcu.Core.Random;
 using ErlikBorcu.Core.Trust;
 using ErlikBorcu.Domain.Accounts;
 using ErlikBorcu.Domain.Game.Expeditions;
@@ -247,6 +248,12 @@ public sealed partial class GameState
     public bool HasPendingDeathDecision => Heroes.Any(h => h.AwaitsDeathDecision);
 
     public BlackeningTier? Tier => Karalik?.Tier;
+
+    /// <summary>
+    /// Açık kuşağın o günkü replik yaprağı: H(gen, BARK, gün_no) (F3-03). boss_seed gibi istemciye bilerek gider; istemci replik
+    /// seçimini bununla yapar (Core: <c>BarkEngine</c>). Kök ve kuşak seed'i gitmez.
+    /// </summary>
+    public BarkSeed BarkSeedOf(GameDay day) => Account.Kol.Gen((ulong)Generation!.Number).Bark(day.SeedValue);
 
     /// <summary>Kuyu Kandili şu an açık mı.</summary>
     public bool WellLampAt(DateTimeOffset at) => Resources?.HasWellLamp(at) ?? false;

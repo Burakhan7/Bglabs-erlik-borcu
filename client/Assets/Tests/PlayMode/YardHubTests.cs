@@ -153,6 +153,68 @@ namespace ErlikBorcu.Client.Tests
             Assert.IsTrue(hub.PlaceArt(YardPlace.Door).Label.EndsWith(YardModels.WorkMark), "bekleyen var: adın yanında sade işaret");
         }
 
+        // ---- Crow'un balonu (F3-03) ----
+
+        [UnityTest]
+        public IEnumerator CrowBalloon_IsHidden_WhenThereIsNoLine([Values(null, "", "efendim")] string address)
+        {
+            yield return LoadHub(YardHub.Layout.Portrait, online: true);
+            var hub = Hub;
+            Assert.IsTrue(hub.IsCrowVisible, "örnek durumda avluya girişte satır var");
+
+            // Sunucu bark_seed vermediyse ya da hitap okunamıyorsa motor çağrılmaz: balon hiç görünmez.
+            hub.UseSource(() =>
+            {
+                var input = YardDemo.Input(Content, online: true);
+                if (address == null)
+                {
+                    input.State.BarkSeed = null;
+                }
+                else
+                {
+                    input.State.CrowAddress = address;
+                }
+
+                return input;
+            });
+            yield return null;
+
+            Assert.IsFalse(hub.IsCrowVisible);
+            Assert.IsNull(hub.Model.Crow);
+            Assert.IsFalse(Texts(hub).Any(t => t.StartsWith("Crow", System.StringComparison.Ordinal)), "boş balon da yok");
+
+            hub.ForceLayout(YardHub.Layout.Landscape);
+            yield return null;
+            Assert.IsFalse(hub.IsCrowVisible, "yön değişince de görünmez");
+        }
+
+        [UnityTest]
+        public IEnumerator CrowBalloon_ShowsTheEnginesLine_AndTheLowToneIsDimmer()
+        {
+            yield return LoadHub(YardHub.Layout.Portrait, online: true);
+            var hub = Hub;
+
+            Assert.IsTrue(hub.IsCrowVisible);
+            StringAssert.StartsWith("Crow: «[PH] hub_enter · master · ", hub.CrowText.text);
+            var text = hub.CrowText.text;
+            var size = hub.CrowText.fontSize;
+            var color = hub.CrowText.color;
+
+            hub.UseSource(() =>
+            {
+                var input = YardDemo.Input(Content, online: true);
+                input.State.CrowAddress = "master_low_voice";
+                return input;
+            });
+            yield return null;
+
+            Assert.IsTrue(hub.IsCrowVisible);
+            Assert.AreEqual(text, hub.CrowText.text, "alçak tonda metin aynı");
+            Assert.Less(hub.CrowText.fontSize, size, "alçak ton küçük");
+            Assert.Less(Brightness(hub.CrowText.color), Brightness(color), "alçak ton sönük");
+            Assert.Less(Brightness(hub.CrowBalloon.color), Brightness(Palette.Steel));
+        }
+
         // ---- Yardımcılar ----
 
         private static void AssertDoorReplacing(YardHub hub)
@@ -180,6 +242,8 @@ namespace ErlikBorcu.Client.Tests
                 Assert.IsFalse(Sales.IsMatch(text), text);
             }
         }
+
+        private static float Brightness(Color c) => c.r + c.g + c.b;
 
         private static string[] Texts(YardHub hub) =>
             hub.GetComponentsInChildren<Text>(false).Where(t => t.gameObject.activeInHierarchy).Select(t => t.text).ToArray();

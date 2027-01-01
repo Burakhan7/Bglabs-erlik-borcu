@@ -59,7 +59,7 @@ public static class Schema
             NameColumns: new[] { "ad" },
             References: Array.Empty<Reference>()),
         new("replikler", "rep_",
-            new[] { "id", "konusan", "tetikleyici", "kosul", "agirlik", "bekleme_sn", "metin", "kanon_etiketleri" },
+            new[] { "id", "konusan", "tetikleyici", "kosul", "agirlik", "bekleme_sn", "bekleme_tetik", "metin", "kanon_etiketleri" },
             Required: new[] { "id", "konusan", "tetikleyici", "agirlik", "bekleme_sn", "metin", "kanon_etiketleri" },
             TextColumns: new[] { "metin" },
             NameColumns: Array.Empty<string>(),

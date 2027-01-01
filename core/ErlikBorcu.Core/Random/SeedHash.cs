@@ -24,6 +24,7 @@ namespace ErlikBorcu.Core.Random
         Pvp = 0x505650UL,
         BossLoot = 0x424F53534C4F4F54UL,
         Roster = 0x524F53544552UL,
+        Pick = 0x5049434BUL,
     }
 
     /// <summary>Seed ağacının tek türetme fonksiyonu.</summary>

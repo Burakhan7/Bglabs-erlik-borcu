@@ -178,6 +178,24 @@ public sealed class BlackeningPrivacyTests(PrivacyRuns fixture) : IClassFixture<
         Assert.Equal(a.Exchanges.Select(Normalized), b.Exchanges.Select(Normalized));
     }
 
+    /// <summary>
+    /// bark_seed (F3-03) Karalıktan türemez: koşuların kol_seed'i ve saati aynı, karalıkları farklı; her senaryoda yanıtların
+    /// bark_seed'i bütün koşularda aynıdır. Hatalı yanıtlarda (durum gövdesi yok) alan hiç yoktur.
+    /// </summary>
+    [Fact]
+    public void BarkSeed_IsTheSameForEveryKaralik()
+    {
+        var seeds = Runs.Select(r => r.Exchanges.Select(e => PrivacyScan.Parse(e.Body) is System.Text.Json.Nodes.JsonObject body && body.ContainsKey("bark_seed")
+                ? e.Scenario + "=" + body["bark_seed"]!.GetValue<string>()
+                : e.Scenario + "=-").ToList())
+            .ToList();
+
+        Assert.Contains(seeds[0], s => !s.EndsWith("=-", StringComparison.Ordinal));
+        Assert.All(seeds, s => Assert.Equal(seeds[0], s));
+        Assert.All(Runs.SelectMany(r => r.Exchanges).Where(e => e.Status >= 400),
+            e => Assert.DoesNotContain("bark_seed", e.Body, StringComparison.Ordinal));
+    }
+
     /// <summary>Rakamsız yenileme jetonu da maskelenir (yoksa yukarıdaki karşılaştırma ~%8 olasılıkla kırılırdı).</summary>
     [Fact]
     public void Mask_CoversRefreshTokensWithoutDigits()

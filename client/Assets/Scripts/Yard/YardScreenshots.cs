@@ -73,6 +73,15 @@ namespace ErlikBorcu.Client.Yard
             });
             yield return Shot(hub, YardHub.Layout.Landscape, "landscape-mezarlik", () => navigation.Open(YardPlace.Graveyard));
 
+            // Dördüncü kademe (F3-03): aynı satır alçak tonda, balon sönük ve küçük (yer tutucu görsel fark, F3-09).
+            hub.UseSource(() =>
+            {
+                var input = YardDemo.Input(content);
+                input.State.CrowAddress = "master_low_voice";
+                return input;
+            });
+            yield return Shot(hub, YardHub.Layout.Portrait, "portrait-alcak-ses", () => navigation.Select(YardTab.Expedition));
+
             exitCode = 0;
             Application.Quit(exitCode);
         }

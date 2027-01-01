@@ -190,4 +190,102 @@ public class RuleTests
 
         Assert.Contains("nadirlik_agirligi", Single(content.Validate(), Rules.Header).Message);
     }
+
+    // ---- Replikler (F3-03) ----
+
+    [Fact]
+    public void Condition_UnknownAddress_Fails()
+    {
+        using var content = new TestContent();
+        content.Replace("replikler.csv", "rep_0001,soz_0001,on_item_melt,hitap==er,", "rep_0001,soz_0001,on_item_melt,hitap==efendim,");
+
+        var error = Single(content.Validate(), Rules.Condition);
+        Assert.Equal(2, error.Line);
+        Assert.Contains("efendim", error.Message);
+    }
+
+    [Theory]
+    [InlineData("karalik>=50", "bilinmeyen koşul anahtarı")]
+    [InlineData("kat==ikinci", "tamsayı")]
+    [InlineData("hitap>=er", "yalnızca ==")]
+    [InlineData("hitap==er&hitap==erlik", "bir kez")]
+    public void Condition_BadSyntax_Fails(string condition, string message)
+    {
+        using var content = new TestContent();
+        content.Replace("replikler.csv", "rep_0001,soz_0001,on_item_melt,hitap==er,", $"rep_0001,soz_0001,on_item_melt,{condition},");
+
+        Assert.Contains(message, Single(content.Validate(), Rules.Condition).Message);
+    }
+
+    [Fact]
+    public void Sales_OnAStoryCharacter_Fails()
+    {
+        using var content = new TestContent();
+        content.Replace("replikler.csv", "Tamu’da sessizlik.,kural4", "Tamu’da sessizlik.,kural4|satis");
+
+        var error = Single(content.Validate(), Rules.Sales);
+        Assert.Equal(7, error.Line);
+        Assert.Contains("kural 16", error.Message);
+    }
+
+    [Fact]
+    public void Sales_OnANonStorySpeaker_Passes()
+    {
+        using var content = new TestContent();
+        content.Replace("replikler.csv", "rep_0006,soz_0001,", "rep_0006,soz_0004,")
+            .Replace("replikler.csv", "Tamu’da sessizlik.,kural4", "Tamu’da sessizlik.,kural4|satis");
+
+        Assert.Empty(content.Validate());
+    }
+
+    // Kural kimliğe bakar: Crow, BarkEngine.Crow (soz_0003). Test sözlüğünde soz_0003 başka bir adla durur; kural için önemsiz.
+
+    [Fact]
+    public void MissingAddress_CrowTriggerWithOnlyEr_FailsForErlikAndMaster()
+    {
+        using var content = new TestContent();
+        AppendCrow(content, "on_test", "hitap==er", "hitap==er", "hitap==er", "hitap==er", "hitap==er");
+
+        var errors = content.Validate();
+        Assert.Equal(2, errors.Count);
+        Assert.All(errors, e => Assert.Equal(Rules.MissingAddress, e.Rule));
+        Assert.Contains(errors, e => e.Message.Contains("\"on_test\" için Crow'un \"erlik\" hitabında satır yok"));
+        Assert.Contains(errors, e => e.Message.Contains("\"master\""));
+        Assert.All(errors, e => Assert.Equal(12, e.Line));
+    }
+
+    [Fact]
+    public void MissingAddress_AnyLineCoversEveryAddress()
+    {
+        using var content = new TestContent();
+        AppendCrow(content, "on_test", "hitap==er", "hitap==er", "", "hitap==er", "hitap==er");
+
+        Assert.Empty(content.Validate());
+    }
+
+    [Fact]
+    public void MissingAddress_EachAddressOnce_Passes()
+    {
+        using var content = new TestContent();
+        AppendCrow(content, "on_test", "hitap==er", "hitap==erlik", "hitap==master&kat>=2", "hitap==er", "hitap==er");
+
+        Assert.Empty(content.Validate());
+    }
+
+    [Fact]
+    public void MissingAddress_OtherSpeakersAreNotChecked()
+    {
+        // Test içeriğinin tüm replikleri soz_0001'e ait ve yalnızca "er" hitabında: Crow değil, kural bakmaz.
+        using var content = new TestContent();
+
+        Assert.DoesNotContain(content.Validate(), e => e.Rule == Rules.MissingAddress);
+    }
+
+    private static void AppendCrow(TestContent content, string trigger, params string[] conditions)
+    {
+        for (var i = 0; i < conditions.Length; i++)
+        {
+            content.Append("replikler.csv", $"rep_{20 + i:D4},soz_0003,{trigger},{conditions[i]},10,0,2,Test satırı.,kural8");
+        }
+    }
 }

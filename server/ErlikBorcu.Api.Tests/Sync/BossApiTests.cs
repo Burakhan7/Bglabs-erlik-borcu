@@ -258,7 +258,9 @@ public sealed class BossApiTests : PostgresApiTest
 
             Assert.All(lootIds, id => Assert.DoesNotContain(id, text));
             Assert.Equal("er|own_face", Standing(body));
-            Assert.DoesNotContain(Paths(body), p => p.Contains("seed", StringComparison.Ordinal) && p != "boss_session.boss_seed");
+            Assert.DoesNotContain(Paths(body), p => p.Contains("seed", StringComparison.Ordinal) && p != "boss_session.boss_seed" && p != "bark_seed");
+            Assert.Equal(kol.Gen(1).Bark(body["game_day"]!.GetValue<ulong>()).Value.ToString("x16", CultureInfo.InvariantCulture),
+                body["bark_seed"]!.GetValue<string>());
             Assert.True(name == "start" || !text.Contains(BossClient.Hex(descent.Boss(1, 0)), StringComparison.Ordinal), "kapanan oturumun seed'i yanıtta");
         }
 

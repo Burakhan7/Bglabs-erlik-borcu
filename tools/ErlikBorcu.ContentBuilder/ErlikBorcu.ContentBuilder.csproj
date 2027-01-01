@@ -11,6 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- F3-03: replik koşulları Core'un kendi ayrıştırıcısıyla denetlenir (BarkConditions); tek sözdizimi, tek kaynak. -->
+    <ProjectReference Include="..\..\core\ErlikBorcu.Core\ErlikBorcu.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="exemptions.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="rule-levels.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
+using ErlikBorcu.Core.Barks;
 using ErlikBorcu.Core.Numerics;
 using ErlikBorcu.Core.Stats;
 
@@ -362,8 +363,19 @@ namespace ErlikBorcu.Core.Content
                         throw row.Error("kanon_etiketleri", "boş etiket");
                     }
 
-                    var bark = new Bark(id, speaker, row.Required("tetikleyici"), row.Optional("kosul"), row.Int("agirlik", 0),
-                        row.Int("bekleme_sn", 0), row.Required("metin"), tags.AsReadOnly());
+                    var condition = row.Optional("kosul");
+                    BarkCondition parsed;
+                    try
+                    {
+                        parsed = BarkConditions.Parse(condition);
+                    }
+                    catch (FormatException e)
+                    {
+                        throw row.Error("kosul", e.Message);
+                    }
+
+                    var bark = new Bark(id, speaker, row.Required("tetikleyici"), condition, parsed, row.Int("agirlik", 0),
+                        row.Int("bekleme_sn", 0), row.OptionalInt("bekleme_tetik", 0, 0), row.Required("metin"), tags.AsReadOnly());
                     Add(Barks, id, bark, row);
                 }
             }
@@ -562,6 +574,9 @@ namespace ErlikBorcu.Core.Content
 
                 return value;
             }
+
+            /// <summary>Sütun pakette olmalı; boşsa <paramref name="empty"/>.</summary>
+            internal int OptionalInt(string column, int min, int empty) => Optional(column) == null ? empty : Int(column, min);
 
             internal T Enum<T>(string column, Dictionary<string, T> keys)
             {
