@@ -50,6 +50,10 @@ public sealed class GameStore : IGameStore
                 Queues = await _db.DailyBudgets.Where(b => b.AccountId == accountId).OrderBy(b => b.QueueIndex).ToListAsync(cancellationToken),
                 Expeditions = await _db.OrdinaryExpeditions.Where(e => e.AccountId == accountId).OrderBy(e => e.QueueIndex).ToListAsync(cancellationToken),
                 Deep = await _db.DeepExpeditions.SingleOrDefaultAsync(d => d.AccountId == accountId, cancellationToken),
+                Floors = id == null ? new List<FloorProgress>() : await _db.FloorProgress.Where(f => f.GenerationId == id).OrderBy(f => f.DescentNumber).ThenBy(f => f.LayerId).ToListAsync(cancellationToken),
+                // En son oturum: açık oturum (varsa) her zaman en sonuncudur, yeni oturum yalnızca açık oturum yokken açılır.
+                BossSession = await _db.BossSessions.Where(b => b.AccountId == accountId).OrderByDescending(b => b.OpenedAt).ThenByDescending(b => b.Number)
+                    .FirstOrDefaultAsync(cancellationToken),
             };
             return new Session(_db, transaction, new GameState(account, records));
         }

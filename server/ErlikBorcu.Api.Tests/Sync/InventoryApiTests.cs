@@ -171,10 +171,13 @@ public sealed class InventoryApiTests : PostgresApiTest
     }
 
     [Fact]
-    public async Task FullSet_PlusFive_Once()
+    public async Task FullSet_OnePieceGivesZero_FullSetPlusFive_Once()
     {
         var player = await StartedAsync();
-        var set = SetCatalog.FromContent(Pack).Sets.First(s => s.Pieces.Count > 0);
+        // İçerikteki her yer tutucu set en az iki parçalı (F2-06): tek parça tam set sayılmaz.
+        var sets = SetCatalog.FromContent(Pack).Sets;
+        Assert.All(sets, s => Assert.True(s.Pieces.Count >= 2, $"{s.Id.Value}: {s.Pieces.Count} parça"));
+        var set = sets[0];
         var pieces = new List<(Guid Id, string Slot)>();
         foreach (var piece in set.Pieces)
         {
@@ -182,22 +185,28 @@ public sealed class InventoryApiTests : PostgresApiTest
             pieces.Add((await GiveAsync(player, core), GameSummarySlot(core.Slot)));
         }
 
-        foreach (var (id, slot) in pieces)
+        const string karalik = "SELECT k.value || '|' || (SELECT count(*) FROM karalik_log l WHERE l.account_id = k.account_id AND l.event = 4) " +
+            "FROM karalik k WHERE k.account_id = '{0}'";
+
+        // 1 parça: +0.
+        await player.PostOkAsync(Equip, EquipBody(player, pieces[0].Id, player.HeroId(0), pieces[0].Slot));
+        Assert.Equal(new[] { "20|0" }, await QueryAsync(string.Format(karalik, player.AccountId)));
+
+        // Tam set: +5.
+        foreach (var (id, slot) in pieces.Skip(1))
         {
             await player.PostOkAsync(Equip, EquipBody(player, id, player.HeroId(0), slot));
         }
 
-        Assert.Equal(new[] { "25" }, await QueryAsync($"SELECT value FROM karalik WHERE account_id = '{player.AccountId}'"));
+        Assert.Equal(new[] { "25|1" }, await QueryAsync(string.Format(karalik, player.AccountId)));
         await player.PostOkAsync(Unequip, ItemBody(player, pieces[0].Id));
         foreach (var (id, slot) in pieces)
         {
             await player.PostOkAsync(Equip, EquipBody(player, id, player.HeroId(1), slot));
         }
 
-        Assert.Equal(new[] { "25|1" }, await QueryAsync($"""
-            SELECT k.value || '|' || (SELECT count(*) FROM karalik_log l WHERE l.account_id = k.account_id AND l.event = 4)
-            FROM karalik k WHERE k.account_id = '{player.AccountId}'
-            """));
+        // Çıkarıp yeniden giymek ve setin ikinci kahramana geçmesi: yine bir kez (çıkarınca geri düşmez).
+        Assert.Equal(new[] { "25|1" }, await QueryAsync(string.Format(karalik, player.AccountId)));
         // Karalık yanıtta yine yalnızca kademe/hitap/ayna.
         Assert.Equal(new[] { "address", "mirror", "tier" }, player.Last!["karalik"]!.AsObject().Select(p => p.Key).Order());
     }

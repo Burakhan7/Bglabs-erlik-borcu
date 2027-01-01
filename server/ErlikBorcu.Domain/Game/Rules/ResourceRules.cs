@@ -14,6 +14,9 @@ public enum EmberSource
 
     /// <summary>Ocak arkadaşının mezarına taş dikmek: iki tarafa az miktarda kor.</summary>
     MemorialStone = 3,
+
+    /// <summary>Doğrulanmış boss zaferi (F2-06).</summary>
+    BossVictory = 4,
 }
 
 /// <summary>Korun harcandığı yerler: reroll ve yükseltme.</summary>

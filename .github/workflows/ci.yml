@@ -63,7 +63,20 @@ jobs:
           ERLIK_API_URL: http://127.0.0.1:8080
           # PostgreSQL'li kimlik testleri her test için bu sunucuda boş bir veritabanı açıp siler.
           ERLIK_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=erlik_ci;Username=erlik
-        run: dotnet test --no-build --configuration Release --verbosity normal
+        # Asılan test 5 dakikada kesilir ve döküm bırakır (TestResults altında); döküm aşağıda artifact olarak yüklenir.
+        run: >-
+          dotnet test --no-build --configuration Release --verbosity normal
+          --blame-hang-timeout 5m --blame-hang-dump-type mini --results-directory TestResults
+      - name: Asılan testin dökümü
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-hang-dumps
+          path: |
+            TestResults/**/*.dmp
+            TestResults/**/Sequence_*.xml
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Determinizm alt kümesi Python referansıyla aynı mı
         # F1-11: 150 senaryoyu bağımsız Python referansı koşar; hash .NET testindeki sabitle karşılaştırılır.
         if: success() || failure()

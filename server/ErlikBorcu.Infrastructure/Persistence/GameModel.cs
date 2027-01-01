@@ -257,6 +257,47 @@ internal static class GameModel
             OwnedByGeneration(e);
         });
 
+        // F2-06: kat ilerlemesi, (kuşak, iniş, kat) başına bir satır.
+        model.Entity<FloorProgress>(e =>
+        {
+            e.ToTable("floor_progress", t =>
+            {
+                t.HasCheckConstraint("ck_floor_progress_depth", "depth BETWEEN 0 AND 10000");
+                t.HasCheckConstraint("ck_floor_progress_descent_number", "descent_number >= 0");
+                t.HasCheckConstraint("ck_floor_progress_boss_sessions", "boss_sessions_started >= 0");
+                t.HasCheckConstraint("ck_floor_progress_boss_defeated", "NOT boss_defeated OR depth = 10000");
+            });
+            e.HasKey(x => new { x.GenerationId, x.DescentNumber, x.LayerId });
+            e.Property(x => x.LayerId).HasMaxLength(64);
+            OwnedByGeneration(e);
+        });
+
+        // F2-06: boss oturumları. Açık olan (status 0) hesap başına en fazla bir; kapananlar geçmiş olarak kalır.
+        model.Entity<BossSession>(e =>
+        {
+            e.ToTable("boss_sessions", t =>
+            {
+                t.HasCheckConstraint("ck_boss_sessions_status", "status BETWEEN 0 AND 5");
+                t.HasCheckConstraint("ck_boss_sessions_floor", "floor BETWEEN 1 AND 9");
+                t.HasCheckConstraint("ck_boss_sessions_number", "number >= 0");
+                t.HasCheckConstraint("ck_boss_sessions_descent_number", "descent_number >= 0");
+                t.HasCheckConstraint("ck_boss_sessions_closed", "(status = 0) = (closed_at IS NULL)");
+                t.HasCheckConstraint("ck_boss_sessions_expires", "expires_at > opened_at");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.LayerId).HasMaxLength(64);
+            e.Property(x => x.BossId).HasMaxLength(64);
+            e.Property(x => x.ResultHash).HasMaxLength(64);
+            e.Property(x => x.Error).HasMaxLength(64);
+            e.Ignore(x => x.IsOpen);
+            e.Property(x => x.Team).HasColumnType("jsonb").HasConversion(JsonColumn<IReadOnlyList<MemberSnapshot>>.Converter, JsonColumn<IReadOnlyList<MemberSnapshot>>.Comparer);
+            e.HasIndex(x => x.AccountId).IsUnique().HasFilter("status = 0").HasDatabaseName("ux_boss_sessions_open");
+            e.HasIndex(x => new { x.GenerationId, x.DescentNumber, x.LayerId, x.Number }).IsUnique()
+                .HasDatabaseName("ux_boss_sessions_generation_id_descent_number_layer_id_number");
+            OwnedByGeneration(e);
+        });
+
         model.Entity<ActionRecord>(e =>
         {
             e.ToTable("action_requests", t => t.HasCheckConstraint("ck_action_requests_status", "status BETWEEN 0 AND 2"));

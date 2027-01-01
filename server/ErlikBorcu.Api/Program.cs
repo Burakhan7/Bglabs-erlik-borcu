@@ -65,6 +65,7 @@ app.MapAuthEndpoints();
 app.MapSyncEndpoints();
 app.MapExpeditionEndpoints();
 app.MapInventoryEndpoints();
+app.MapBossEndpoints();
 
 app.Run();
 

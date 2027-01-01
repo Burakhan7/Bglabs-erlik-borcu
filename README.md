@@ -112,7 +112,8 @@ Jetonlar: `account_id`, `access_token`, `access_token_expires_at`, `refresh_toke
   kısaysa API açılmaz. Yerelde `ops/.env`, staging'de `ops/.env.staging` (`JWT_SIGNING_KEY`), CI'da GitHub
   Secrets (`JWT_SIGNING_KEY`; yoksa koşuya özel geçici anahtar).
 - **Hız sınırı**: IP başına sabit pencere, `RateLimits:Guest` 10 / 10 dk, `RateLimits:Login` 30 / 10 dk
-  (yer tutucu). Staging'de `ReverseProxy:Enabled` ile istemci IP'si Caddy'nin `X-Forwarded-For`'undan okunur.
+  (yer tutucu). Pencere sunucunun `TimeProvider` saatine göre işler ve Unix zamanına hizalıdır
+  (`Auth/ClockWindowLimiter.cs`); testler sahte saatle gerçek zamana bağlı kalmadan koşar. Staging'de `ReverseProxy:Enabled` ile istemci IP'si Caddy'nin `X-Forwarded-For`'undan okunur.
 - **Tablolar**: `accounts`, `guest_credentials`, `refresh_tokens`. API açılırken migration'ları uygular
   (`Database:MigrateOnStartup`). Hesap kimliği sağlayıcıdan bağımsızdır; Play Games, Game Center ve Steam
   (F8-01) kendi tablolarıyla aynı `accounts.id`'ye bağlanacak.
@@ -200,6 +201,9 @@ Authorization: Bearer <JWT>
   `finished`, `ends_at`, `depth`, `kills`, `embers`, `loot[]`. Ölüm zarı dönüşe kadar görünmez.
 - **`locks`:** `pending_death_decision`, `pending_deaths`, `locked_actions`.
 - **`collected`:** yalnızca `/expeditions/collect` yanıtında dolu (aşağıda).
+- **`floors[]`:** paketteki her kat: `layer`, `depth` (on binde; 10 000 = %100), `boss_gate_open`, `boss_defeated`.
+- **`boss_session`:** açık boss oturumu ya da boş (aşağıda, /boss).
+- **`boss_result`:** yalnızca `/boss/submit` ve `/boss/abandon` yanıtında dolu.
 
 - **İlk sync** oyunu açar: ilk kuşak, karalik satırı, ilk sıradan kuyruk ve temel kadro. Mirasçı adı bu istekte
   gelir (`heir_name`); sonraki sync'lerde okunmaz. Kural (`Domain/Game/HeirName.cs`): NFC'ye çevrilir, 2-20 harf
@@ -316,6 +320,66 @@ kimlikle (`item_id` = envanterdeki `id`) başvurulur. Akış: `GameState.Equip/U
 - Testler: `Infrastructure.Tests/Sync/InventoryActionsTests.cs` (Domain) ve `Api.Tests/Sync/InventoryApiTests.cs`
   (uçtan uca, PostgreSQL, sahte saat).
 
+## Boss uçları: /boss (server/)
+
+Sunucu seed verir; istemci girdi kaydını gönderir; sunucu kaydı donmuş takımla yeniden oynatıp doğrular. Tutmazsa
+ödül yoktur. Kurallar ve akış: `GameState.StartBoss/SubmitBoss/AbandonBoss` (Domain, `GameState.Boss.cs`) →
+`BossService` (Application) → `BossEndpoints` (Api). Sefer uçlarıyla aynı kurallar geçerlidir: JWT, `state_version`,
+`request_id`, satır kilidi ve aynı durum kodları.
+
+| Uç | Gövde |
+|---|---|
+| `POST /boss/start` | `state_version`, `request_id`, `hero_ids[]`, `layer` |
+| `POST /boss/submit` | `state_version`, `request_id`, `session_id`, `log[]`, `outcome` (`victory` \| `defeat`), `hash` |
+| `POST /boss/abandon` | `state_version`, `request_id`, `session_id` |
+
+- **Kat ilerlemesi (`floor_progress`):** derinlik kat başına saklanır. Sefer toplanınca kazanılan derinlik
+  (bitiş − başlangıç) kata yazılır. Sonraki sefer katın derinliğinden başlar. Derinlik %100 olunca boss kapısı açılır.
+  Enerji yoktur.
+- **start:** oturum açar ve takımı (stat, yara, eşya) dondurur. `oturum_no` katta her açılışta +1 olur.
+  Yanıttaki `boss_session` şunları taşır:
+  - `id`, `layer`, `boss`, `boss_name`, `difficulty` (milyonda), `boss_max_hp`, `opened_at`, `expires_at`;
+  - `boss_seed`: bu oturumun yaprağı, 16 haneli onaltılık. Başka seed gitmez;
+  - `team[]`: `hero`, `combat_id`, `class`, `injured`, `trust`, `max_hp`, `damage`, `toughness`, `speed`,
+    `equipment[]`. Statlar Core'dan hesaplanır.
+
+  409 dönen durumlar:
+  - `depth_not_full`;
+  - `boss_session_open`;
+  - `pending_death_decision`: göm ya da erit kararı bekleyen ölü var;
+  - `floor_locked`: önceki katın boss'u yenilmedi;
+  - `boss_already_defeated`;
+  - `boss_not_available`: savaş tanımı yok, şimdilik yalnızca Goldblack var;
+  - kahraman seferdeyse `hero_on_*`.
+- **submit:** `log[]` her satırda bir girdi taşır (`hero_0001 Attack boss`, Core `BattleLog`). En fazla 1 000 satır
+  ve satır başına 128 karakter kabul edilir. Sunucu kaydı `BattleReplay.Run` ile oynatır. Kayıt geçerliyse ve hem
+  sonuç hem hash istemcinin iddiasıyla aynıysa:
+  - zaferde ödül yazılır: kor (`BattleBalance.VictoryEmbersPerLayer` × kat sırası × kor çarpanı), 1 ganimet
+    (`BossLoot` yaprağından), kat ilerlemesi (`boss_defeated`) ve takıma güven +1;
+  - yenilgide herkes yaralı döner, kimse ölmez (F1-09).
+
+  Yanıt 200'dür ve `boss_result` taşır: `session`, `status` (`won`, `lost`, `rejected`), `error`, `error_index`,
+  `hash`, `embers`, `items[]`, `returned[]`, `floor_cleared`. Bırakmada `status` `abandoned` olur.
+  - **Reddedilen kayıt:** ödül verilmez, oturum yenilgi olarak kapanır ve takım yaralı döner. `error` Core'un
+    hatasıdır (`not_your_turn`, `malformed_input`, `incomplete_log`, …), `error_index` kaydın bozulduğu satırdır.
+    Kayıt geçerli ama sonuç ya da hash tutmuyorsa `result_mismatch` döner ve satır yoktur. Uydurulmuş bir "kazandım"
+    böyle reddedilir.
+- **Tekrar avına kapı yok:** açılan her oturum sayılır.
+  - `abandon` ve süresi dolan oturum (24 saat, yer tutucu) yenilgidir: takım yaralı döner.
+  - Süre her eylemin sync'inde işlenir. Süresi dolmuş oturuma gönderim `boss_session_expired` (409) alır.
+  - Yeni oturum yeni `oturum_no` ve yeni seed alır.
+- **Oturumdaki kahraman** sefere çıkamaz ve kuşamı değişmez (`hero_in_boss_battle`, 409).
+- **Yinelenen istek:** aynı `request_id` ile gelen ikinci gönderim ilk yanıtı döner, ödül ikinci kez yazılmaz.
+- **Neden `boss_seed` istemciye gider:** istemci savaşı kendisi oynar: PC'de elle, mobilde otomatik oyuncuyla. Bunun
+  için o yaprağa ihtiyacı vardır. Sunucu yine de her kaydı aynı yaprakla yeniden oynatır. Yaprak yalnızca bu
+  savaşın çekişlerini taşır. Ganimet kardeş bir yapraktan (`BossLoot`) gelir ve o yaprak istemciye gitmez.
+  `boss_seed`'i bilmek ya da kaydı değiştirmek ganimeti öngörmez, yönlendiremez. Kök ve diğer yapraklar da gitmez.
+- Testler:
+  - `Infrastructure.Tests/Sync/BossActionsTests.cs` (Domain);
+  - `Api.Tests/Sync/BossApiTests.cs` (uçtan uca, PostgreSQL, sahte saat): otomatik oyuncunun gerçek kaydı, tek girdi
+    değişikliği, uydurma sonuç/hash, derinlik, ikinci oturum, bırakma/süre dolumu, yinelenen gönderim ve yanıtta
+    seed taraması.
+
 ## İçerik paketi
 
 `tools/ErlikBorcu.ContentBuilder`, `content/sheets/*.csv` dosyalarını doğrular ve tek bir JSON paketine
@@ -429,6 +493,9 @@ Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `
 | `unity-test` | EditMode ve PlayMode testleri | `client/` değişince (PR'da ve `main`'e push'ta); elle `workflow_dispatch` |
 | `unity-build` | Android APK, Windows EXE ve Linux IL2CPP oyuncusu (determinizm karşılaştırması); çıktılar 7 gün saklanır | `unity-test` ile aynı |
 
+`core-server` testleri `--blame-hang-timeout 5m` ile koşar. 5 dakikadan uzun asılan test kesilir. Bıraktığı döküm
+iş kırılınca `test-hang-dumps` adıyla 7 gün saklanır.
+
 Çıktılar: Actions > ilgili `unity` çalışması > Artifacts (`BlackAnvil-Android`, `BlackAnvil-StandaloneWindows64`,
 `BlackAnvil-StandaloneLinux64`, `determinism-il2cpp`).
 
@@ -480,7 +547,8 @@ KolSeed (kök, yalnızca sunucu)
 │  │  │  ├─ CreateDeathRandom()                        ölüm zarı (%6)
 │  │  │  ├─ CreateVictimRandom()                       takımdan kim ölür
 │  │  │  └─ Minute(dakika_no)          MinuteSeed      loot
-│  │  └─ Boss(kat_no, oturum_no)       BossSeed
+│  │  ├─ Boss(kat_no, oturum_no)       BossSeed        savaş; istemciye gider (F2-06)
+│  │  └─ BossLoot(kat_no, oturum_no)   BossLootSeed    zafer ganimeti; yalnızca sunucu
 │  └─ Bark(gün_no)                     BarkSeed        replik seçimi
 ├─ Reroll(item_id, reroll_sayısı)      RerollSeed
 └─ Door(gün_no)                        DoorSeed        günlük şablon ve kadro alt sınırı kahramanları
@@ -718,9 +786,12 @@ Sıra tabanlıdır. PC'de oyuncu elle, mobilde otomatik oyuncu oynar; ikisi de a
 - **Sonuç:** kazandı/kaybetti, tur sayısı ve ayakta kalanlar.
   - Kimse ölmez; canı biten kahraman yere serilir.
   - Yenilen takımın tamamı yaralı döner; zaferde yalnızca yere serilenler yaralıdır.
-- **Zorluk değiştiricisi:** Kat 3'ü reddeden için "kurbansız ve daha zor"; şimdilik 1.0. Boss'un canı, hasarı ve
+- **Zorluk değiştiricisi:** Kat 3'ü reddeden için "kurbansız ve daha zor"; şimdilik 1.0
+  (`BattleBalance.Difficulty(kat_sırası, kat3_reddi)`; sunucu oturum açarken bunu çağırır). Boss'un canı, hasarı ve
   dayanıklılığı bununla çarpılır.
 - Yol Tütsüsü boss savaşında kapalıdır (`RoadIncense.ClosedReasonFor(BossBattle)`).
+
+- **Zafer ödülü:** `BossReward.Victory(paket, kat, boss_loot_seed, kor_çarpanı)`: kor ve ganimet (F2-06 sunucusu yazar).
 
 `BattleBalance`'taki bütün değerler yer tutucudur (denge değeri, F1-12'de ayarlanacak). Şimdilik yalnızca Goldblack
 (boss_0001) tanımlı. Test vektörü `tools/reference/boss_ref.py`'den gelir.

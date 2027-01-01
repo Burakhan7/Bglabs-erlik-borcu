@@ -22,6 +22,7 @@ namespace ErlikBorcu.Core.Random
         Door = 0x444F4F52UL,
         Raid = 0x52414944UL,
         Pvp = 0x505650UL,
+        BossLoot = 0x424F53534C4F4F54UL,
     }
 
     /// <summary>Seed ağacının tek türetme fonksiyonu.</summary>

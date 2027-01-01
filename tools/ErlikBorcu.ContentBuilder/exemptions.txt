@@ -4,3 +4,8 @@
 Oath Ring
 Staff
 Hammer
+# F2-06: yer tutucu set parçalarının adları (içerik görevinde değişebilir).
+Coin Mail
+Ink Ring
+Salt Blade
+Mourning Mail

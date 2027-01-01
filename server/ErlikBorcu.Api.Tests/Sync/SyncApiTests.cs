@@ -253,7 +253,8 @@ public sealed class SyncApiTests : PostgresApiTest
     /// <summary>Yanıttaki bütün alan yolları (dizi öğeleri []). Yeni alan eklenince bu liste bilerek güncellenir.</summary>
     private static readonly string[] ExpectedPaths = new[]
     {
-        "anvil", "collected", "content_version", "deep", "game_day", "generation", "generation.descent", "generation.ember_multiplier",
+        "anvil", "boss_result", "boss_session", "collected", "content_version", "deep", "floors", "floors[]", "floors[].boss_defeated",
+        "floors[].boss_gate_open", "floors[].depth", "floors[].layer", "game_day", "generation", "generation.descent", "generation.ember_multiplier",
         "generation.embers", "generation.heir_name", "generation.number",
         "heroes", "heroes[]", "heroes[].class", "heroes[].id", "heroes[].name", "heroes[].status", "heroes[].story", "heroes[].trust", "inventory",
         "karalik", "karalik.address", "karalik.mirror", "karalik.tier",

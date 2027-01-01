@@ -2,3 +2,7 @@ id,ad,yuva,nadirlik,iz_turu,iz_sahibi,set_id,lore_metni
 item_0001,Goldblack’s Oath Ring,yuzuk,ata,ata,soz_0012,set_0001,"Goldblack bu yüzüğü bir sözle taktı. Söz eridi, yüzük kaldı."
 item_0002,the Lie-Tongued Sage’s Staff,silah,ata,ata,soz_0013,set_0002,Sage her sözleşmeyi bu asayla mühürledi. Kahraman yalnızca bilmesi gerekeni okudu.
 item_0003,the Silent Erlik’s Hammer,silah,destan,ata,soz_0015,,"Black Anvil’in başında, yarım kalmış bir darbenin ortasında düştü. Sapı hâlâ sıcak."
+item_0004,Goldblack’s Coin Mail,zirh,ata,ata,soz_0012,set_0001,Yer tutucu parça; lore metni içerik görevinde yazılacak.
+item_0005,the Lie-Tongued Sage’s Ink Ring,yuzuk,ata,ata,soz_0013,set_0002,Yer tutucu parça; lore metni içerik görevinde yazılacak.
+item_0006,the Weeping Lord’s Salt Blade,silah,ata,ata,soz_0014,set_0003,Yer tutucu parça; lore metni içerik görevinde yazılacak.
+item_0007,the Weeping Lord’s Mourning Mail,zirh,ata,ata,soz_0014,set_0003,Yer tutucu parça; lore metni içerik görevinde yazılacak.
