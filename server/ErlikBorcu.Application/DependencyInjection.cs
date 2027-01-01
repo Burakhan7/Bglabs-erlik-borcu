@@ -23,6 +23,8 @@ public static class DependencyInjection
         services.AddScoped<ExpeditionService>();
         services.AddScoped<InventoryService>();
         services.AddScoped<BossService>();
+        services.AddScoped<DoorService>();
+        services.AddScoped<Cleanup.CleanupJobs>();
         return services;
     }
 }

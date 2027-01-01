@@ -39,6 +39,12 @@ public sealed record BossSubmitRequest(long? StateVersion, Guid? RequestId, Guid
 /// <summary>Oturumu bırak (yenilgi sayılır).</summary>
 public sealed record BossAbandonRequest(long? StateVersion, Guid? RequestId, Guid? SessionId);
 
+/// <summary>Kapıdaki kahramanı al ya da geri çevir (opak kimlik, <c>lodge.door[].id</c>).</summary>
+public sealed record DoorRequest(long? StateVersion, Guid? RequestId, Guid? DoorHeroId);
+
+/// <summary>Kapıdaki kahramanı kadrodaki birinin (<c>hero_id</c>) yerine al.</summary>
+public sealed record DoorReplaceRequest(long? StateVersion, Guid? RequestId, Guid? DoorHeroId, Guid? HeroId);
+
 /// <summary>
 /// Oyun özeti. Karalıktan yalnızca <c>crow_address</c> (Karga'nın hitabı: er, erlik, master, master_low_voice) ve
 /// <c>mirror_face</c> (aynadaki yüz: own_face, anvil_soot, fathers_lines, unknown_face) gider. İkisi de kademenin adıdır;
@@ -63,7 +69,22 @@ public sealed record SyncResponse(
     AnvilView? Anvil,
     IReadOnlyList<FloorView> Floors,
     BossSessionView? BossSession,
-    BossResultView? BossResult);
+    BossResultView? BossResult,
+    LodgeView Lodge,
+    DoorResultView? DoorResult);
+
+/// <summary>
+/// Konak ve kapı (F2-08). <c>roster</c>: kadro (yaşayan ve yaralı); <c>base_roster</c>: temel sayı, açık sefer yuvalarını
+/// aynı anda dolduran kahraman sayısı (altındaysa her dönüşte kapıya bir kahraman gelir); <c>slots</c>: konaktaki yuva.
+/// </summary>
+public sealed record LodgeView(int Roster, int BaseRoster, int Slots, IReadOnlyList<DoorHeroView> Door);
+
+/// <summary>Kapıda bekleyen şablon kahraman. <c>kind</c>: daily (günlük, gün dönünce yerini yenisi alır) ya da floor (kadro alt sınırı).</summary>
+public sealed record DoorHeroView(Guid Id, string Kind, string Name, string Class, string Profession, string Wish, string Origin,
+    DateTimeOffset ArrivedAt);
+
+/// <summary>Kapı eyleminin sonucu: <c>status</c> accepted ya da declined; alınan kahraman ve yerine ayrılan kahraman.</summary>
+public sealed record DoorResultView(Guid DoorHero, string Status, Guid? Hero, Guid? Departed);
 
 /// <summary><c>ember_multiplier</c>: yeni seferin kor çarpanı, ham Fixed (1.0 = 1_000_000).</summary>
 public sealed record GenerationView(int Number, string HeirName, long Embers, int Descent, long EmberMultiplier);

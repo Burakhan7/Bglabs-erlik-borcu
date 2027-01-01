@@ -54,6 +54,9 @@ public sealed class GameStore : IGameStore
                 // En son oturum: açık oturum (varsa) her zaman en sonuncudur, yeni oturum yalnızca açık oturum yokken açılır.
                 BossSession = await _db.BossSessions.Where(b => b.AccountId == accountId).OrderByDescending(b => b.OpenedAt).ThenByDescending(b => b.Number)
                     .FirstOrDefaultAsync(cancellationToken),
+                Lodge = await _db.LodgeStates.SingleOrDefaultAsync(l => l.AccountId == accountId, cancellationToken),
+                Counters = await _db.DailyCounters.Where(c => c.AccountId == accountId).OrderByDescending(c => c.GameDay).FirstOrDefaultAsync(cancellationToken),
+                Door = id == null ? new List<DoorHero>() : await _db.DoorHeroes.Where(d => d.AccountId == accountId && d.GenerationId == id).OrderBy(d => d.Number).ToListAsync(cancellationToken),
             };
             return new Session(_db, transaction, new GameState(account, records));
         }

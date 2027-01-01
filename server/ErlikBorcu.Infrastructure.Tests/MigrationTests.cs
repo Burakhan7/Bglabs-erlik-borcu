@@ -33,7 +33,7 @@ public class MigrationModelTests
         using var db = new ErlikDbContext(new DbContextOptionsBuilder<ErlikDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
 
         Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel, MigrationTests.SyncState, MigrationTests.Expeditions,
-            MigrationTests.BossSessions },
+            MigrationTests.BossSessions, MigrationTests.DoorAndDailyCounters },
             db.Database.GetMigrations());
     }
 }
@@ -50,11 +50,13 @@ public class MigrationTests : DatabaseTest
 
     public const string BossSessions = "20261230183640_BossSessions";
 
+    public const string DoorAndDailyCounters = "20270101135731_DoorAndDailyCounters";
+
     private static readonly string[] Tables =
     {
-        "__EFMigrationsHistory", "account_resources", "accounts", "action_requests", "boss_sessions", "daily_budgets", "deep_expeditions", "floor_progress",
+        "__EFMigrationsHistory", "account_resources", "accounts", "action_requests", "boss_sessions", "daily_budgets", "daily_counters", "deep_expeditions", "door_heroes", "floor_progress",
         "generation_stats", "generations", "graveyard",
-        "guest_credentials", "heroes", "items", "karalik", "karalik_log", "ordinary_expeditions", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
+        "guest_credentials", "heroes", "items", "karalik", "karalik_log", "lodge_state", "ordinary_expeditions", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
     };
 
     protected override bool Migrate => false;
@@ -65,7 +67,7 @@ public class MigrationTests : DatabaseTest
         await Database.MigrateAsync();
 
         Assert.Equal(Tables, await TablesAsync(Database));
-        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions },
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions, DoorAndDailyCounters },
             await Database.QueryAsync("SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY 1"));
     }
 

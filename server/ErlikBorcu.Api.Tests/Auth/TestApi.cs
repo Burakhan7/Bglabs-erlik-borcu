@@ -57,6 +57,8 @@ public sealed class TestApi : WebApplicationFactory<Program>
         builder.UseSetting("Database:MigrateOnStartup", _postgres == null ? "false" : "true");
         builder.UseSetting("RateLimits:Guest:PermitLimit", "1000");
         builder.UseSetting("RateLimits:Login:PermitLimit", "1000");
+        // Zamanlanmış temizlik yalnızca onu deneyen testte açılır (işler elle tetiklenir).
+        builder.UseSetting("Hangfire:Enabled", "false");
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);

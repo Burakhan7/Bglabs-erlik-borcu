@@ -2,7 +2,7 @@ using ErlikBorcu.Core.Content;
 
 namespace ErlikBorcu.Domain.Game;
 
-/// <summary>Kahramanın durumu (kanon: yaşıyor, yaralı, gömüldü, eritildi).</summary>
+/// <summary>Kahramanın durumu (kanon: yaşıyor, yaralı, gömüldü, eritildi; F2-08: kapıdaki kahramana yer açmak için ayrıldı).</summary>
 public enum HeroStatus
 {
     Alive = 0,
@@ -16,6 +16,12 @@ public enum HeroStatus
 
     /// <summary>Derin seferde öldü; göm ya da erit kararı bekliyor (Core: PendingDeathDecision). Hiçbir sefere konamaz.</summary>
     Fallen = 4,
+
+    /// <summary>
+    /// Kapıdaki şablon kahramana yer açmak için kadrodan çıkarıldı (F2-08, <c>/door/replace</c>). Ölüm değildir: Karalık
+    /// olayı yok, mezarlığa taş yok, gömme ya da eritme sayılmaz.
+    /// </summary>
+    Departed = 5,
 }
 
 /// <summary>
@@ -68,7 +74,10 @@ public sealed class Hero
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public bool IsGone => Status is HeroStatus.Buried or HeroStatus.Melted;
+    public bool IsGone => Status is HeroStatus.Buried or HeroStatus.Melted or HeroStatus.Departed;
+
+    /// <summary>Kadroda sayılır (kanon: yaralılar sayılır; ölen, gömülen, eritilen sayılmaz).</summary>
+    public bool InRoster => Status is HeroStatus.Alive or HeroStatus.Wounded;
 
     public bool AwaitsDeathDecision => Status == HeroStatus.Fallen;
 

@@ -219,6 +219,17 @@ public sealed partial class GameState
     }
 
     /// <summary>Süresi dolan açık oturumu yenilgi olarak kapatır (her eylemin süre işlemesinde).</summary>
+    /// <summary>
+    /// Süresi dolmuş açık oturumu kapatır (zamanlanmış temizlik, F2-08). Sonuç tembel kapanışla (<see cref="Sync"/>) aynıdır:
+    /// oturum Expired, takım yaralı. Başka hiçbir şeyi işlemez (kuyruk, gün). Kapattıysa true.
+    /// </summary>
+    public bool CloseExpiredBossSession(DateTimeOffset now)
+    {
+        var open = Boss;
+        ExpireBossSession(now);
+        return open != null && Boss == null;
+    }
+
     private void ExpireBossSession(DateTimeOffset now)
     {
         if (Boss is not { } session || now < session.ExpiresAt)

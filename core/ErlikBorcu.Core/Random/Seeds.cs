@@ -21,7 +21,8 @@ namespace ErlikBorcu.Core.Random
     // │  │  └─ boss_loot = H(descent, BOSS_LOOT, kat_no, oturum_no) yalnızca sunucu (zafer ganimeti, F2-06)
     // │  └─ bark    = H(gen, BARK, gün_no)
     // ├─ reroll  = H(kol, REROLL, item_id, reroll_sayısı)
-    // └─ door    = H(kol, DOOR, gün_no)
+    // └─ door    = H(kol, DOOR, gün_no)                             günlük şablon kahraman (F2-08)
+    //    └─ roster = H(door, ROSTER, dönüş_no)                     kadro alt sınırı kahramanı (F2-08)
     //
     // season_seed (sunucu sabiti, sezon başına)
     // ├─ raid = H(season, RAID, hafta_no, ocak_id)
@@ -342,7 +343,10 @@ namespace ErlikBorcu.Core.Random
         public static bool operator !=(RerollSeed left, RerollSeed right) => !left.Equals(right);
     }
 
-    /// <summary>Günlük kapı seed'i (door_seed): şablon kahraman ve kadro alt sınırı kahramanları.</summary>
+    /// <summary>
+    /// Günlük kapı seed'i (door_seed). Kendisi o günün şablon kahramanını verir (<see cref="CreateRandom"/>). Kadro alt
+    /// sınırı kahramanları dönüş numarasıyla ayrışan çocuk yapraktan gelir (<see cref="Roster"/>).
+    /// </summary>
     public readonly struct DoorSeed : IEquatable<DoorSeed>
     {
         public DoorSeed(ulong value)
@@ -352,7 +356,11 @@ namespace ErlikBorcu.Core.Random
 
         public ulong Value { get; }
 
+        /// <summary>O günün kapıya gelen şablon kahramanı.</summary>
         public XorShift128Plus CreateRandom() => new XorShift128Plus(Value);
+
+        /// <summary>Kadro alt sınırı kahramanı: o günün <paramref name="donusNo"/>'lu Ata Yurdu dönüşünde gelen (F2-08).</summary>
+        public RosterSeed Roster(ulong donusNo) => new RosterSeed(SeedHash.H(Value, SeedTag.Roster, donusNo));
 
         public bool Equals(DoorSeed other) => Value == other.Value;
 
@@ -365,6 +373,31 @@ namespace ErlikBorcu.Core.Random
         public static bool operator ==(DoorSeed left, DoorSeed right) => left.Equals(right);
 
         public static bool operator !=(DoorSeed left, DoorSeed right) => !left.Equals(right);
+    }
+
+    /// <summary>Kadro alt sınırı kahramanının seed'i (roster_seed): door_seed → ROSTER → dönüş_no.</summary>
+    public readonly struct RosterSeed : IEquatable<RosterSeed>
+    {
+        public RosterSeed(ulong value)
+        {
+            Value = value;
+        }
+
+        public ulong Value { get; }
+
+        public XorShift128Plus CreateRandom() => new XorShift128Plus(Value);
+
+        public bool Equals(RosterSeed other) => Value == other.Value;
+
+        public override bool Equals(object? obj) => obj is RosterSeed other && Equals(other);
+
+        public override int GetHashCode() => Value.GetHashCode();
+
+        public override string ToString() => $"RosterSeed({Value:X16})";
+
+        public static bool operator ==(RosterSeed left, RosterSeed right) => left.Equals(right);
+
+        public static bool operator !=(RosterSeed left, RosterSeed right) => !left.Equals(right);
     }
 
     /// <summary>Bir ocağın haftalık raid seed'i (raid_seed).</summary>

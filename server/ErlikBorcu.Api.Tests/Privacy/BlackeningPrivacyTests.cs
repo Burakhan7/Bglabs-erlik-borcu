@@ -73,7 +73,7 @@ public sealed class BlackeningPrivacyTests(PrivacyRuns fixture) : IClassFixture<
         }
 
         Assert.Empty(missing);
-        Assert.Equal(18, fixture.Endpoints.Count);
+        Assert.Equal(21, fixture.Endpoints.Count);
         // Boss reddi 200 döner ama bir hata yoludur: reddin nedeni ve bozulan satır da taranır.
         var rejected = exchanges.Single(e => e.Scenario == "boss_submit_rejected");
         Assert.Contains("\"status\":\"rejected\"", rejected.Body, StringComparison.Ordinal);

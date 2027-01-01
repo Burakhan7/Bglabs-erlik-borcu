@@ -35,6 +35,21 @@ public static class HeroRules
         hero.SetFallenLayer(layerId);
     }
 
+    /// <summary>
+    /// Kapıdaki kahramana yer açmak için kadrodan ayrıldı (F2-08). Ölüm değildir: Karalık olayı, mezarlık, gömme ya da
+    /// eritme sayımı yok. Ölü (karar bekleyen) kahraman ayrılamaz.
+    /// </summary>
+    public static void Depart(Hero hero)
+    {
+        EnsureNotGone(hero);
+        if (hero.AwaitsDeathDecision)
+        {
+            throw new InvalidOperationException($"{hero.Name} göm ya da erit kararı bekliyor.");
+        }
+
+        hero.SetStatus(HeroStatus.Departed);
+    }
+
     /// <summary>Ölen kahraman eritildi. Karalık (+4) ve Ysolde (−1) ayrıca Core'dan kaydedilir.</summary>
     public static void Melt(Hero hero, GenerationStats stats)
     {

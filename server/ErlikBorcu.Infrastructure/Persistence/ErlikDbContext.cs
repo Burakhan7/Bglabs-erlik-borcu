@@ -51,6 +51,12 @@ public sealed class ErlikDbContext : DbContext
 
     public DbSet<BossSession> BossSessions => Set<BossSession>();
 
+    public DbSet<LodgeState> LodgeStates => Set<LodgeState>();
+
+    public DbSet<DailyCounters> DailyCounters => Set<DailyCounters>();
+
+    public DbSet<DoorHero> DoorHeroes => Set<DoorHero>();
+
     /// <summary>Yinelenen istek kaydı: eylemin istek kimliği ve verilen yanıt.</summary>
     internal DbSet<ActionRecord> ActionRequests => Set<ActionRecord>();
 

@@ -53,6 +53,13 @@ public sealed class TestWorld
 
     public DailyBudget Budget { get; private set; } = null!;
 
+    public LodgeState Lodge { get; private set; } = null!;
+
+    public DailyCounters Counters { get; private set; } = null!;
+
+    /// <summary>Kapıda bekleyen alt sınır kahramanı (F2-08).</summary>
+    public DoorHero Door { get; private set; } = null!;
+
     public static ItemInstance NewItem(ulong seed) => new ItemGenerator(Pack.Value).Generate(Pack.Value.Layers[0], new XorShift128Plus(seed));
 
     public static TestWorld Build()
@@ -92,6 +99,12 @@ public sealed class TestWorld
         w.Resources.ExtendWellLamp(TimeSpan.FromDays(7), now);
         w.Budget = new DailyBudget(w.Account.Id, 0, gameDay: 20817, nowUtcMinute: 29_977_920);
         w.Budget.Set(20817, 240, 29_978_160, 29_977_920);
+        w.Lodge = new LodgeState(w.Account.Id);
+        w.Counters = new DailyCounters(w.Account.Id, 20817);
+        w.Counters.TryRecordAd();
+        w.Door = new DoorHero(w.Account.Id, g.Id, DoorHeroKind.Floor, 20817, 1, 1,
+            new ErlikBorcu.Core.Lodge.TemplateHero(new HeroId("hero_0003"), HeroClass.Hunter, "Sarya", "çoban", "Kaybettiğini geri istiyor.", "Sürüsünü yitirdi."),
+            now);
         return w;
     }
 
@@ -110,5 +123,8 @@ public sealed class TestWorld
         db.WorldFlags.Add(Flag);
         db.AccountResources.Add(Resources);
         db.DailyBudgets.Add(Budget);
+        db.LodgeStates.Add(Lodge);
+        db.DailyCounters.Add(Counters);
+        db.DoorHeroes.Add(Door);
     }
 }

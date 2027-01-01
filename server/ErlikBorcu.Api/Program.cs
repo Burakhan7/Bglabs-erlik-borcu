@@ -5,6 +5,7 @@ using ErlikBorcu.Application;
 using ErlikBorcu.Application.Auth;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Infrastructure;
+using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
@@ -74,6 +75,14 @@ app.MapSyncEndpoints();
 app.MapExpeditionEndpoints();
 app.MapInventoryEndpoints();
 app.MapBossEndpoints();
+app.MapDoorEndpoints();
+
+// Hangfire panosu (F2-08) yalnızca Development'ta ve yalnızca yerel istekte (Hangfire'ın varsayılan yetkisi); staging ve
+// üretimde hiç bağlanmaz.
+if (app.Environment.IsDevelopment() && ErlikBorcu.Infrastructure.DependencyInjection.HangfireEnabled(app.Configuration))
+{
+    app.UseHangfireDashboard("/hangfire");
+}
 
 app.Run();
 
