@@ -381,7 +381,9 @@ public sealed class ExpeditionApiTests : PostgresApiTest
         var text = body.ToJsonString();
         Assert.All(secrets, s => Assert.DoesNotContain(s, text, StringComparison.OrdinalIgnoreCase));
         Assert.All(instanceIds, id => Assert.DoesNotContain(id, text));
-        Assert.All(Paths(body), p => Assert.DoesNotMatch("(?i)seed|kol|instance|blackening|value_raw|trust_raw", p.Replace("affixes[].value", "", StringComparison.Ordinal)));
+        // bark_seed (F3-03) istemciye bilerek giden günlük replik yaprağıdır; başka seed alanı yok.
+        Assert.All(Paths(body).Where(p => p != "bark_seed"),
+            p => Assert.DoesNotMatch("(?i)seed|kol|instance|blackening|value_raw|trust_raw", p.Replace("affixes[].value", "", StringComparison.Ordinal)));
     }
 
     /// <summary>kol_seed'in bütün yazımları ve Karalık sayısı.</summary>

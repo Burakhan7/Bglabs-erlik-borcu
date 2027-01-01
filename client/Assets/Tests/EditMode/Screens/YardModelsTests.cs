@@ -333,19 +333,26 @@ namespace ErlikBorcu.Client.Tests.Screens
             Assert.AreEqual("Kuyu sessiz: Tamu'da kimse yok.", Build(idle).Strip);
         }
 
-        [TestCase("er", "Er.")]
-        [TestCase("erlik", "Erlik.")]
-        [TestCase("master", "Efendim.")]
-        [TestCase("master_low_voice", "alçak sesle")]
-        public void Crow_UsesOnlyTheAddress(string address, string expected)
+        [Test]
+        public void Crow_NoLine_LeavesTheBalloonEmpty()
+        {
+            var model = Build(Online());
+
+            Assert.IsNull(model.Crow, "satır yoksa balon yok");
+            Assert.IsFalse(model.CrowLow);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Crow_ShowsTheEnginesLine_AndItsTone(bool low)
         {
             var input = Online();
-            input.State.CrowAddress = address;
+            input.Crow = new CrowLine("Kuyu bekliyor.", low);
 
-            var line = Build(input).Crow;
+            var model = Build(input);
 
-            StringAssert.Contains(expected, line);
-            Assert.IsFalse(Regex.IsMatch(line, @"\d"));
+            Assert.AreEqual("Crow: «Kuyu bekliyor.»", model.Crow, "alçak tonda da metin aynı");
+            Assert.AreEqual(low, model.CrowLow);
         }
 
         // ---- Konak, mezarlık ----
@@ -510,6 +517,9 @@ namespace ErlikBorcu.Client.Tests.Screens
             yield return Build(offline, replace);
             yield return Build(YardDemo.Input(Content));
             yield return Build(new YardInput());
+            var crow = Online();
+            crow.Crow = new CrowLine("Kuyu bekliyor.", true);
+            yield return Build(crow);
         }
 
         private static IEnumerable<ButtonModel> Buttons(YardModel model)
@@ -539,7 +549,7 @@ namespace ErlikBorcu.Client.Tests.Screens
         private static IEnumerable<string> Sources(string folder) =>
             Directory.GetFiles(Path.Combine(ClientRoot(), "Assets", "Scripts", folder), "*.cs", SearchOption.AllDirectories);
 
-        private static string ClientRoot()
+        internal static string ClientRoot()
         {
             var dir = new DirectoryInfo(Environment.GetEnvironmentVariable("ERLIK_CLIENT_ROOT") ?? Directory.GetCurrentDirectory());
             while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "Assets", "Scripts", "Screens")))

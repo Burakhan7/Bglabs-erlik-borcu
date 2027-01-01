@@ -18,8 +18,8 @@ tek bir JSON paketine çevirir (ana README › İçerik paketi).
 - **Liste değerleri** `|` ile ayrılır: `silah|yuzuk`.
 - **Enum değerleri** küçük harf ve ASCII yazılır: `hikayeli`, `avci`, `destan`.
 - **Metin kuralları** (F0-07 doğrulayıcısı denetler): bir replik en fazla 90 karakter; metinlerde
-  sözlükte olmayan özel ad ya da terim yok; her tetikleyici için en az 5 replik (bu şablonda henüz
-  yalnızca örnek satırlar var; bu yüzden F3-11'e kadar yalnızca uyarı verir).
+  sözlükte olmayan özel ad ya da terim yok; her tetikleyici için en az 5 replik (F3-11'e kadar yalnızca
+  uyarı verir). Crow'un her tetikleyicisinde her hitap için en az bir satır şimdiden zorunludur.
 
 | Önek | Tablo |
 |---|---|
@@ -103,22 +103,54 @@ Güven satırları (0-5) ve çocuk sürümleri ayrı bir tabloda tutulacak.
 
 ### replikler.csv — replikler
 
-Replik motorunun satırları (Teknik Mimari › Anlatı sistemi). Bir tetikleyici geldiğinde motor,
-koşulu tutan satırlar arasından ağırlıklı rastgele seçim yapar.
+Replik motorunun satırları (Teknik Mimari › Anlatı sistemi; motor Core'da, `ErlikBorcu.Core.Barks.BarkEngine`,
+F3-03). Bir tetikleyici geldiğinde motor sırayla:
+
+1. konuşanı ve tetikleyiciyi eşleştirir (`satis` etiketli satır hiç verilmez);
+2. hitabı eşleştirir (`hitap` yazılmamış satır her hitaba uyar);
+3. koşulun bütün parçalarına bakar;
+4. beklemedeki satırları çıkarır (`bekleme_tetik` ve `bekleme_sn`);
+5. kalanlar arasından ağırlıklı seçim yapar. Aday yoksa **sessiz** kalır: başka hitabın satırı ya da uydurma
+   satır verilmez.
 
 | Sütun | Anlamı |
 |---|---|
 | `id` | `rep_0001`; aynı zamanda çeviri anahtarı |
 | `konusan` | Sözlükteki karakterin id'si (`soz_0003` = the Black Crow) |
 | `tetikleyici` | Kodun yayınladığı olay: `on_item_melt`, `pre_boss`, `on_expedition_return`… |
-| `kosul` | Bayraklar üzerinde basit ifade: `hitap==er`, `inis_sayisi==1`; boşsa her zaman |
+| `kosul` | `&` ile bağlanan parçalar: `hitap==er&reroll_sayisi>=10`; boşsa her zaman (aşağıda) |
 | `agirlik` | Seçilme ağırlığı (göreli tamsayı) |
-| `bekleme_sn` | Aynı replik yeniden gelmeden önce geçmesi gereken süre, saniye; `0` = beklemesiz |
+| `bekleme_sn` | Aynı replik yeniden gelmeden önce geçmesi gereken süre, saniye (sunucu saati); `0` = beklemesiz |
+| `bekleme_tetik` | Aynı replik, kendi tetikleyicisinin en az bu kadar tetiklenmesi boyunca yeniden gelmez; boş ya da `0` = beklemesiz |
 | `metin` | Türkçe metin, **en fazla 90 karakter** |
 | `kanon_etiketleri` | Dayandığı kanon kuralları: `kural6|kural8` |
 
-Crow’un hitabı (`er`, `erlik`, `efendim`) `kosul` sütununda `hitap==…` ile seçilir. Blackening sayısı
-koşullarda kullanılmaz; istemciye yalnızca hitap ve ayna kademesi gider.
+**Koşul sözdizimi.** Her parça `anahtar işlem tamsayı`; işlemler `==`, `!=`, `>=`, `<=`, `>`, `<`. Anahtarlar:
+
+| Anahtar | Anlamı |
+|---|---|
+| `hitap` | Crow’un hitabı: `er`, `erlik`, `master`. Yalnızca `==`, bir kez. Yazılmamışsa satır her hitaba uyar |
+| `kat` | Üst bardaki katın sırası (1…) |
+| `derin` | Dönen sefer derin mi (`1`) değil mi (`0`) |
+| `reroll_sayisi` | Eşyanın reroll sayısı |
+| `yarali_sayisi` | Yaralı kahraman sayısı (dönüşte: yaralı dönenler) |
+| `olu_sayisi` | Düşen kahraman sayısı |
+| `inis_sayisi` | İniş sayısı (ilk iniş 1) |
+
+Olgu verilmemişse ona bakan parça tutmaz. Bilinmeyen anahtar ya da bozuk ifade doğrulamada hatadır (`kosul`).
+
+Crow’un dört kademesi üç hitaba düşer: 0-25 `er`, 26-60 `erlik`, 61-100 `master`. 86-100’de Crow yine
+"Master" der, daha alçak sesle: metin aynıdır, balon sönük gösterilir (ton, sunucunun `master_low_voice`’undan).
+Blackening sayısı koşullarda kullanılmaz ve motora girmez; istemciye yalnızca hitap ve ayna kademesi gider.
+
+**Crow’un tetikleyicileri** (dilim, F3-03): `on_hub_enter`, `on_expedition_return`, `on_item_melt`,
+`on_item_reroll`, `on_deep_start_risk`, `on_hero_death`, `on_boss_win`, `on_boss_loss`, `on_door_arrival`. Her biri
+için her hitapta en az bir satır olmalı (`eksik-hitap`, hata); yazım bütçesi hitap başına 5 satırdır. `[PH]` ile
+başlayan satırlar yer tutucudur (`ph` etiketi); gerçek metinler F3-11’de gelir.
+
+**Satış (kanon kuralı 16).** Satış içeren satır `kanon_etiketleri`’nde `satis` taşır. Motor bu satırı hiçbir
+zaman vermez. Konuşanı hikâye karakteri (`karakter` ya da `ata`) olan satırda `satis` etiketi doğrulamada
+hatadır (`satis`).
 
 ### sozluk.csv — sözlük
 

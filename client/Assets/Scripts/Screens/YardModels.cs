@@ -66,6 +66,9 @@ namespace ErlikBorcu.Client.Screens
 
         public YardContent Content { get; set; } = YardContent.Empty;
 
+        /// <summary>Crow'un o anki satırı (<see cref="CrowVoice"/>); null = balon görünmez.</summary>
+        public CrowLine Crow { get; set; }
+
         public static YardInput From(GameClient client, YardContent content, bool busy) => new YardInput
         {
             State = client?.State,
@@ -107,7 +110,8 @@ namespace ErlikBorcu.Client.Screens
                 Status = StatusLine(input),
                 Top = Top(state, input.Content),
                 Strip = Strip(state, input.Content),
-                Crow = CrowLine(state?.CrowAddress),
+                Crow = input.Crow != null ? CrowText(input.Crow.Text) : null,
+                CrowLow = input.Crow != null && input.Crow.Low,
                 Well = Well(state, input, gate),
                 Lodge = Lodge(state, input.Content, navigation),
                 Anvil = new PlaceholderModel { Title = "Black Anvil", Text = "Eritme, reroll ve kor burada olacak (F3-06)." },
@@ -181,7 +185,7 @@ namespace ErlikBorcu.Client.Screens
         }
 
         /// <summary>Üst bardaki kat: boss'u yenilmemiş ilk kat; hepsi yenildiyse sonuncusu.</summary>
-        private static LayerName CurrentLayer(SyncResponse state, YardContent content)
+        internal static LayerName CurrentLayer(SyncResponse state, YardContent content)
         {
             if (content.Layers.Count == 0)
             {
@@ -223,23 +227,8 @@ namespace ErlikBorcu.Client.Screens
             return "Kuyu sessiz: Tamu'da kimse yok.";
         }
 
-        /// <summary>Crow'un yer tutucu satırı: hitaba göre sabit (replik motoru F3-03). Karalık sayısı kullanılmaz.</summary>
-        public static string CrowLine(string crowAddress)
-        {
-            switch (crowAddress)
-            {
-                case "er":
-                    return "Crow: «Er. Kuyu bekliyor.»";
-                case "erlik":
-                    return "Crow: «Erlik. Kuyu bekliyor.»";
-                case "master":
-                    return "Crow: «Efendim. Kuyu bekliyor.»";
-                case "master_low_voice":
-                    return "Crow (alçak sesle): «Efendim… kuyu bekliyor.»";
-                default:
-                    return "Crow: «…»";
-            }
-        }
+        /// <summary>Balondaki biçim: "Crow: «satır»". Metin içerikten gelir, değiştirilmez.</summary>
+        public static string CrowText(string line) => "Crow: «" + line + "»";
 
         // ---- Kuyu / Sefer ----
 

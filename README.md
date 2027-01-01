@@ -199,6 +199,8 @@ Authorization: Bearer <JWT>
 - **`crow_address`** (Karga'nın hitabı: `er`, `erlik`, `master`, `master_low_voice`) ve **`mirror_face`**
   (aynadaki yüz: `own_face`, `anvil_soot`, `fathers_lines`, `unknown_face`): Karalıktan giden tek bilgi, ikisi de
   kademenin adı. Sayı, kademe sırası ve adında karalık geçen alan yoktur (aşağıda, Blackening gizliliği).
+- **`bark_seed`** (F3-03): kuşağın o oyun günündeki replik yaprağı `H(gen, BARK, gün_no)`, 16 haneli onaltılık. İstemci
+  Crow'un satırını bununla seçer (aşağıda, Replik motoru). Kök ve kuşak seed'i gitmez; yaprak Karalıktan türemez.
 - **`well_lamp`:** `active`, `permanent`, `until`, `offline_cap_minutes`.
 - **`queues[]`:** `index`, `budget_remaining_minutes`, `minutes_processed` ve `expedition`.
   - `expedition` boş olabilir. Alanları: `layer`, `team`, `duration_minutes`, `minutes_elapsed`, `finished`,
@@ -512,6 +514,9 @@ hash'inden gelir, yani aynı CSV'ler her zaman aynı paketi üretir.
 |---|---|
 | `satir-uzunlugu` | Replik ve oyuncunun okuduğu metinlerde (`metin`, `lore_metni`, `dilek`, `koken_metni`) bir satır en fazla 90 karakter |
 | `replik-sayisi` | `replikler.csv`'de her tetikleyici için en az 5 replik. **Şimdilik uyarı**; F3-11'de hataya çevrilecek |
+| `eksik-hitap` | Crow'un (`soz_0003`) her tetikleyicisinde `er`, `erlik` ve `master` hitaplarının her biri için en az bir satır (hitapsız satır hepsine sayılır) |
+| `kosul` | `kosul` sütunu Core'un ayrıştırıcısından geçer (`BarkConditions.Parse`): bilinen anahtar, tamsayı, tek `hitap==` |
+| `satis` | `satis` etiketli satırın konuşanı hikâye karakteri (`karakter`, `ata`) olamaz (kanon kuralı 16) |
 | `sozluk` | Metinlerde, adlarda, `mekanik_notu`'nda ve sözlük tanımlarında geçen özel adlar `sozluk.csv`'de olmalı |
 | `zorunlu-sutun` | Zorunlu sütunlar boş değil |
 | `kimlik-bicimi`, `benzersiz-kimlik` | Kimlik tablonun önekiyle başlar (`soz_0001`) ve tablosunda tektir |
@@ -527,8 +532,8 @@ aday sayılmaz, üç istisna dışında: kesme işaretiyle ek almışsa (`Ötük
 
 **Muafiyet listesi:** Büyük harfle yazılan ama özel ad olmayan sözcükler
 [tools/ErlikBorcu.ContentBuilder/exemptions.txt](tools/ErlikBorcu.ContentBuilder/exemptions.txt)
-dosyasına girer, satır başına bir tane (şu an `Oath Ring`, `Staff`, `Hammer`). Gerçek bir özel ad buraya
-değil, sözlüğe eklenir.
+dosyasına girer, satır başına bir tane (örneğin `Oath Ring`, `Staff`, `Hammer`; yer tutucu replik öneki `PH`).
+Gerçek bir özel ad buraya değil, sözlüğe eklenir.
 
 **Kural düzeyleri:** [tools/ErlikBorcu.ContentBuilder/rule-levels.txt](tools/ErlikBorcu.ContentBuilder/rule-levels.txt)
 her kuralı `hata` ya da `uyari` yapar (`replik-sayisi = uyari`). Listede olmayan kural hatadır. Uyarı
@@ -561,6 +566,29 @@ yenile; güncel değilse `ErlikBorcu.Core.Tests` (dolayısıyla `build-test`) k�
 ```bash
 dotnet run --project tools/ErlikBorcu.ContentBuilder -- build --out client/Assets/Resources/Content/content.json
 ```
+
+### Replik motoru (ErlikBorcu.Core.Barks)
+
+Crow'un satırını seçen saf fonksiyon (F3-03): `BarkEngine.SelectCrow(paket, tetikleyici, bağlam, geçmiş, bark_seed)`.
+UnityEngine, kayan nokta ve cihaz saati yok; Unity yalnızca çağırır ve gösterir.
+
+- **Bağlam:** `CrowAddress` (Karalıktan gelen tek bilgi, sayı yok), olgular (`kat`, `derin`, `reroll_sayisi`,
+  `yarali_sayisi`, `olu_sayisi`, `inis_sayisi`) ve sunucu saatiyle şimdi (bekleme süresi için).
+- **Sıra:** konuşan ve tetikleyici → satış etiketli satır çıkar (kanon kuralı 16) → hitap (hitapsız satır her hitaba
+  uyar) → koşullar → beklemedekiler çıkar → ağırlıklı seçim. Aday yoksa sonuç **sessiz**dir; motor başka hitabın
+  satırını ya da uydurma satır vermez.
+- **Hitap ve ton:** `er`/`erlik`/`master` üç hitaptır. `MasterLowVoice` (86-100) `master` satırlarını alır, ton
+  `Low` olur. İlk kuşağın adı verildikten sonra "Er"e dönmesi (F3-04) için motorun bilmesi gereken yalnızca hitaptır.
+- **Bekleme:** `bekleme_tetik` = N ise satır, kendi tetikleyicisinin sonraki N tetiklenmesinde gelmez; `bekleme_sn` =
+  S ise gösterildiği andan S saniye geçmeden gelmez.
+- **Rastgelelik:** her seçim `XorShift128Plus(H(bark_seed, PICK, tetikleyici_anahtarı, tetiklenme_no))` ile yapılır.
+  Tetikleyici anahtarı adın UTF-8 SHA-256'sının ilk 8 baytıdır (büyük uçtan); tetiklenme_no geçmişten gelir.
+  Adaylar kimliğe göre sıralanır, tablodaki sıra sonucu değiştirmez. Aynı geçmiş ve aynı seed her platformda aynı
+  satırı verir.
+- **Geçmiş:** `BarkHistory` değişmezdir: tetikleyici başına tetiklenme sayısı ve satır başına son gösteriliş. Her seçim
+  yeni geçmiş döner (sessiz kalınsa da tetiklenme sayılır); istemci önbelleğinde saklanır.
+- **Testler:** `core/ErlikBorcu.Core.Tests/BarkEngineTests.cs` (kademe → hitap ve ton, hitapsız satır, koşullar,
+  bekleme, sessizlik, belirlenimcilik, 10 000 seçimde ağırlık dağılımı, satış satırı, gerçek paket).
 
 ## Unity istemcisi (client/)
 
@@ -687,14 +715,19 @@ Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve be�
   renginde kutu görünür. F3-09'da sprite'lar aynı adlı nesnelerin **Sprite** alanına atanır; koddan görsel yolu yoktur.
 - **Çevrimdışı ve önbellek:** durum salt okunur görünür, eylem düğmeleri kapalıdır ve panelin başında nedeni yazar.
 - **Geçici:** Kuyu'daki **Sefer başlat** düğmesi 120 dakikalık geliştirici seferidir (boştaki en çok dört kahraman,
-  üst bardaki kat). Sefer ekranı F3-05'te. Crow'un satırı hitaba göre sabittir; replik motoru F3-03'te. Üst bardaki
-  Paid sayacı F3-07'ye kadar `—`.
+  üst bardaki kat). Sefer ekranı F3-05'te. Üst bardaki Paid sayacı F3-07'ye kadar `—`.
+- **Crow'un balonu (F3-03):** `Screens/CrowVoice` avluya girişte (`on_hub_enter`, ilk durumda bir kez) ve seferden
+  dönüşte (`on_expedition_return`, her yeni toplama yanıtında bir kez) Core'un replik motoruna satır seçtirir. Satır
+  yoksa (hitap ya da `bark_seed` okunamadı, aday yok) balon hiç görünmez. Alçak tonda (`master_low_voice`) balon
+  sönük ve küçük, metin aynı; bu görsel fark yer tutucudur (F3-09). Geçmiş `Net/BarkCache` ile cihazda
+  (`cache/erlik-barks-<ortam>.json`) saklanır.
 - **Testler:** `Tests/EditMode/Screens` durumdan modele eşlemeyi (ayna kademesi, kapı düğmeleri, çevrimdışı, kalan süre,
   gezinme, Karalık alanı ve satış metni yok), `Tests/PlayMode/YardHubTests` iki düzende yedi yerin açılıp kapanmasını ve
   yön değişince durumun korunmasını sınar. `tools/ErlikBorcu.ClientNet.Tests/YardScreenTests` modeli gerçek sunucu
   yanıtlarından kurar.
 - **Ekran görüntüsü:** CI'daki Linux oyuncusu `-yardShots <klasör>` ile örnek durumu (`YardDemo`) açar, iki düzenin
-  PNG'lerini yazar ve çıkar (`yard-screenshots` artifact'ı). Sunucuya bağlanmaz.
+  PNG'lerini yazar ve çıkar (`yard-screenshots` artifact'ı). Sunucuya bağlanmaz. `portrait-alcak-ses` dördüncü kademenin
+  sönük balonunu gösterir.
 
 ## CI ve Unity lisansı
 
@@ -763,7 +796,8 @@ KolSeed (kök, yalnızca sunucu)
 │  │  │  └─ Minute(dakika_no)          MinuteSeed      loot
 │  │  ├─ Boss(kat_no, oturum_no)       BossSeed        savaş; istemciye gider (F2-06)
 │  │  └─ BossLoot(kat_no, oturum_no)   BossLootSeed    zafer ganimeti; yalnızca sunucu
-│  └─ Bark(gün_no)                     BarkSeed        replik seçimi
+│  └─ Bark(gün_no)                     BarkSeed        replik seçimi; istemciye gider (/sync bark_seed, F3-03)
+│     └─ H(bark, PICK, tetikleyici_anahtarı, tetiklenme_no)  tek seçimin çekişi (BarkEngine)
 ├─ Reroll(item_id, reroll_sayısı)      RerollSeed
 └─ Door(gün_no)                        DoorSeed        o günün şablon kahramanı (F2-08)
    └─ Roster(dönüş_no)                 RosterSeed      kadro alt sınırı kahramanı (F2-08)

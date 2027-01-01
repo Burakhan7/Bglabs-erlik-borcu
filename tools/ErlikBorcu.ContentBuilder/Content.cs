@@ -46,9 +46,18 @@ public static class Rules
     public const string UniqueId = "benzersiz-kimlik";
     public const string Reference = "baglanti";
 
+    /// <summary>Replik koşulu Core'un sözdizimine uyar (BarkConditions): bilinen anahtar, geçerli işlem ve değer.</summary>
+    public const string Condition = "kosul";
+
+    /// <summary>Crow'un bir tetikleyicisinde bir hitap (er, erlik, master) için hiç satır yok.</summary>
+    public const string MissingAddress = "eksik-hitap";
+
+    /// <summary>Kural 16: satış etiketli (satis) satır hiçbir hikâye karakterine verilmez.</summary>
+    public const string Sales = "satis";
+
     public static readonly string[] All =
     {
-        Csv, Header, LineLength, LinesPerTrigger, Glossary, Required, IdFormat, UniqueId, Reference,
+        Csv, Header, LineLength, LinesPerTrigger, Glossary, Required, IdFormat, UniqueId, Reference, Condition, MissingAddress, Sales,
     };
 
     /// <summary>"kural = hata|uyari" satırlarını okur; listede olmayan kural hatadır.</summary>

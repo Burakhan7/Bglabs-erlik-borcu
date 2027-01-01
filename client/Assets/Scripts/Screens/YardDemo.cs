@@ -30,6 +30,7 @@ namespace ErlikBorcu.Client.Screens
             Generation = new GenerationView { Number = 2, HeirName = "Er", Embers = 12480, Descent = 0, EmberMultiplier = 1000000 },
             CrowAddress = "master",
             MirrorFace = "anvil_soot",
+            BarkSeed = "5eed0f3a2c1b0d9e",
             WellLamp = new WellLampView { OfflineCapMinutes = 480 },
             Heroes = new List<HeroView>
             {

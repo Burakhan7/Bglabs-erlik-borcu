@@ -37,7 +37,7 @@
       { "id": "hero_0002", "ad": "Aldric", "tur": "hikayeli", "sinif": "alp", "meslek": "asker", "dilek": "Test.", "koken_metni": "Test." }
     ],
     "replikler": [
-      { "id": "rep_0001", "konusan": "soz_0004", "tetikleyici": "on_item_melt", "kosul": "", "agirlik": "10", "bekleme_sn": "0", "metin": "Test.", "kanon_etiketleri": "kural1" }
+      { "id": "rep_0001", "konusan": "soz_0004", "tetikleyici": "on_item_melt", "kosul": "", "agirlik": "10", "bekleme_sn": "0", "bekleme_tetik": "", "metin": "Test.", "kanon_etiketleri": "kural1" }
     ],
     "sozluk": [
       { "id": "soz_0001", "terim": "First Lord", "tur": "ata", "tanim": "Test.", "ingilizce_karsilik": "First Lord" },

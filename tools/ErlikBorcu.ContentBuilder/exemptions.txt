@@ -9,3 +9,5 @@ Coin Mail
 Ink Ring
 Salt Blade
 Mourning Mail
+# F3-03: yer tutucu replik ön eki ([PH]); gerçek metinler F3-11 içerik görevinde gelir.
+PH

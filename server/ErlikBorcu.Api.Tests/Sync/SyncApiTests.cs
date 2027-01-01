@@ -222,7 +222,7 @@ public sealed class SyncApiTests : PostgresApiTest
     }
 
     [Fact]
-    public async Task Response_HasNoKaralikNumberAndNoSeed()
+    public async Task Response_HasNoKaralikNumber_AndOnlyTheBarkSeed()
     {
         var player = await RegisterAsync();
         await player.SyncAsync(0);
@@ -242,6 +242,12 @@ public sealed class SyncApiTests : PostgresApiTest
         Assert.DoesNotContain(kol.ToString(), text);
         Assert.DoesNotContain(unchecked((ulong)kol).ToString(), text);
         Assert.DoesNotContain(unchecked((ulong)kol).ToString("x"), text, StringComparison.OrdinalIgnoreCase);
+
+        // Giden tek seed (F3-03): kuşağın o günkü replik yaprağı H(gen, BARK, gün_no). Kuşak seed'i gitmez.
+        var gen = ErlikBorcu.Domain.Seeds.RootSeeds.KolFromStored(unchecked((ulong)kol)).Gen(1);
+        Assert.Equal(gen.Bark(body["game_day"]!.GetValue<ulong>()).Value.ToString("x16"), body["bark_seed"]!.GetValue<string>());
+        Assert.DoesNotContain(gen.Value.ToString("x16"), text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(gen.Value.ToString(), text);
         var instanceIds = await QueryAsync($"SELECT jsonb_array_elements(loot)->>'instance_id' FROM ordinary_expeditions WHERE account_id = '{player.AccountId}'");
         Assert.NotEmpty(instanceIds);
         Assert.All(instanceIds, id => Assert.DoesNotContain(id, text));
@@ -250,7 +256,7 @@ public sealed class SyncApiTests : PostgresApiTest
     /// <summary>Yanıttaki bütün alan yolları (dizi öğeleri []). Yeni alan eklenince bu liste bilerek güncellenir.</summary>
     private static readonly string[] ExpectedPaths = new[]
     {
-        "anvil", "boss_result", "boss_session", "collected", "content_version", "crow_address", "deep", "floors", "floors[]", "floors[].boss_defeated",
+        "anvil", "bark_seed", "boss_result", "boss_session", "collected", "content_version", "crow_address", "deep", "floors", "floors[]", "floors[].boss_defeated",
         "floors[].boss_gate_open", "floors[].depth", "floors[].layer", "game_day", "generation", "generation.descent", "generation.ember_multiplier",
         "generation.embers", "generation.heir_name", "generation.number", "graveyard",
         "heroes", "heroes[]", "heroes[].class", "heroes[].id", "heroes[].name", "heroes[].status", "heroes[].story", "heroes[].trust", "inventory",

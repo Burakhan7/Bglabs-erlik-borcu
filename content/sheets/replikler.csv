@@ -1,4 +1,139 @@
-id,konusan,tetikleyici,kosul,agirlik,bekleme_sn,metin,kanon_etiketleri
-rep_0001,soz_0003,on_item_melt,hitap==er,10,0,Gördün mü? Bir satır daha ödendi.,kural6|kural8
-rep_0002,soz_0012,pre_boss,inis_sayisi==1,10,0,Sen de mi borcu ödemeye geldin? Ben de öyle başladım.,kural4
-rep_0003,soz_0003,on_expedition_return,olu_sayisi>=1,10,3600,Kahramanların döndü. Biri dönmedi.,kural11
+id,konusan,tetikleyici,kosul,agirlik,bekleme_sn,bekleme_tetik,metin,kanon_etiketleri
+rep_0001,soz_0003,on_item_melt,hitap==er,10,0,,Gördün mü? Bir satır daha ödendi.,kural6|kural8
+rep_0002,soz_0012,pre_boss,inis_sayisi==1,10,0,,Sen de mi borcu ödemeye geldin? Ben de öyle başladım.,kural4
+rep_0003,soz_0003,on_expedition_return,olu_sayisi>=1,10,3600,,Kahramanların döndü. Biri dönmedi.,kural11
+rep_0004,soz_0003,on_hub_enter,hitap==er,10,0,2,[PH] hub_enter · er · a: avluya dönüşte karşılama,ph|kural8
+rep_0005,soz_0003,on_hub_enter,hitap==er,10,0,2,[PH] hub_enter · er · b: avluya dönüşte karşılama,ph|kural8
+rep_0006,soz_0003,on_hub_enter,hitap==er,10,0,2,[PH] hub_enter · er · c: avluya dönüşte karşılama,ph|kural8
+rep_0007,soz_0003,on_hub_enter,hitap==er,10,0,2,[PH] hub_enter · er · d: avluya dönüşte karşılama,ph|kural8
+rep_0008,soz_0003,on_hub_enter,hitap==er,10,0,2,[PH] hub_enter · er · e: avluya dönüşte karşılama,ph|kural8
+rep_0009,soz_0003,on_hub_enter,hitap==erlik,10,0,2,[PH] hub_enter · erlik · a: avluya dönüşte karşılama,ph|kural8
+rep_0010,soz_0003,on_hub_enter,hitap==erlik,10,0,2,[PH] hub_enter · erlik · b: avluya dönüşte karşılama,ph|kural8
+rep_0011,soz_0003,on_hub_enter,hitap==erlik,10,0,2,[PH] hub_enter · erlik · c: avluya dönüşte karşılama,ph|kural8
+rep_0012,soz_0003,on_hub_enter,hitap==erlik,10,0,2,[PH] hub_enter · erlik · d: avluya dönüşte karşılama,ph|kural8
+rep_0013,soz_0003,on_hub_enter,hitap==erlik,10,0,2,[PH] hub_enter · erlik · e: avluya dönüşte karşılama,ph|kural8
+rep_0014,soz_0003,on_hub_enter,hitap==master,10,0,2,[PH] hub_enter · master · a: avluya dönüşte karşılama,ph|kural8
+rep_0015,soz_0003,on_hub_enter,hitap==master,10,0,2,[PH] hub_enter · master · b: avluya dönüşte karşılama,ph|kural8
+rep_0016,soz_0003,on_hub_enter,hitap==master,10,0,2,[PH] hub_enter · master · c: avluya dönüşte karşılama,ph|kural8
+rep_0017,soz_0003,on_hub_enter,hitap==master,10,0,2,[PH] hub_enter · master · d: avluya dönüşte karşılama,ph|kural8
+rep_0018,soz_0003,on_hub_enter,hitap==master,10,0,2,[PH] hub_enter · master · e: avluya dönüşte karşılama,ph|kural8
+rep_0019,soz_0003,on_expedition_return,hitap==er,10,0,2,[PH] expedition_return · er · a: sen yokken olanlar,ph|kural8
+rep_0020,soz_0003,on_expedition_return,hitap==er,10,0,2,[PH] expedition_return · er · b: sen yokken olanlar,ph|kural8
+rep_0021,soz_0003,on_expedition_return,hitap==er,10,0,2,[PH] expedition_return · er · c: sen yokken olanlar,ph|kural8
+rep_0022,soz_0003,on_expedition_return,hitap==er&yarali_sayisi>=1,10,0,1,[PH] expedition_return · er · d: sen yokken olanlar,ph|kural8
+rep_0023,soz_0003,on_expedition_return,hitap==er&derin==1,10,0,1,[PH] expedition_return · er · e: sen yokken olanlar,ph|kural8
+rep_0024,soz_0003,on_expedition_return,hitap==erlik,10,0,2,[PH] expedition_return · erlik · a: sen yokken olanlar,ph|kural8
+rep_0025,soz_0003,on_expedition_return,hitap==erlik,10,0,2,[PH] expedition_return · erlik · b: sen yokken olanlar,ph|kural8
+rep_0026,soz_0003,on_expedition_return,hitap==erlik,10,0,2,[PH] expedition_return · erlik · c: sen yokken olanlar,ph|kural8
+rep_0027,soz_0003,on_expedition_return,hitap==erlik&yarali_sayisi>=1,10,0,1,[PH] expedition_return · erlik · d: sen yokken olanlar,ph|kural8
+rep_0028,soz_0003,on_expedition_return,hitap==erlik&derin==1,10,0,1,[PH] expedition_return · erlik · e: sen yokken olanlar,ph|kural8
+rep_0029,soz_0003,on_expedition_return,hitap==master,10,0,2,[PH] expedition_return · master · a: sen yokken olanlar,ph|kural8
+rep_0030,soz_0003,on_expedition_return,hitap==master,10,0,2,[PH] expedition_return · master · b: sen yokken olanlar,ph|kural8
+rep_0031,soz_0003,on_expedition_return,hitap==master,10,0,2,[PH] expedition_return · master · c: sen yokken olanlar,ph|kural8
+rep_0032,soz_0003,on_expedition_return,hitap==master&yarali_sayisi>=1,10,0,1,[PH] expedition_return · master · d: sen yokken olanlar,ph|kural8
+rep_0033,soz_0003,on_expedition_return,hitap==master&derin==1,10,0,1,[PH] expedition_return · master · e: sen yokken olanlar,ph|kural8
+rep_0034,soz_0003,on_item_melt,hitap==er,10,0,2,[PH] item_melt · er · a: eritilen eşya üzerine,ph|kural8
+rep_0035,soz_0003,on_item_melt,hitap==er,10,0,2,[PH] item_melt · er · b: eritilen eşya üzerine,ph|kural8
+rep_0036,soz_0003,on_item_melt,hitap==er,10,0,2,[PH] item_melt · er · c: eritilen eşya üzerine,ph|kural8
+rep_0037,soz_0003,on_item_melt,hitap==er,10,0,2,[PH] item_melt · er · d: eritilen eşya üzerine,ph|kural8
+rep_0038,soz_0003,on_item_melt,hitap==er,10,0,2,[PH] item_melt · er · e: eritilen eşya üzerine,ph|kural8
+rep_0039,soz_0003,on_item_melt,hitap==erlik,10,0,2,[PH] item_melt · erlik · a: eritilen eşya üzerine,ph|kural8
+rep_0040,soz_0003,on_item_melt,hitap==erlik,10,0,2,[PH] item_melt · erlik · b: eritilen eşya üzerine,ph|kural8
+rep_0041,soz_0003,on_item_melt,hitap==erlik,10,0,2,[PH] item_melt · erlik · c: eritilen eşya üzerine,ph|kural8
+rep_0042,soz_0003,on_item_melt,hitap==erlik,10,0,2,[PH] item_melt · erlik · d: eritilen eşya üzerine,ph|kural8
+rep_0043,soz_0003,on_item_melt,hitap==erlik,10,0,2,[PH] item_melt · erlik · e: eritilen eşya üzerine,ph|kural8
+rep_0044,soz_0003,on_item_melt,hitap==master,10,0,2,[PH] item_melt · master · a: eritilen eşya üzerine,ph|kural8
+rep_0045,soz_0003,on_item_melt,hitap==master,10,0,2,[PH] item_melt · master · b: eritilen eşya üzerine,ph|kural8
+rep_0046,soz_0003,on_item_melt,hitap==master,10,0,2,[PH] item_melt · master · c: eritilen eşya üzerine,ph|kural8
+rep_0047,soz_0003,on_item_melt,hitap==master,10,0,2,[PH] item_melt · master · d: eritilen eşya üzerine,ph|kural8
+rep_0048,soz_0003,on_item_melt,hitap==master,10,0,2,[PH] item_melt · master · e: eritilen eşya üzerine,ph|kural8
+rep_0049,soz_0003,on_item_reroll,hitap==er&reroll_sayisi<=9,10,0,1,[PH] item_reroll · er · a: kaderi dövmeye alay,ph|kural8
+rep_0050,soz_0003,on_item_reroll,hitap==er&reroll_sayisi<=9,10,0,1,[PH] item_reroll · er · b: kaderi dövmeye alay,ph|kural8
+rep_0051,soz_0003,on_item_reroll,hitap==er&reroll_sayisi>=10&reroll_sayisi<=20,10,0,1,[PH] item_reroll · er · c: alay azalır,ph|kural8
+rep_0052,soz_0003,on_item_reroll,hitap==er&reroll_sayisi>=10&reroll_sayisi<=20,10,0,1,[PH] item_reroll · er · d: alay azalır,ph|kural8
+rep_0053,soz_0003,on_item_reroll,hitap==er&reroll_sayisi>=21,10,0,0,[PH] item_reroll · er · e: tedirginlik,ph|kural8
+rep_0054,soz_0003,on_item_reroll,hitap==erlik&reroll_sayisi<=9,10,0,1,[PH] item_reroll · erlik · a: kaderi dövmeye alay,ph|kural8
+rep_0055,soz_0003,on_item_reroll,hitap==erlik&reroll_sayisi<=9,10,0,1,[PH] item_reroll · erlik · b: kaderi dövmeye alay,ph|kural8
+rep_0056,soz_0003,on_item_reroll,hitap==erlik&reroll_sayisi>=10&reroll_sayisi<=20,10,0,1,[PH] item_reroll · erlik · c: alay azalır,ph|kural8
+rep_0057,soz_0003,on_item_reroll,hitap==erlik&reroll_sayisi>=10&reroll_sayisi<=20,10,0,1,[PH] item_reroll · erlik · d: alay azalır,ph|kural8
+rep_0058,soz_0003,on_item_reroll,hitap==erlik&reroll_sayisi>=21,10,0,0,[PH] item_reroll · erlik · e: tedirginlik,ph|kural8
+rep_0059,soz_0003,on_item_reroll,hitap==master&reroll_sayisi<=9,10,0,1,[PH] item_reroll · master · a: kaderi dövmeye alay,ph|kural8
+rep_0060,soz_0003,on_item_reroll,hitap==master&reroll_sayisi<=9,10,0,1,[PH] item_reroll · master · b: kaderi dövmeye alay,ph|kural8
+rep_0061,soz_0003,on_item_reroll,hitap==master&reroll_sayisi>=10&reroll_sayisi<=20,10,0,1,[PH] item_reroll · master · c: alay azalır,ph|kural8
+rep_0062,soz_0003,on_item_reroll,hitap==master&reroll_sayisi>=10&reroll_sayisi<=20,10,0,1,[PH] item_reroll · master · d: alay azalır,ph|kural8
+rep_0063,soz_0003,on_item_reroll,hitap==master&reroll_sayisi>=21,10,0,0,[PH] item_reroll · master · e: tedirginlik,ph|kural8
+rep_0064,soz_0003,on_deep_start_risk,hitap==er,10,0,2,[PH] deep_start_risk · er · a: derin seferin riski üzerine,ph|kural8
+rep_0065,soz_0003,on_deep_start_risk,hitap==er,10,0,2,[PH] deep_start_risk · er · b: derin seferin riski üzerine,ph|kural8
+rep_0066,soz_0003,on_deep_start_risk,hitap==er,10,0,2,[PH] deep_start_risk · er · c: derin seferin riski üzerine,ph|kural8
+rep_0067,soz_0003,on_deep_start_risk,hitap==er,10,0,2,[PH] deep_start_risk · er · d: derin seferin riski üzerine,ph|kural8
+rep_0068,soz_0003,on_deep_start_risk,hitap==er,10,0,2,[PH] deep_start_risk · er · e: derin seferin riski üzerine,ph|kural8
+rep_0069,soz_0003,on_deep_start_risk,hitap==erlik,10,0,2,[PH] deep_start_risk · erlik · a: derin seferin riski üzerine,ph|kural8
+rep_0070,soz_0003,on_deep_start_risk,hitap==erlik,10,0,2,[PH] deep_start_risk · erlik · b: derin seferin riski üzerine,ph|kural8
+rep_0071,soz_0003,on_deep_start_risk,hitap==erlik,10,0,2,[PH] deep_start_risk · erlik · c: derin seferin riski üzerine,ph|kural8
+rep_0072,soz_0003,on_deep_start_risk,hitap==erlik,10,0,2,[PH] deep_start_risk · erlik · d: derin seferin riski üzerine,ph|kural8
+rep_0073,soz_0003,on_deep_start_risk,hitap==erlik,10,0,2,[PH] deep_start_risk · erlik · e: derin seferin riski üzerine,ph|kural8
+rep_0074,soz_0003,on_deep_start_risk,hitap==master,10,0,2,[PH] deep_start_risk · master · a: derin seferin riski üzerine,ph|kural8
+rep_0075,soz_0003,on_deep_start_risk,hitap==master,10,0,2,[PH] deep_start_risk · master · b: derin seferin riski üzerine,ph|kural8
+rep_0076,soz_0003,on_deep_start_risk,hitap==master,10,0,2,[PH] deep_start_risk · master · c: derin seferin riski üzerine,ph|kural8
+rep_0077,soz_0003,on_deep_start_risk,hitap==master,10,0,2,[PH] deep_start_risk · master · d: derin seferin riski üzerine,ph|kural8
+rep_0078,soz_0003,on_deep_start_risk,hitap==master,10,0,2,[PH] deep_start_risk · master · e: derin seferin riski üzerine,ph|kural8
+rep_0079,soz_0003,on_hero_death,hitap==er,10,0,2,[PH] hero_death · er · a: düşen kahraman üzerine,ph|kural8
+rep_0080,soz_0003,on_hero_death,hitap==er,10,0,2,[PH] hero_death · er · b: düşen kahraman üzerine,ph|kural8
+rep_0081,soz_0003,on_hero_death,hitap==er,10,0,2,[PH] hero_death · er · c: düşen kahraman üzerine,ph|kural8
+rep_0082,soz_0003,on_hero_death,hitap==er,10,0,2,[PH] hero_death · er · d: düşen kahraman üzerine,ph|kural8
+rep_0083,soz_0003,on_hero_death,hitap==er,10,0,2,[PH] hero_death · er · e: düşen kahraman üzerine,ph|kural8
+rep_0084,soz_0003,on_hero_death,hitap==erlik,10,0,2,[PH] hero_death · erlik · a: düşen kahraman üzerine,ph|kural8
+rep_0085,soz_0003,on_hero_death,hitap==erlik,10,0,2,[PH] hero_death · erlik · b: düşen kahraman üzerine,ph|kural8
+rep_0086,soz_0003,on_hero_death,hitap==erlik,10,0,2,[PH] hero_death · erlik · c: düşen kahraman üzerine,ph|kural8
+rep_0087,soz_0003,on_hero_death,hitap==erlik,10,0,2,[PH] hero_death · erlik · d: düşen kahraman üzerine,ph|kural8
+rep_0088,soz_0003,on_hero_death,hitap==erlik,10,0,2,[PH] hero_death · erlik · e: düşen kahraman üzerine,ph|kural8
+rep_0089,soz_0003,on_hero_death,hitap==master,10,0,2,[PH] hero_death · master · a: düşen kahraman üzerine,ph|kural8
+rep_0090,soz_0003,on_hero_death,hitap==master,10,0,2,[PH] hero_death · master · b: düşen kahraman üzerine,ph|kural8
+rep_0091,soz_0003,on_hero_death,hitap==master,10,0,2,[PH] hero_death · master · c: düşen kahraman üzerine,ph|kural8
+rep_0092,soz_0003,on_hero_death,hitap==master,10,0,2,[PH] hero_death · master · d: düşen kahraman üzerine,ph|kural8
+rep_0093,soz_0003,on_hero_death,hitap==master,10,0,2,[PH] hero_death · master · e: düşen kahraman üzerine,ph|kural8
+rep_0094,soz_0003,on_boss_win,hitap==er,10,0,2,[PH] boss_win · er · a: ata yenildiğinde,ph|kural8
+rep_0095,soz_0003,on_boss_win,hitap==er,10,0,2,[PH] boss_win · er · b: ata yenildiğinde,ph|kural8
+rep_0096,soz_0003,on_boss_win,hitap==er,10,0,2,[PH] boss_win · er · c: ata yenildiğinde,ph|kural8
+rep_0097,soz_0003,on_boss_win,hitap==er,10,0,2,[PH] boss_win · er · d: ata yenildiğinde,ph|kural8
+rep_0098,soz_0003,on_boss_win,hitap==er,10,0,2,[PH] boss_win · er · e: ata yenildiğinde,ph|kural8
+rep_0099,soz_0003,on_boss_win,hitap==erlik,10,0,2,[PH] boss_win · erlik · a: ata yenildiğinde,ph|kural8
+rep_0100,soz_0003,on_boss_win,hitap==erlik,10,0,2,[PH] boss_win · erlik · b: ata yenildiğinde,ph|kural8
+rep_0101,soz_0003,on_boss_win,hitap==erlik,10,0,2,[PH] boss_win · erlik · c: ata yenildiğinde,ph|kural8
+rep_0102,soz_0003,on_boss_win,hitap==erlik,10,0,2,[PH] boss_win · erlik · d: ata yenildiğinde,ph|kural8
+rep_0103,soz_0003,on_boss_win,hitap==erlik,10,0,2,[PH] boss_win · erlik · e: ata yenildiğinde,ph|kural8
+rep_0104,soz_0003,on_boss_win,hitap==master,10,0,2,[PH] boss_win · master · a: ata yenildiğinde,ph|kural8
+rep_0105,soz_0003,on_boss_win,hitap==master,10,0,2,[PH] boss_win · master · b: ata yenildiğinde,ph|kural8
+rep_0106,soz_0003,on_boss_win,hitap==master,10,0,2,[PH] boss_win · master · c: ata yenildiğinde,ph|kural8
+rep_0107,soz_0003,on_boss_win,hitap==master,10,0,2,[PH] boss_win · master · d: ata yenildiğinde,ph|kural8
+rep_0108,soz_0003,on_boss_win,hitap==master,10,0,2,[PH] boss_win · master · e: ata yenildiğinde,ph|kural8
+rep_0109,soz_0003,on_boss_loss,hitap==er,10,0,2,[PH] boss_loss · er · a: ata kazandığında,ph|kural8
+rep_0110,soz_0003,on_boss_loss,hitap==er,10,0,2,[PH] boss_loss · er · b: ata kazandığında,ph|kural8
+rep_0111,soz_0003,on_boss_loss,hitap==er,10,0,2,[PH] boss_loss · er · c: ata kazandığında,ph|kural8
+rep_0112,soz_0003,on_boss_loss,hitap==er,10,0,2,[PH] boss_loss · er · d: ata kazandığında,ph|kural8
+rep_0113,soz_0003,on_boss_loss,hitap==er,10,0,2,[PH] boss_loss · er · e: ata kazandığında,ph|kural8
+rep_0114,soz_0003,on_boss_loss,hitap==erlik,10,0,2,[PH] boss_loss · erlik · a: ata kazandığında,ph|kural8
+rep_0115,soz_0003,on_boss_loss,hitap==erlik,10,0,2,[PH] boss_loss · erlik · b: ata kazandığında,ph|kural8
+rep_0116,soz_0003,on_boss_loss,hitap==erlik,10,0,2,[PH] boss_loss · erlik · c: ata kazandığında,ph|kural8
+rep_0117,soz_0003,on_boss_loss,hitap==erlik,10,0,2,[PH] boss_loss · erlik · d: ata kazandığında,ph|kural8
+rep_0118,soz_0003,on_boss_loss,hitap==erlik,10,0,2,[PH] boss_loss · erlik · e: ata kazandığında,ph|kural8
+rep_0119,soz_0003,on_boss_loss,hitap==master,10,0,2,[PH] boss_loss · master · a: ata kazandığında,ph|kural8
+rep_0120,soz_0003,on_boss_loss,hitap==master,10,0,2,[PH] boss_loss · master · b: ata kazandığında,ph|kural8
+rep_0121,soz_0003,on_boss_loss,hitap==master,10,0,2,[PH] boss_loss · master · c: ata kazandığında,ph|kural8
+rep_0122,soz_0003,on_boss_loss,hitap==master,10,0,2,[PH] boss_loss · master · d: ata kazandığında,ph|kural8
+rep_0123,soz_0003,on_boss_loss,hitap==master,10,0,2,[PH] boss_loss · master · e: ata kazandığında,ph|kural8
+rep_0124,soz_0003,on_door_arrival,hitap==er,10,0,2,[PH] door_arrival · er · a: kapıya gelen üzerine,ph|kural8
+rep_0125,soz_0003,on_door_arrival,hitap==er,10,0,2,[PH] door_arrival · er · b: kapıya gelen üzerine,ph|kural8
+rep_0126,soz_0003,on_door_arrival,hitap==er,10,0,2,[PH] door_arrival · er · c: kapıya gelen üzerine,ph|kural8
+rep_0127,soz_0003,on_door_arrival,hitap==er,10,0,2,[PH] door_arrival · er · d: kapıya gelen üzerine,ph|kural8
+rep_0128,soz_0003,on_door_arrival,hitap==er,10,0,2,[PH] door_arrival · er · e: kapıya gelen üzerine,ph|kural8
+rep_0129,soz_0003,on_door_arrival,hitap==erlik,10,0,2,[PH] door_arrival · erlik · a: kapıya gelen üzerine,ph|kural8
+rep_0130,soz_0003,on_door_arrival,hitap==erlik,10,0,2,[PH] door_arrival · erlik · b: kapıya gelen üzerine,ph|kural8
+rep_0131,soz_0003,on_door_arrival,hitap==erlik,10,0,2,[PH] door_arrival · erlik · c: kapıya gelen üzerine,ph|kural8
+rep_0132,soz_0003,on_door_arrival,hitap==erlik,10,0,2,[PH] door_arrival · erlik · d: kapıya gelen üzerine,ph|kural8
+rep_0133,soz_0003,on_door_arrival,hitap==erlik,10,0,2,[PH] door_arrival · erlik · e: kapıya gelen üzerine,ph|kural8
+rep_0134,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · master · a: kapıya gelen üzerine,ph|kural8
+rep_0135,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · master · b: kapıya gelen üzerine,ph|kural8
+rep_0136,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · master · c: kapıya gelen üzerine,ph|kural8
+rep_0137,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · master · d: kapıya gelen üzerine,ph|kural8
+rep_0138,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · master · e: kapıya gelen üzerine,ph|kural8

@@ -25,6 +25,9 @@ namespace ErlikBorcu.Client.Online
 
         public GameClient Client { get; private set; }
 
+        /// <summary>Crow'un replik geçmişi (F3-03), seçili ortamın önbellek klasöründe.</summary>
+        public BarkCache Barks { get; private set; }
+
         public bool Busy { get; private set; }
 
         /// <summary>İçerik paketi (boss savaşını yerelde kurmak için).</summary>
@@ -67,6 +70,7 @@ namespace ErlikBorcu.Client.Online
         {
             Environment = environment;
             Client = null;
+            Barks = null;
             if (environment == null)
             {
                 Debug.LogWarning("Çevrimiçi ortam yok: bu build staging adresi olmadan derlendi.");
@@ -77,6 +81,7 @@ namespace ErlikBorcu.Client.Online
             var transport = new UnityWebRequestTransport(environment.BaseUrl);
             var auth = new AuthSession(transport, SecretStores.For(environment), environment.Name, clock);
             var cache = new GameCache(Path.Combine(Application.persistentDataPath, "cache"), environment.Name);
+            Barks = new BarkCache(Path.Combine(Application.persistentDataPath, "cache"), environment.Name);
             Client = new GameClient(new ApiClient(transport, auth, clock), cache, clock, new TaskDelay());
             Client.Notice += message => Debug.Log("[Erlik] " + message);
             if (ServerEnvironments.IsDevelopmentBuild)

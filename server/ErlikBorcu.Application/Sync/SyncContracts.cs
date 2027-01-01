@@ -49,6 +49,8 @@ public sealed record DoorReplaceRequest(long? StateVersion, Guid? RequestId, Gui
 /// Oyun özeti. Karalıktan yalnızca <c>crow_address</c> (Karga'nın hitabı: er, erlik, master, master_low_voice) ve
 /// <c>mirror_face</c> (aynadaki yüz: own_face, anvil_soot, fathers_lines, unknown_face) gider. İkisi de kademenin adıdır;
 /// sayı ve kademe sırası gitmez (kanon kuralı 12, F2-07).
+/// <para><c>bark_seed</c> (F3-03): kuşağın o oyun günündeki replik yaprağı, H(gen, BARK, gün_no); 16 haneli onaltılık
+/// (Core: <c>new BarkSeed(değer)</c>). İstemci Crow'un satırını bununla seçer; kök ya da kuşak seed'i gitmez.</para>
 /// </summary>
 public sealed record SyncResponse(
     long StateVersion,
@@ -72,7 +74,8 @@ public sealed record SyncResponse(
     BossResultView? BossResult,
     LodgeView Lodge,
     DoorResultView? DoorResult,
-    IReadOnlyList<GraveView> Graveyard);
+    IReadOnlyList<GraveView> Graveyard,
+    string BarkSeed);
 
 /// <summary>
 /// Mezarlıktaki taş (F3-02): gömülen kahramanın kimliği, adı, sınıfı, gömüldüğü kuşağın numarası, öldüğü kat ve gömülme anı.

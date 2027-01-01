@@ -223,6 +223,12 @@ namespace ErlikBorcu.Client.Net.Contracts
 
         /// <summary>Mezarlık (F3-02): hesabın bütün kuşaklarındaki taşlar, gömülme sırasıyla.</summary>
         public List<GraveView> Graveyard { get; set; }
+
+        /// <summary>
+        /// Kuşağın o oyun günündeki replik yaprağı (F3-03): 16 haneli onaltılık, Core'da <c>new BarkSeed(değer)</c>. Crow'un
+        /// satırı bununla seçilir (BarkEngine); aynı geçmiş ve aynı yaprak aynı satırı verir.
+        /// </summary>
+        public string BarkSeed { get; set; }
     }
 
     /// <summary>Mezarlıktaki taş: gömülen kahraman, adı, sınıfı, gömüldüğü kuşak, öldüğü kat, gömülme anı.</summary>

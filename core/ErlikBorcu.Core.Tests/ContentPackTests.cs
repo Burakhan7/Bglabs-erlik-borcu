@@ -12,7 +12,7 @@ public class ContentPackTests
     /// <summary>Unity'nin okuduğu kopya; ContentBuilder çıktısıyla bayt bayt aynı olmalı.</summary>
     internal const string UnityCopy = "client/Assets/Resources/Content/content.json";
 
-    private static readonly Lazy<byte[]> RealPackBytes = new(BuildRealPack);
+    internal static readonly Lazy<byte[]> RealPackBytes = new(BuildRealPack);
 
     private static string RealJson => Encoding.UTF8.GetString(RealPackBytes.Value);
 

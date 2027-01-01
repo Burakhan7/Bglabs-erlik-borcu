@@ -37,7 +37,12 @@ namespace ErlikBorcu.ClientNet.Tests
             Assert.Equal("Kat " + first.Order + " · " + first.Name, model.Top.Floor);
             Assert.Equal("Kor " + YardModels.Group(state.Generation.Embers), model.Top.Embers);
             Assert.NotNull(model.Mirror.Tier);
-            Assert.NotEqual(YardModels.CrowLine(null), model.Crow);
+            // Crow (F3-03): sunucunun bark_seed'i ve hitabıyla Core motoru satır seçer; ilk kuşak "Er" hitabındadır.
+            Assert.Null(model.Crow);
+            var crow = new CrowVoice(Pack).Observe(YardInput.From(Game, _content, busy: false));
+            Assert.NotNull(crow);
+            Assert.StartsWith("[PH] hub_enter · er · ", crow.Text);
+            Assert.False(crow.Low);
             Assert.Equal(state.Heroes.Select(h => h.Name), model.Lodge.Roster.Select(r => r.Name));
             Assert.Empty(model.Graveyard.Stones);
             Assert.Empty(PrivacyGuard.Violations(JToken.FromObject(model)));

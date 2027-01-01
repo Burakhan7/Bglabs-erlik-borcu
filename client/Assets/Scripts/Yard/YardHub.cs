@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using ErlikBorcu.Client.Net;
 using ErlikBorcu.Client.Online;
 using ErlikBorcu.Client.Screens;
+using ErlikBorcu.Core.Content;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -39,6 +40,11 @@ namespace ErlikBorcu.Client.Yard
 
         private const float LandscapeYardWidth = 300;
 
+        /// <summary>Balonun yazı boyu; alçak tonda küçülür (yer tutucu görsel fark, F3-09).</summary>
+        private const int CrowFontSize = 12;
+
+        private const int CrowLowFontSize = 10;
+
         [Tooltip("Yedi yerin (YardPlaceArt) bulunduğu kutu.")]
         [SerializeField] private RectTransform yard;
 
@@ -52,6 +58,7 @@ namespace ErlikBorcu.Client.Yard
         private Func<YardInput> _source;
         private Action<Func<GameClient, CancellationToken, Task>> _run;
         private YardContent _content;
+        private CrowVoice _voice;
 
         private CanvasScaler _scaler;
         private RectTransform _top;
@@ -94,17 +101,28 @@ namespace ErlikBorcu.Client.Yard
 
         public bool IsYardVisible => yard != null && yard.gameObject.activeInHierarchy;
 
+        /// <summary>Crow'un balonu görünüyor mu (satır yoksa görünmez).</summary>
+        public bool IsCrowVisible => _crow != null && _crow.gameObject.activeSelf;
+
+        public Text CrowText => _crowText;
+
+        public Image CrowBalloon => _crow != null ? _crow.GetComponent<Image>() : null;
+
         public YardPlaceArt PlaceArt(YardPlace place) => _places[place];
 
         public Button TabButton(YardTab tab) => _tabs[tab];
 
         public MirrorFaceArt Face(MirrorFaceTier tier) => _faces[tier];
 
-        /// <summary>Veri kaynağını değiştirir (testler: sabit durum). <paramref name="run"/> null ise eylemler yok sayılır.</summary>
-        public void UseSource(Func<YardInput> source, Action<Func<GameClient, CancellationToken, Task>> run = null)
+        /// <summary>
+        /// Veri kaynağını değiştirir (testler: sabit durum). <paramref name="run"/> null ise eylemler yok sayılır. Crow'un sesi
+        /// <paramref name="voice"/> ile verilir; null ise gömülü içerikle, yalnızca bellekte geçmişle yeni bir ses kurulur.
+        /// </summary>
+        public void UseSource(Func<YardInput> source, Action<Func<GameClient, CancellationToken, Task>> run = null, CrowVoice voice = null)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _run = run ?? (_ => { });
+            _voice = voice ?? new CrowVoice(LoadPack(null));
             MarkDirty();
         }
 
@@ -164,6 +182,12 @@ namespace ErlikBorcu.Client.Yard
 
         private void UseOnlineSession()
         {
+            var host = OnlineSession.Instance;
+            _voice = new CrowVoice(LoadPack(host), host != null ? host.Barks : null, () =>
+            {
+                var session = OnlineSession.Instance;
+                return session != null && session.Client != null ? session.Client.Auth.AccountId : null;
+            });
             _source = () =>
             {
                 var session = OnlineSession.Instance;
@@ -183,18 +207,25 @@ namespace ErlikBorcu.Client.Yard
         {
             if (_content == null)
             {
-                try
-                {
-                    _content = YardContent.From(session != null ? session.Pack : CoreSmokeTest.LoadContent());
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning("[Erlik] Avlu içeriği yüklenemedi: " + e.Message);
-                    _content = YardContent.Empty;
-                }
+                var pack = LoadPack(session);
+                _content = pack != null ? YardContent.From(pack) : YardContent.Empty;
             }
 
             return _content;
+        }
+
+        /// <summary>İçerik (ContentPack: oturumunki ya da gömülü); yüklenemezse null: adlar boş, Crow sessiz.</summary>
+        private static ContentPack LoadPack(OnlineSession session)
+        {
+            try
+            {
+                return session != null ? session.Pack : CoreSmokeTest.LoadContent();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Erlik] Avlu içeriği yüklenemedi: " + e.Message);
+                return null;
+            }
         }
 
         private void Redraw()
@@ -205,7 +236,9 @@ namespace ErlikBorcu.Client.Yard
             }
 
             _dirty = false;
-            var model = YardModels.Build(_source(), Navigation);
+            var input = _source();
+            input.Crow = _voice != null ? _voice.Observe(input) : null;
+            var model = YardModels.Build(input, Navigation);
             var signature = JsonConvert.SerializeObject(model) + "|" + Navigation.Tab + "|" + Navigation.OpenPlace;
             Model = model;
             if (signature == _drawn)
@@ -296,7 +329,7 @@ namespace ErlikBorcu.Client.Yard
             Ui.Fill((RectTransform)_stripText.transform, 8, 2, 8, 2);
 
             _crow = Ui.Box("Crow", root, Palette.Steel);
-            _crowText = Ui.Text("Text", _crow, "", 12, Palette.Bone, TextAnchor.MiddleLeft, FontStyle.Italic);
+            _crowText = Ui.Text("Text", _crow, "", CrowFontSize, Palette.Bone, TextAnchor.MiddleLeft, FontStyle.Italic);
             Ui.Fill((RectTransform)_crowText.transform, 8, 2, 8, 2);
 
             _status = Ui.Rect("Status", root);
@@ -493,7 +526,12 @@ namespace ErlikBorcu.Client.Yard
             _embers.text = model.Top.Embers;
             _ledger.text = model.Top.Ledger;
             _stripText.text = model.Strip;
-            _crowText.text = model.Crow;
+            // Satır yoksa balon hiç görünmez; alçak tonda sönük ve küçük (yer tutucu görsel fark, F3-09).
+            _crow.gameObject.SetActive(model.Crow != null);
+            _crowText.text = model.Crow ?? "";
+            _crowText.fontSize = model.CrowLow ? CrowLowFontSize : CrowFontSize;
+            _crowText.color = model.CrowLow ? Palette.Mist : Palette.Bone;
+            _crow.GetComponent<Image>().color = model.CrowLow ? Palette.Slate : Palette.Steel;
             _statusText.text = model.Status ?? "";
 
             foreach (var place in model.Places)

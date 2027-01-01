@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Expeditions;
@@ -66,7 +67,8 @@ public static class GameSummary
             new LodgeView(state.RosterCount, state.BaseRoster, state.LodgeSlots, state.Door.Select(d => new DoorHeroView(d.Id, Snake(d.Kind), d.Name,
                 Snake(d.Class), d.Profession, d.Wish, d.Origin, d.ArrivedAt)).ToArray()),
             door?.DoorHero == null ? null : new DoorResultView(door.DoorHero.Id, Snake(door.DoorHero.Status), door.Hero?.Id, door.Departed),
-            state.Graveyard.Select(g => new GraveView(g.HeroId, g.Name, Snake(g.Class), g.Generation, g.DeathLayer, g.BuriedAt)).ToArray());
+            state.Graveyard.Select(g => new GraveView(g.HeroId, g.Name, Snake(g.Class), g.Generation, g.DeathLayer, g.BuriedAt)).ToArray(),
+            state.BarkSeedOf(day).Value.ToString("x16", CultureInfo.InvariantCulture));
     }
 
     /// <summary>

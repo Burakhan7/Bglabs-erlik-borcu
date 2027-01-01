@@ -121,7 +121,9 @@ public class ArchitectureTests
             foreach (var property in type.GetProperties())
             {
                 // Tek istisna (F2-06): açık boss oturumunun kendi boss_seed yaprağı istemciye bilerek gider.
-                if (type == typeof(ErlikBorcu.Application.Sync.BossSessionView) && property.Name == nameof(ErlikBorcu.Application.Sync.BossSessionView.BossSeed))
+                // İkinci istisna (F3-03): kuşağın günlük replik yaprağı bark_seed.
+                if ((type == typeof(ErlikBorcu.Application.Sync.BossSessionView) && property.Name == nameof(ErlikBorcu.Application.Sync.BossSessionView.BossSeed)) ||
+                    (type == typeof(ErlikBorcu.Application.Sync.SyncResponse) && property.Name == nameof(ErlikBorcu.Application.Sync.SyncResponse.BarkSeed)))
                 {
                     Assert.Equal(typeof(string), property.PropertyType);
                     continue;

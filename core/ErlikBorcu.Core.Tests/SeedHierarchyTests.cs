@@ -86,7 +86,7 @@ public class SeedHierarchyTests
     public void H_SameParentAndParameters_OnDifferentTags_GiveDifferentSeeds()
     {
         var tags = (SeedTag[])Enum.GetValues(typeof(SeedTag));
-        Assert.Equal(15, tags.Length);
+        Assert.Equal(16, tags.Length);
         Assert.Equal(tags.Length, tags.Select(t => SeedHash.H(777, t, 5)).Distinct().Count());
     }
 
