@@ -29,6 +29,12 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Eylemler açık mı ve kapalıysa neden.</summary>
         public ActionGate Actions { get; set; }
 
+        /// <summary>Giriş katmanı (F3-04): o anki sahne ve sayfa; giriş yoksa ya da bittiyse null.</summary>
+        public IntroModel Intro { get; set; }
+
+        /// <summary>Hikâye anı kilidi (<see cref="StoryMomentLock"/>): açıkken hiçbir satış yüzeyi, rozet ya da bildirim yok.</summary>
+        public bool StoryMoment { get; set; }
+
         public IReadOnlyList<PlaceModel> Places { get; set; }
 
         public WellModel Well { get; set; }
@@ -66,7 +72,7 @@ namespace ErlikBorcu.Client.Screens
 
         public string Embers { get; set; }
 
-        /// <summary>Ledger of Debt sayacı (Paid). Sunucuda henüz yok (F3-07): yer tutucu.</summary>
+        /// <summary>Ledger of Debt sayacı: Paid sütununun satır sayısı (F3-04'ten beri sunucuda; defter ekranı F3-07).</summary>
         public string Ledger { get; set; }
     }
 

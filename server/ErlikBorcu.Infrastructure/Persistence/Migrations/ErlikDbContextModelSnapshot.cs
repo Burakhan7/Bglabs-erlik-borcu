@@ -398,6 +398,10 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("return_number");
 
+                    b.Property<int>("ReturnOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("return_order");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -416,6 +420,11 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GenerationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_door_heroes_intro")
+                        .HasFilter("kind = 2");
+
                     b.HasIndex("HeroId");
 
                     b.HasIndex("AccountId", "GameDay")
@@ -429,7 +438,7 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_door_heroes_account_id_number");
 
-                    b.HasIndex("AccountId", "ReturnNumber")
+                    b.HasIndex("AccountId", "ReturnNumber", "ReturnOrder")
                         .IsUnique()
                         .HasDatabaseName("ux_door_heroes_floor")
                         .HasFilter("kind = 1");
@@ -440,13 +449,15 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_door_heroes_class", "class BETWEEN 0 AND 3");
 
-                            t.HasCheckConstraint("ck_door_heroes_kind", "kind BETWEEN 0 AND 1");
+                            t.HasCheckConstraint("ck_door_heroes_kind", "kind BETWEEN 0 AND 2");
 
                             t.HasCheckConstraint("ck_door_heroes_number", "number >= 1");
 
                             t.HasCheckConstraint("ck_door_heroes_resolved", "(status = 0) = (resolved_at IS NULL)");
 
                             t.HasCheckConstraint("ck_door_heroes_return", "(kind = 1) = (return_number IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_door_heroes_return_order", "return_order >= 0 AND (kind = 1 OR return_order = 0)");
 
                             t.HasCheckConstraint("ck_door_heroes_status", "status BETWEEN 0 AND 3");
                         });
@@ -724,6 +735,26 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("heirloom_item_id");
 
+                    b.Property<DateTimeOffset?>("IntroCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("intro_completed_at");
+
+                    b.Property<Guid?>("IntroHeroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("intro_hero_id");
+
+                    b.Property<long?>("IntroReturnsAtDone")
+                        .HasColumnType("bigint")
+                        .HasColumnName("intro_returns_at_done");
+
+                    b.Property<int>("IntroStep")
+                        .HasColumnType("integer")
+                        .HasColumnName("intro_step");
+
+                    b.Property<int>("IntroVariant")
+                        .HasColumnType("integer")
+                        .HasColumnName("intro_variant");
+
                     b.Property<int?>("LetterLeft")
                         .HasColumnType("integer")
                         .HasColumnName("letter_left");
@@ -743,6 +774,10 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                     b.Property<int>("StartingBlackening")
                         .HasColumnType("integer")
                         .HasColumnName("starting_blackening");
+
+                    b.Property<DateTimeOffset?>("TutorialStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tutorial_started_at");
 
                     b.Property<int>("YsoldeAnswers")
                         .HasColumnType("integer")
@@ -796,6 +831,16 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_generations_expeditions_started", "expeditions_started >= 0");
 
+                            t.HasCheckConstraint("ck_generations_intro_completed", "intro_completed_at IS NULL OR intro_step = 5");
+
+                            t.HasCheckConstraint("ck_generations_intro_hero", "intro_step < 3 OR intro_step = 5 OR intro_hero_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_generations_intro_returns", "(intro_completed_at IS NULL) = (intro_returns_at_done IS NULL)");
+
+                            t.HasCheckConstraint("ck_generations_intro_step", "intro_step BETWEEN 0 AND 5");
+
+                            t.HasCheckConstraint("ck_generations_intro_variant", "intro_variant = 0");
+
                             t.HasCheckConstraint("ck_generations_letter_left", "letter_left BETWEEN 0 AND 1");
 
                             t.HasCheckConstraint("ck_generations_number", "number >= 1");
@@ -803,6 +848,8 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_generations_soul_essence", "soul_essence >= 0");
 
                             t.HasCheckConstraint("ck_generations_starting_blackening", "starting_blackening BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_generations_tutorial", "tutorial_started_at IS NULL OR intro_hero_id IS NOT NULL");
 
                             t.HasCheckConstraint("ck_generations_ysolde_answers", "ysolde_answers BETWEEN 0 AND 2");
 
@@ -1171,6 +1218,103 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_karalik_log_before", "before BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("ck_karalik_log_sequence", "sequence >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.LedgerPage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Ancestor")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ancestor");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("WrittenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("written_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.HasIndex("AccountId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ledger_pages_account_id_number");
+
+                    b.ToTable("ledger_pages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ledger_pages_number", "number >= 1");
+
+                            t.HasCheckConstraint("ck_ledger_pages_text", "text <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.LedgerPaidRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset>("WrittenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("written_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GenerationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ledger_paid_first_melt")
+                        .HasFilter("source = 0");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.HasIndex("AccountId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ledger_paid_account_id_number");
+
+                    b.ToTable("ledger_paid", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ledger_paid_number", "number >= 1");
+
+                            t.HasCheckConstraint("ck_ledger_paid_source", "source BETWEEN 0 AND 0");
                         });
                 });
 
@@ -1605,6 +1749,38 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("ErlikBorcu.Domain.Game.KaralikLogEntry", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.LedgerPage", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.LedgerPaidRow", b =>
                 {
                     b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
                         .WithMany()

@@ -38,6 +38,9 @@ public abstract class PostgresApiTest : IAsyncLifetime
 
     protected TestApi Api { get; private set; } = null!;
 
+    /// <summary>Test sunucusunun ek ayarları (ör. girişi açan <c>Intro:Enabled</c>).</summary>
+    protected virtual IReadOnlyDictionary<string, string?>? Settings => null;
+
     protected HttpClient Client { get; private set; } = null!;
 
     protected string ConnectionString => new NpgsqlConnectionStringBuilder(_admin) { Database = _database }.ConnectionString;
@@ -49,7 +52,7 @@ public abstract class PostgresApiTest : IAsyncLifetime
         await ExecuteAsync(_admin, $"CREATE DATABASE \"{_database}\"");
         try
         {
-            Api = new TestApi(ConnectionString);
+            Api = new TestApi(ConnectionString, Settings);
             Api.Time.SetUtcNow(T0);
             Client = Api.CreateClient();
         }
@@ -66,6 +69,20 @@ public abstract class PostgresApiTest : IAsyncLifetime
         Api?.Dispose();
         NpgsqlConnection.ClearAllPools();
         await ExecuteAsync(_admin, $"DROP DATABASE IF EXISTS \"{_database}\" WITH (FORCE)");
+    }
+
+    /// <summary>
+    /// Sunucuyu yeniden başlatır (aynı veritabanı, saat kaldığı yerden): bellekte hiçbir şey kalmaz. Oyuncular
+    /// <see cref="Player.On"/> ile yeni istemciye geçer.
+    /// </summary>
+    protected void Restart()
+    {
+        var now = Api.Time.GetUtcNow();
+        Client.Dispose();
+        Api.Dispose();
+        Api = new TestApi(ConnectionString, Settings);
+        Api.Time.SetUtcNow(now);
+        Client = Api.CreateClient();
     }
 
     protected async Task<Player> RegisterAsync()
@@ -146,6 +163,9 @@ public abstract class PostgresApiTest : IAsyncLifetime
         public Guid AccountId { get; }
 
         public string AccessToken { get; private set; }
+
+        /// <summary>Aynı oyuncu başka bir istemciyle (yeniden başlatılan sunucu); yenileme jetonu veritabanındadır.</summary>
+        public Player On(HttpClient client) => new(client, AccountId, AccessToken, _refreshToken) { Last = Last };
 
         /// <summary>Son 200 yanıtının gövdesi.</summary>
         public JsonObject? Last { get; private set; }

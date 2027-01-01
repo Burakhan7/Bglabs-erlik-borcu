@@ -166,7 +166,9 @@ public static class Validator
 
         if (byName.TryGetValue("replikler", out var lines))
         {
-            foreach (var group in lines.Rows.Where(r => r["tetikleyici"].Length > 0).GroupBy(r => r["tetikleyici"]))
+            // Hikâye anı tetikleyicileri (on_intro_…) kanondaki tek satırdır; çeşitleme istenmez.
+            foreach (var group in lines.Rows.Where(r => r["tetikleyici"].Length > 0 && !Core.Content.Bark.IsStoryTrigger(r["tetikleyici"]))
+                .GroupBy(r => r["tetikleyici"]))
             {
                 var count = group.Count();
                 if (count < Schema.MinLinesPerTrigger)
@@ -256,7 +258,9 @@ public static class Validator
             }
         }
 
-        foreach (var trigger in crowLines.GroupBy(l => l.Row["tetikleyici"], StringComparer.Ordinal))
+        // Hikâye anı tetikleyicisi tek hitapla söylenir (giriş Er'e); üç hitap istenmez.
+        foreach (var trigger in crowLines.Where(l => !Core.Content.Bark.IsStoryTrigger(l.Row["tetikleyici"]))
+            .GroupBy(l => l.Row["tetikleyici"], StringComparer.Ordinal))
         {
             foreach (var address in CrowAddresses)
             {

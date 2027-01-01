@@ -17,6 +17,9 @@ public enum EmberSource
 
     /// <summary>Doğrulanmış boss zaferi (F2-06).</summary>
     BossVictory = 4,
+
+    /// <summary>Girişin öğretici seferi (F3-04).</summary>
+    Tutorial = 5,
 }
 
 /// <summary>Korun harcandığı yerler: reroll ve yükseltme.</summary>

@@ -227,6 +227,10 @@ public sealed class PrivacyRuns : IAsyncLifetime
         await c.CallAsync("door_replace", HttpMethod.Post, "/door/replace", Replace(c, floor[1], leaving), 200);
         await c.CallAsync("door_replace_unknown_hero", HttpMethod.Post, "/door/replace", Replace(c, floor[2], Guid.NewGuid()), 400);
 
+        // Giriş (F3-04): giriş açık ikinci bir sunucu (aynı veritabanı, aynı ortam ve günlük düzeyi) ve yeni bir misafir.
+        // Diğer senaryolar girişi kapalı sunucuda hazır kadroyla oynar; girişin kendisi burada, baştan sona.
+        var introLogs = await IntroAsync(settings, recorder, layer);
+
         // Sağlık.
         await c.CallAsync("health", HttpMethod.Get, "/health", null, 200, auth: false);
         healthy.Value = false;
@@ -238,9 +242,46 @@ public sealed class PrivacyRuns : IAsyncLifetime
             .Order().ToArray();
 
         var numbers = await NumbersAsync(accountId, crafted.Count);
-        return new Run(value, crafted, numbers, recorder.Exchanges, api.Logs.Records,
+        return new Run(value, crafted, numbers, recorder.Exchanges, api.Logs.Records.Concat(introLogs).ToList(),
             tier!["crow_address"]!.GetValue<string>() + "|" + tier["mirror_face"]!.GetValue<string>());
     }
+
+    /// <summary>
+    /// Girişin senaryoları: her adımın niyeti, atlama, geri alma, bilinmeyen niyet, giriş sürerken başka eylem, öğretici
+    /// seferin ikinci başlatılması ve erken toplanması, ilk eritme ve bitmiş giriş. Hesabın kol_seed'i ve saati her koşuda
+    /// aynıdır; girişte karalık 20'dir (kanon sabiti), koşudan koşuya değişmez.
+    /// </summary>
+    private async Task<IReadOnlyList<LogRecord>> IntroAsync(Dictionary<string, string?> settings, Recorder recorder, string layer)
+    {
+        using var api = new TestApi(ConnectionString, new Dictionary<string, string?>(settings) { ["Intro:Enabled"] = "true" }, "Production");
+        api.Time.SetUtcNow(T0);
+        var introRecorder = new Recorder(recorder.Exchanges);
+        using var http = api.CreateDefaultClient(introRecorder);
+        var c = new RunClient(http, introRecorder);
+        var guest = await c.CallAsync("intro_guest", HttpMethod.Post, "/auth/guest", new { install_secret = TestApi.NewInstallSecret() }, 201, auth: false);
+        c.Tokens(guest!);
+        await KolAsync(guest!["account_id"]!.GetValue<Guid>(), BossClient.SearchFrom);
+        await c.CallAsync("intro_sync_first", HttpMethod.Post, "/sync", new { state_version = 0, heir_name = "Er" }, 200);
+        await c.CallAsync("intro_witness_death", HttpMethod.Post, "/intro/advance", Intro(c, "witness_death"), 200);
+        await c.CallAsync("intro_skip", HttpMethod.Post, "/intro/advance", Intro(c, "collect_tutorial"), 409);
+        await c.CallAsync("intro_invalid_intent", HttpMethod.Post, "/intro/advance", Intro(c, "skip_intro"), 400);
+        await c.CallAsync("intro_accept_name", HttpMethod.Post, "/intro/advance", Intro(c, "accept_name"), 200);
+        await c.CallAsync("intro_undo", HttpMethod.Post, "/intro/advance", Intro(c, "witness_death"), 409);
+        var door = c.Last!["lodge"]!["door"]!.AsArray().Single()!["id"]!.GetValue<Guid>();
+        await c.CallAsync("intro_door_accept", HttpMethod.Post, "/door/accept", DoorBody(c, door), 200);
+        await c.CallAsync("intro_ordinary_start", HttpMethod.Post, "/expeditions/ordinary/start", Ordinary(c, layer), 409);
+        await c.CallAsync("intro_start_tutorial", HttpMethod.Post, "/intro/advance", Intro(c, "start_tutorial"), 200);
+        await c.CallAsync("intro_start_tutorial_again", HttpMethod.Post, "/intro/advance", Intro(c, "start_tutorial"), 409);
+        await c.CallAsync("intro_collect_not_finished", HttpMethod.Post, "/intro/advance", Intro(c, "collect_tutorial"), 409);
+        api.Time.Advance(TimeSpan.FromSeconds(60));
+        var collected = await c.CallAsync("intro_collect_tutorial", HttpMethod.Post, "/intro/advance", Intro(c, "collect_tutorial"), 200);
+        var item = collected!["collected"]!["items"]!.AsArray().Single()!["id"]!.GetValue<Guid>();
+        await c.CallAsync("intro_first_melt", HttpMethod.Post, "/inventory/melt", ItemBody(c, item), 200);
+        await c.CallAsync("intro_done", HttpMethod.Post, "/intro/advance", Intro(c, "witness_death"), 409);
+        return api.Logs.Records;
+    }
+
+    private static object Intro(RunClient c, string intent) => new { state_version = c.Version, request_id = Guid.NewGuid(), intent };
 
     /// <summary>
     /// Karalığı <paramref name="value"/>'ya getiren gerçek olaylar: ilk kuşak 20'den başlar, palet olayları sırayla,
@@ -400,12 +441,15 @@ public sealed class PrivacyRuns : IAsyncLifetime
             Task.FromResult(healthy.Value ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy());
     }
 
-    /// <summary>Her isteği ve yanıtını (durum, başlıklar, gövde) o anki senaryo adıyla saklar.</summary>
-    private sealed class Recorder : DelegatingHandler
+    /// <summary>
+    /// Her isteği ve yanıtını (durum, başlıklar, gövde) o anki senaryo adıyla saklar. İkinci sunucunun kaydedicisi aynı
+    /// listeye yazar (işleyici tek bir istemciye bağlanabilir).
+    /// </summary>
+    private sealed class Recorder(List<Exchange>? exchanges = null) : DelegatingHandler
     {
         public string Scenario { get; set; } = "";
 
-        public List<Exchange> Exchanges { get; } = new();
+        public List<Exchange> Exchanges { get; } = exchanges ?? new();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

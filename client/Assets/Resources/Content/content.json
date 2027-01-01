@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "contentVersion": "6dedf2ab7b49",
-  "contentHash": "6dedf2ab7b49839d4e21defdd56549aef93f1505a32dcc95a69a1f9f66a40b6c",
+  "contentVersion": "6261db941757",
+  "contentHash": "6261db941757835318864616d4062dcf81229fd8a206ddc90b212cb3e842ce44",
   "sources": [
     {
       "file": "esyalar.csv",
@@ -25,7 +25,7 @@
     },
     {
       "file": "replikler.csv",
-      "sha256": "f53306defac30cf13f108ce72463ebbceb5ae1ffc551cfd7e529dd745983accf"
+      "sha256": "a15a901551e6384ece9d11653270042c2ad499c3261e9662bf7d3258a6c97b12"
     },
     {
       "file": "sozluk.csv",
@@ -1736,6 +1736,28 @@
         "bekleme_tetik": "2",
         "metin": "[PH] door_arrival · master · e: kapıya gelen üzerine",
         "kanon_etiketleri": "ph|kural8"
+      },
+      {
+        "id": "rep_0139",
+        "konusan": "soz_0003",
+        "tetikleyici": "on_intro_name",
+        "kosul": "hitap==er",
+        "agirlik": "10",
+        "bekleme_sn": "0",
+        "bekleme_tetik": "",
+        "metin": "Adın artık Erlik. Ama ben sana bir süre daha Er diyeceğim.\nUnvan giyilir; daha omzuna oturmadı.",
+        "kanon_etiketleri": "kural8"
+      },
+      {
+        "id": "rep_0140",
+        "konusan": "soz_0003",
+        "tetikleyici": "on_intro_first_melt",
+        "kosul": "hitap==er",
+        "agirlik": "10",
+        "bekleme_sn": "0",
+        "bekleme_tetik": "",
+        "metin": "Gördün mü? Bir satır daha ödendi.",
+        "kanon_etiketleri": "kural6|kural8"
       }
     ],
     "sozluk": [

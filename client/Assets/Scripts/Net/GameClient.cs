@@ -287,6 +287,13 @@ namespace ErlikBorcu.Client.Net
         public Task<ApiResponse<SyncResponse>> DeclineDoorAsync(Guid doorHero, CancellationToken ct) =>
             ActAsync("/door/decline", new DoorRequest { DoorHeroId = doorHero }, ct);
 
+        /// <summary>
+        /// Girişin niyeti (F3-04, <c>/intro/advance</c>): <see cref="IntroIntents"/>. Adımı sunucu tutar; yanlış adımdaki niyet
+        /// 409 <c>intro_step_mismatch</c>.
+        /// </summary>
+        public Task<ApiResponse<SyncResponse>> AdvanceIntroAsync(string intent, CancellationToken ct) =>
+            ActAsync("/intro/advance", new IntroRequest { Intent = intent }, ct);
+
         public Task<ApiResponse<SyncResponse>> StartBossAsync(IEnumerable<Guid> heroes, string layer, CancellationToken ct) =>
             ActAsync("/boss/start", new BossStartRequest { HeroIds = heroes.ToList(), Layer = layer }, ct);
 

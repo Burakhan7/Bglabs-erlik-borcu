@@ -1,7 +1,10 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using ErlikBorcu.Core.Barks;
 using ErlikBorcu.Core.Content;
+using ErlikBorcu.Core.Lineage;
 using ErlikBorcu.Core.Numerics;
+using ErlikBorcu.Core.Random;
 using ErlikBorcu.Core.Stats;
 using Builder = ErlikBorcu.ContentBuilder;
 
@@ -109,6 +112,29 @@ public class ContentPackTests
             Assert.Equal(long.Parse(row["deger_min"]) * 10_000, affix.ValueMin.Raw);
             Assert.Equal(long.Parse(row["deger_max"]) * 10_000, affix.ValueMax.Raw);
         }
+    }
+
+    /// <summary>
+    /// Girişin Crow satırları (F3-04, Kurgu İncili › Night of Inheritance): replik motorundan, birebir kanon metni, hitap Er
+    /// (ilk kuşak 20 Blackening). Hangi seed'le olursa olsun aynı satır gelir: tetikleyici başına tek satır.
+    /// </summary>
+    [Theory]
+    [InlineData("on_intro_name", "Adın artık Erlik. Ama ben sana bir süre daha Er diyeceğim.\nUnvan giyilir; daha omzuna oturmadı.")]
+    [InlineData("on_intro_first_melt", "Gördün mü? Bir satır daha ödendi.")]
+    public void RealPack_IntroCrowLines_AreTheCanonText(string trigger, string text)
+    {
+        var pack = ContentPack.Load(RealJson);
+        var address = BlackeningTiers.AddressOf(BlackeningTiers.TierOf(Blackening.FirstGeneration().Value));
+        Assert.Equal(CrowAddress.Er, address);
+        Assert.Single(pack.Barks, b => b.Trigger == trigger);
+        for (ulong seed = 0; seed < 50; seed++)
+        {
+            var result = BarkEngine.SelectCrow(pack, trigger, new BarkContext(address, null, 0), BarkHistory.Empty, new BarkSeed(seed));
+            Assert.Equal(text, result.Line!.Text);
+        }
+
+        // Başka hitapta girişin satırı yoktur (giriş yalnızca ilk kuşakta, Er'e).
+        Assert.True(BarkEngine.SelectCrow(pack, trigger, new BarkContext(CrowAddress.Erlik, null, 0), BarkHistory.Empty, new BarkSeed(1)).IsSilent);
     }
 
     [Fact]

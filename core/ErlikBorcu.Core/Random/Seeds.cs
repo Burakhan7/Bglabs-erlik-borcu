@@ -19,8 +19,9 @@ namespace ErlikBorcu.Core.Random
     // │  │  │  └─ loot      = H(deep, MINUTE, dakika_no)
     // │  │  ├─ boss  = H(descent, BOSS, kat_no, oturum_no)          istemciye verilir (savaşın tek RNG akışı)
     // │  │  └─ boss_loot = H(descent, BOSS_LOOT, kat_no, oturum_no) yalnızca sunucu (zafer ganimeti, F2-06)
-    // │  └─ bark    = H(gen, BARK, gün_no)                          istemciye verilir (/sync bark_seed, F3-03)
-    // │     └─ seçim = H(bark, PICK, tetikleyici_hash, tetiklenme_no) replik seçimi (BarkEngine)
+    // │  ├─ bark    = H(gen, BARK, gün_no)                          istemciye verilir (/sync bark_seed, F3-03)
+    // │  │  └─ seçim = H(bark, PICK, tetikleyici_hash, tetiklenme_no) replik seçimi (BarkEngine)
+    // │  └─ intro   = H(gen, INTRO)                                 yalnızca sunucu (giriş öğretici seferi, F3-04)
     // ├─ reroll  = H(kol, REROLL, item_id, reroll_sayısı)
     // └─ door    = H(kol, DOOR, gün_no)                             günlük şablon kahraman (F2-08)
     //    └─ roster = H(door, ROSTER, dönüş_no)                     kadro alt sınırı kahramanı (F2-08)
@@ -109,6 +110,9 @@ namespace ErlikBorcu.Core.Random
 
         /// <param name="gunNo">Oyun günü; replik seçimi için.</param>
         public BarkSeed Bark(ulong gunNo) => new BarkSeed(SeedHash.H(Value, SeedTag.Bark, gunNo));
+
+        /// <summary>Kuşağın girişi (Night of Inheritance): öğretici seferin tek RNG akışı. Kuşak başına bir giriş vardır.</summary>
+        public IntroSeed Intro() => new IntroSeed(SeedHash.H(Value, SeedTag.Intro));
 
         public bool Equals(GenSeed other) => Value == other.Value;
 
@@ -314,6 +318,34 @@ namespace ErlikBorcu.Core.Random
         public static bool operator ==(BarkSeed left, BarkSeed right) => left.Equals(right);
 
         public static bool operator !=(BarkSeed left, BarkSeed right) => !left.Equals(right);
+    }
+
+    /// <summary>
+    /// Kuşağın girişinin seed'i (intro_seed, F3-04): öğretici seferin savaşı ve garanti Common eşyası bununla çekilir.
+    /// Yalnızca sunucu kullanır; istemciye gitmez.
+    /// </summary>
+    public readonly struct IntroSeed : IEquatable<IntroSeed>
+    {
+        public IntroSeed(ulong value)
+        {
+            Value = value;
+        }
+
+        public ulong Value { get; }
+
+        public XorShift128Plus CreateRandom() => new XorShift128Plus(Value);
+
+        public bool Equals(IntroSeed other) => Value == other.Value;
+
+        public override bool Equals(object? obj) => obj is IntroSeed other && Equals(other);
+
+        public override int GetHashCode() => Value.GetHashCode();
+
+        public override string ToString() => $"IntroSeed({Value:X16})";
+
+        public static bool operator ==(IntroSeed left, IntroSeed right) => left.Equals(right);
+
+        public static bool operator !=(IntroSeed left, IntroSeed right) => !left.Equals(right);
     }
 
     /// <summary>

@@ -18,6 +18,34 @@ public enum Ending
     ReturnTheEarth = 3,
 }
 
+/// <summary>Girişin adımları (F3-04), sırasıyla. Değerler saklanır: değiştirilmez.</summary>
+public enum IntroStep
+{
+    /// <summary>Babanın ölümü: gece yarısı, örsün başında.</summary>
+    Death = 0,
+
+    /// <summary>Crow kuyunun ağzında ilk kez konuşur, Er'e adını verir ve defterin Paid sütununu gösterir.</summary>
+    Name = 1,
+
+    /// <summary>Kapı çalınır: hikâyeli kahraman dileğiyle gelir.</summary>
+    FirstHero = 2,
+
+    /// <summary>Öğretici sefer: kahraman kuyudan iner, ilk kormosu yener, bir eşyayla döner.</summary>
+    TutorialExpedition = 3,
+
+    /// <summary>Eşya Black Anvil'de eritilir; defterin ilk sayfası yazılır.</summary>
+    FirstMelt = 4,
+
+    /// <summary>Giriş bitti.</summary>
+    Done = 5,
+}
+
+/// <summary>Girişin sürümü. Yalnızca ilk kuşak açık; sonraki kuşakların kısa girişi F6'da eklenir.</summary>
+public enum IntroVariant
+{
+    FirstGeneration = 0,
+}
+
 /// <summary>
 /// Bir kuşak: bir Erlik'in hayatı. Kuşağa bağlı her satır (karalik, kahramanlar, eşyalar, seçimler, istatistik) hem
 /// hesaba hem bu satıra bağlıdır; veritabanı ikisinin aynı hesaba ait olmasını bileşik yabancı anahtarla zorlar.
@@ -117,6 +145,49 @@ public sealed class Generation
     /// (F4-09) yazar; o gelene kadar 0.
     /// </summary>
     public int AnvilHeatLayers { get; private set; }
+
+    /// <summary>
+    /// Girişin adımı (F3-04, Night of Inheritance): death → name → first_hero → tutorial_expedition → first_melt → done.
+    /// Adım atlanmaz, geri alınmaz; yalnızca <see cref="Rules.IntroRules"/> yazar (satın alma girişi geçiremez). F3-04'ten
+    /// önce açılmış kuşaklar migration'la done'dır.
+    /// </summary>
+    [RuleProtected]
+    public IntroStep IntroStep { get; private set; }
+
+    /// <summary>Girişin sürümü: ilk kuşak tam giriş; sonraki kuşakların kısa girişi F6'da açılır.</summary>
+    public IntroVariant IntroVariant { get; private set; }
+
+    /// <summary>Girişte kapıdan gelen hikâyeli kahraman (kadrodaki kimliği); first_hero adımı kabul edilince yazılır.</summary>
+    [RuleProtected]
+    public Guid? IntroHeroId { get; private set; }
+
+    /// <summary>Öğretici seferin başladığı an (sunucu saati); sefer bir kez başlar.</summary>
+    [RuleProtected]
+    public DateTimeOffset? TutorialStartedAt { get; private set; }
+
+    /// <summary>Girişin bittiği an (ilk eritme); migration'la done olan kuşaklarda boş.</summary>
+    [RuleProtected]
+    public DateTimeOffset? IntroCompletedAt { get; private set; }
+
+    /// <summary>
+    /// Giriş bittiğinde sayılmış Ata Yurdu dönüşü (<see cref="LodgeState.Returns"/>). Girişten sonraki ilk dönüş bununla
+    /// bulunur: temel kadro o dönüşte kapıya gelir ve o dönüş de hikâye anıdır (satış yok). Migration'la done olanlarda boş.
+    /// </summary>
+    [RuleProtected]
+    public long? IntroReturnsAtDone { get; private set; }
+
+    /// <summary>Girişin bütün alanları birlikte yazılır (yalnızca <see cref="Rules.IntroRules"/>).</summary>
+    [RuleProtected]
+    internal void SetIntro(IntroStep step, IntroVariant variant, Guid? hero, DateTimeOffset? tutorialStartedAt, DateTimeOffset? completedAt,
+        long? returnsAtDone)
+    {
+        IntroStep = step;
+        IntroVariant = variant;
+        IntroHeroId = hero;
+        TutorialStartedAt = tutorialStartedAt;
+        IntroCompletedAt = completedAt;
+        IntroReturnsAtDone = returnsAtDone;
+    }
 
     /// <summary>Yeni seferin kimliği (sefer_id); sayaç bir artar.</summary>
     internal long NextExpeditionNumber() => checked(ExpeditionsStarted++);

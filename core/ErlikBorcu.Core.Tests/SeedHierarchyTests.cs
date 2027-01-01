@@ -16,7 +16,7 @@ public class SeedHierarchyTests
     {
         typeof(KolSeed), typeof(GenSeed), typeof(DescentSeed), typeof(SeferSeed), typeof(MinuteSeed),
         typeof(DeepSeed), typeof(BossSeed), typeof(BarkSeed), typeof(RerollSeed), typeof(DoorSeed),
-        typeof(RosterSeed), typeof(SeasonSeed), typeof(RaidSeed), typeof(PvpSeed),
+        typeof(RosterSeed), typeof(SeasonSeed), typeof(RaidSeed), typeof(PvpSeed), typeof(IntroSeed),
     };
 
     // ---- Test vektörleri: bağımsız Python referansından. Değişirse kayıtlı oyunların seed'leri değişir. ----
@@ -48,6 +48,7 @@ public class SeedHierarchyTests
         Assert.Equal(0xC535C0A39D66BBD3UL, deep.CreateVictimRandom().NextULong());
         Assert.Equal(0x8C792DFD4CA689DFUL, descent.Boss(7, 8).Value);
         Assert.Equal(0xBD9E6A6B42D76292UL, gen.Bark(9).Value);
+        Assert.Equal(0x77E75ABEA2137C93UL, gen.Intro().Value);
         Assert.Equal(0x0A43276292454E10UL, Kol.Reroll(10, 11).Value);
         Assert.Equal(0xF27D56217A569D23UL, Kol.Door(12).Value);
         Assert.Equal(0x1424BD85FE6B915DUL, Kol.Door(12).Roster(16).Value);
@@ -86,7 +87,7 @@ public class SeedHierarchyTests
     public void H_SameParentAndParameters_OnDifferentTags_GiveDifferentSeeds()
     {
         var tags = (SeedTag[])Enum.GetValues(typeof(SeedTag));
-        Assert.Equal(16, tags.Length);
+        Assert.Equal(17, tags.Length);
         Assert.Equal(tags.Length, tags.Select(t => SeedHash.H(777, t, 5)).Distinct().Count());
     }
 
@@ -219,13 +220,14 @@ public class SeedHierarchyTests
 
     [Theory]
     [InlineData(typeof(KolSeed), new[] { typeof(GenSeed), typeof(RerollSeed), typeof(DoorSeed) })]
-    [InlineData(typeof(GenSeed), new[] { typeof(DescentSeed), typeof(BarkSeed) })]
+    [InlineData(typeof(GenSeed), new[] { typeof(DescentSeed), typeof(BarkSeed), typeof(IntroSeed) })]
     [InlineData(typeof(DescentSeed), new[] { typeof(SeferSeed), typeof(DeepSeed), typeof(BossSeed) })]
     [InlineData(typeof(SeferSeed), new[] { typeof(MinuteSeed) })]
     [InlineData(typeof(DeepSeed), new[] { typeof(MinuteSeed) })]
     [InlineData(typeof(MinuteSeed), new Type[0])]
     [InlineData(typeof(BossSeed), new Type[0])]
     [InlineData(typeof(BarkSeed), new Type[0])]
+    [InlineData(typeof(IntroSeed), new Type[0])]
     [InlineData(typeof(RerollSeed), new Type[0])]
     [InlineData(typeof(DoorSeed), new[] { typeof(RosterSeed) })]
     [InlineData(typeof(RosterSeed), new Type[0])]
@@ -250,7 +252,7 @@ public class SeedHierarchyTests
         Type[] withRandom =
         {
             typeof(MinuteSeed), typeof(BossSeed), typeof(BarkSeed), typeof(RerollSeed), typeof(DoorSeed),
-            typeof(RosterSeed), typeof(RaidSeed), typeof(PvpSeed), typeof(DeepSeed),
+            typeof(RosterSeed), typeof(RaidSeed), typeof(PvpSeed), typeof(DeepSeed), typeof(IntroSeed),
         };
 
         foreach (var type in SeedTypes)

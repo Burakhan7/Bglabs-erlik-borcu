@@ -57,6 +57,10 @@ public sealed class ErlikDbContext : DbContext
 
     public DbSet<DoorHero> DoorHeroes => Set<DoorHero>();
 
+    public DbSet<LedgerPage> LedgerPages => Set<LedgerPage>();
+
+    public DbSet<LedgerPaidRow> LedgerPaid => Set<LedgerPaidRow>();
+
     /// <summary>Yinelenen istek kaydı: eylemin istek kimliği ve verilen yanıt.</summary>
     internal DbSet<ActionRecord> ActionRequests => Set<ActionRecord>();
 

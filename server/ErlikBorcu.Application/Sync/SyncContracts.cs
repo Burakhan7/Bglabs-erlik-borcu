@@ -42,6 +42,13 @@ public sealed record BossAbandonRequest(long? StateVersion, Guid? RequestId, Gui
 /// <summary>Kapıdaki kahramanı al ya da geri çevir (opak kimlik, <c>lodge.door[].id</c>).</summary>
 public sealed record DoorRequest(long? StateVersion, Guid? RequestId, Guid? DoorHeroId);
 
+/// <summary>
+/// Girişin niyeti (F3-04): <c>witness_death</c> (death → name), <c>accept_name</c> (name → first_hero; kapıya hikâyeli
+/// kahraman gelir), <c>start_tutorial</c> ve <c>collect_tutorial</c> (tutorial_expedition → first_melt). first_hero ve
+/// first_melt adımları mevcut uçlarla geçer: <c>/door/accept</c> ve <c>/inventory/melt</c>.
+/// </summary>
+public sealed record IntroRequest(long? StateVersion, Guid? RequestId, string? Intent);
+
 /// <summary>Kapıdaki kahramanı kadrodaki birinin (<c>hero_id</c>) yerine al.</summary>
 public sealed record DoorReplaceRequest(long? StateVersion, Guid? RequestId, Guid? DoorHeroId, Guid? HeroId);
 
@@ -75,7 +82,32 @@ public sealed record SyncResponse(
     LodgeView Lodge,
     DoorResultView? DoorResult,
     IReadOnlyList<GraveView> Graveyard,
-    string BarkSeed);
+    string BarkSeed,
+    IntroView Intro,
+    LedgerView Ledger);
+
+/// <summary>
+/// Giriş (F3-04). <c>step</c>: death, name, first_hero, tutorial_expedition, first_melt ya da done; <c>variant</c>:
+/// first_generation (kısa giriş F6'da). <c>story_moment</c>: hikâye anı, istemcinin satış kilidi: giriş sürerken ve giriş
+/// bittikten sonra ikinci dönüş toplanana kadar true; o sürede hiçbir teklif, rozet, reklam ya da mağaza bildirimi
+/// gösterilmez. <c>tutorial</c> yalnızca tutorial_expedition adımında dolu.
+/// </summary>
+public sealed record IntroView(string Step, string Variant, bool StoryMoment, TutorialView? Tutorial);
+
+/// <summary>
+/// Öğretici sefer: kahraman, kat, süre (saniye; yer tutucu), başlangıç ve bitiş anı (başlamadıysa boş), bitti mi. Kor,
+/// ganimet ve kormos yalnızca toplamada (<c>collected</c>, kind <c>tutorial</c>) görünür.
+/// </summary>
+public sealed record TutorialView(Guid Hero, string Layer, int DurationSeconds, DateTimeOffset? StartedAt, DateTimeOffset? EndsAt, bool Finished);
+
+/// <summary>Ledger of Debt (F3-04): Paid sütunu ve sayfalar, kol boyunca sırasıyla. Defter ekranı F3-07'de.</summary>
+public sealed record LedgerView(IReadOnlyList<LedgerPaidView> Paid, IReadOnlyList<LedgerPageView> Pages);
+
+/// <summary>Paid sütununda bir satır (yanında tik): sıra, onu yazan olay (<c>first_melt</c>) ve an.</summary>
+public sealed record LedgerPaidView(int Number, string Source, DateTimeOffset WrittenAt);
+
+/// <summary>Defterin bir sayfası: sıra, anısı yazılan ata (sözlük kimliği), metin (yer tutucu, F3-11) ve an.</summary>
+public sealed record LedgerPageView(int Number, string Ancestor, string Text, DateTimeOffset WrittenAt);
 
 /// <summary>
 /// Mezarlıktaki taş (F3-02): gömülen kahramanın kimliği, adı, sınıfı, gömüldüğü kuşağın numarası, öldüğü kat ve gömülme anı.

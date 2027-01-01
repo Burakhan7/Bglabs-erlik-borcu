@@ -159,6 +159,24 @@ namespace ErlikBorcu.Client.Net.Contracts
         public Guid DoorHeroId { get; set; }
     }
 
+    /// <summary>
+    /// Girişin niyeti (F3-04): witness_death, accept_name, start_tutorial, collect_tutorial. first_hero ve first_melt
+    /// adımları kapı ve eritme uçlarıyla geçer.
+    /// </summary>
+    public sealed class IntroRequest : ActionRequest
+    {
+        public string Intent { get; set; }
+    }
+
+    /// <summary>Girişin niyetleri ve adımları (sunucunun snake_case adları).</summary>
+    public static class IntroIntents
+    {
+        public const string WitnessDeath = "witness_death";
+        public const string AcceptName = "accept_name";
+        public const string StartTutorial = "start_tutorial";
+        public const string CollectTutorial = "collect_tutorial";
+    }
+
     public sealed class DoorReplaceRequest : ActionRequest
     {
         public Guid DoorHeroId { get; set; }
@@ -229,6 +247,73 @@ namespace ErlikBorcu.Client.Net.Contracts
         /// satırı bununla seçilir (BarkEngine); aynı geçmiş ve aynı yaprak aynı satırı verir.
         /// </summary>
         public string BarkSeed { get; set; }
+
+        /// <summary>Giriş (F3-04): adım, sürüm, hikâye anı (satış kilidi) ve öğretici sefer.</summary>
+        public IntroView Intro { get; set; }
+
+        /// <summary>Ledger of Debt (F3-04): Paid sütunu ve sayfalar, kol boyunca.</summary>
+        public LedgerView Ledger { get; set; }
+    }
+
+    /// <summary>
+    /// Giriş. <c>Step</c>: death, name, first_hero, tutorial_expedition, first_melt, done. <c>StoryMoment</c>: sunucunun
+    /// hikâye anı kararı; istemcinin satış kilidi bununla kapanır (giriş ve girişi izleyen ilk dönüş).
+    /// </summary>
+    public sealed class IntroView
+    {
+        public string Step { get; set; }
+
+        public string Variant { get; set; }
+
+        public bool StoryMoment { get; set; }
+
+        /// <summary>Yalnızca tutorial_expedition adımında.</summary>
+        public TutorialView Tutorial { get; set; }
+    }
+
+    /// <summary>Öğretici sefer: kahraman, kat, süre (saniye), başlangıç ve bitiş anı (başlamadıysa boş), bitti mi.</summary>
+    public sealed class TutorialView
+    {
+        public Guid Hero { get; set; }
+
+        public string Layer { get; set; }
+
+        public int DurationSeconds { get; set; }
+
+        public DateTimeOffset? StartedAt { get; set; }
+
+        public DateTimeOffset? EndsAt { get; set; }
+
+        public bool Finished { get; set; }
+    }
+
+    public sealed class LedgerView
+    {
+        public List<LedgerPaidView> Paid { get; set; }
+
+        public List<LedgerPageView> Pages { get; set; }
+    }
+
+    /// <summary>Paid sütununda bir satır (yanında tik).</summary>
+    public sealed class LedgerPaidView
+    {
+        public int Number { get; set; }
+
+        public string Source { get; set; }
+
+        public DateTimeOffset WrittenAt { get; set; }
+    }
+
+    /// <summary>Defterin bir sayfası: anısı yazılan ata (sözlük kimliği) ve metin.</summary>
+    public sealed class LedgerPageView
+    {
+        public int Number { get; set; }
+
+        public string Ancestor { get; set; }
+
+        public string Text { get; set; }
+
+        public DateTimeOffset WrittenAt { get; set; }
     }
 
     /// <summary>Mezarlıktaki taş: gömülen kahraman, adı, sınıfı, gömüldüğü kuşak, öldüğü kat, gömülme anı.</summary>

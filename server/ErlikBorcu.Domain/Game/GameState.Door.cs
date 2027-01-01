@@ -73,12 +73,22 @@ public sealed partial class GameState
             return new DoorOutcome(error);
         }
 
+        if (door!.Kind == DoorHeroKind.Intro)
+        {
+            return AcceptIntroHero(door, now);
+        }
+
+        if (IntroBlocks() is { } intro)
+        {
+            return new DoorOutcome(intro, door);
+        }
+
         if (RosterCount >= LodgeSlots)
         {
             return new DoorOutcome(GameActionError.LodgeFull, door);
         }
 
-        return new DoorOutcome(GameActionError.None, door, Admit(door!, null, now));
+        return new DoorOutcome(GameActionError.None, door, Admit(door, null, now));
     }
 
     /// <summary>
@@ -91,6 +101,11 @@ public sealed partial class GameState
         if (DoorHeroFor(pack, doorHeroId, now, out var door) is { } error)
         {
             return new DoorOutcome(error);
+        }
+
+        if (IntroBlocks() is { } intro)
+        {
+            return new DoorOutcome(intro, door);
         }
 
         var hero = Heroes.SingleOrDefault(h => h.Id == heroId);
@@ -125,6 +140,11 @@ public sealed partial class GameState
             return new DoorOutcome(error);
         }
 
+        if (IntroBlocks() is { } intro)
+        {
+            return new DoorOutcome(intro, door);
+        }
+
         door!.Decline(now);
         Door.Remove(door);
         return new DoorOutcome(GameActionError.None, door);
@@ -137,6 +157,13 @@ public sealed partial class GameState
     private void ProcessDays(ContentPack pack, DateTimeOffset now)
     {
         var today = GameDay.FromUtcSeconds(now.ToUnixTimeSeconds());
+        if (Generation!.IntroStep != IntroStep.Done)
+        {
+            // Giriş sürerken kapıyı yalnızca girişin kahramanı çalar. Gün işlenmiş sayılmaz: bugünün kahramanı giriş
+            // bitince gelir.
+            return;
+        }
+
         var lodge = LodgeOf();
         if (lodge.LastProcessedGameDay is { } last && last >= today.Number)
         {
@@ -157,22 +184,33 @@ public sealed partial class GameState
         lodge.Processed(today.Number);
     }
 
-    /// <summary>Ata Yurdu dönüşü (toplanan sefer): dönüş sayılır; kadro temel sayının altındaysa kapıya bir kahraman gelir.</summary>
+    /// <summary>
+    /// Ata Yurdu dönüşü (toplanan sefer): dönüş sayılır; kadro temel sayının altındaysa kapıya bir kahraman gelir.
+    /// Girişten sonraki ilk dönüşte (F3-04) temel kadronun kalanı birden gelir: kadro ve kapıda bekleyenler temel sayıya
+    /// varana kadar, aynı yapraktan sırayla (seed <c>kol.Door(gün).Roster(dönüş_no)</c>, tek RNG akışı).
+    /// </summary>
     private void ReturnToYard(ContentPack pack, DateTimeOffset now)
     {
         var number = LodgeOf().NextReturn();
-        var waiting = Door.Count(d => d.Kind == DoorHeroKind.Floor);
-        if (!ExpeditionCapacity.FloorHeroDue(RosterCount, waiting, Math.Max(1, Queues.Count)))
-        {
-            return;
-        }
-
+        var catchUp = Generation!.IntroReturnsAtDone is { } done && number == done + 1;
         var day = GameDay.FromUtcSeconds(now.ToUnixTimeSeconds());
-        Arrive(pack, DoorHeroKind.Floor, day, number, Account.Kol.Door(day.SeedValue).Roster(unchecked((ulong)number)).CreateRandom(), now);
+        var rng = Account.Kol.Door(day.SeedValue).Roster(unchecked((ulong)number)).CreateRandom();
+        var order = 0;
+        do
+        {
+            var waiting = Door.Count(d => d.Kind == DoorHeroKind.Floor);
+            if (!ExpeditionCapacity.FloorHeroDue(RosterCount, waiting, Math.Max(1, Queues.Count)) ||
+                !Arrive(pack, DoorHeroKind.Floor, day, number, rng, now, order++))
+            {
+                return;
+            }
+        }
+        while (catchUp);
     }
 
     /// <summary>Kapıya bir şablon kahraman gelir; içerikte şablon satırı yoksa kimse gelmez (false).</summary>
-    private bool Arrive(ContentPack pack, DoorHeroKind kind, GameDay day, long? returnNumber, XorShift128Plus rng, DateTimeOffset now)
+    private bool Arrive(ContentPack pack, DoorHeroKind kind, GameDay day, long? returnNumber, XorShift128Plus rng, DateTimeOffset now,
+        int returnOrder = 0)
     {
         if (!TemplateHeroes.Available(pack))
         {
@@ -180,7 +218,7 @@ public sealed partial class GameState
         }
 
         var hero = TemplateHeroes.Generate(pack, rng);
-        var door = new DoorHero(Account.Id, Generation!.Id, kind, day.Number, returnNumber, LodgeOf().NextDoorHero(), hero, now);
+        var door = new DoorHero(Account.Id, Generation!.Id, kind, day.Number, returnNumber, LodgeOf().NextDoorHero(), hero, now, returnOrder);
         Door.Add(door);
         _doorHistory.Add(door);
         _added.Add(door);
@@ -189,7 +227,7 @@ public sealed partial class GameState
 
     private Hero Admit(DoorHero door, Guid? replaced, DateTimeOffset now)
     {
-        var hero = new Hero(Guid.NewGuid(), Account.Id, Generation!.Id, door.ContentId, door.Name, door.Class, false, now);
+        var hero = new Hero(Guid.NewGuid(), Account.Id, Generation!.Id, door.ContentId, door.Name, door.Class, door.Kind == DoorHeroKind.Intro, now);
         Heroes.Add(hero);
         _added.Add(hero);
         door.Accept(hero.Id, replaced, now);

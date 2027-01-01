@@ -59,6 +59,8 @@ public sealed class TestApi : WebApplicationFactory<Program>
         builder.UseSetting("RateLimits:Login:PermitLimit", "1000");
         // Zamanlanmış temizlik yalnızca onu deneyen testte açılır (işler elle tetiklenir).
         builder.UseSetting("Hangfire:Enabled", "false");
+        // Giriş (F3-04) yalnızca onu deneyen testte açılır; diğerleri hesabı F3-04'ten önceki gibi hazır kadroyla açar.
+        builder.UseSetting("Intro:Enabled", "false");
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);

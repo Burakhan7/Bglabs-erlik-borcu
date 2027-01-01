@@ -33,7 +33,7 @@ public class MigrationModelTests
         using var db = new ErlikDbContext(new DbContextOptionsBuilder<ErlikDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
 
         Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel, MigrationTests.SyncState, MigrationTests.Expeditions,
-            MigrationTests.BossSessions, MigrationTests.DoorAndDailyCounters },
+            MigrationTests.BossSessions, MigrationTests.DoorAndDailyCounters, MigrationTests.IntroAndLedger },
             db.Database.GetMigrations());
     }
 }
@@ -52,11 +52,13 @@ public class MigrationTests : DatabaseTest
 
     public const string DoorAndDailyCounters = "20270101135731_DoorAndDailyCounters";
 
+    public const string IntroAndLedger = "20270101205939_IntroAndLedger";
+
     private static readonly string[] Tables =
     {
         "__EFMigrationsHistory", "account_resources", "accounts", "action_requests", "boss_sessions", "daily_budgets", "daily_counters", "deep_expeditions", "door_heroes", "floor_progress",
         "generation_stats", "generations", "graveyard",
-        "guest_credentials", "heroes", "items", "karalik", "karalik_log", "lodge_state", "ordinary_expeditions", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
+        "guest_credentials", "heroes", "items", "karalik", "karalik_log", "ledger_pages", "ledger_paid", "lodge_state", "ordinary_expeditions", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
     };
 
     protected override bool Migrate => false;
@@ -67,7 +69,7 @@ public class MigrationTests : DatabaseTest
         await Database.MigrateAsync();
 
         Assert.Equal(Tables, await TablesAsync(Database));
-        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions, DoorAndDailyCounters },
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions, DoorAndDailyCounters, IntroAndLedger },
             await Database.QueryAsync("SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY 1"));
     }
 
@@ -117,6 +119,41 @@ public class MigrationTests : DatabaseTest
             "SELECT column_default FROM information_schema.columns WHERE table_name = 'accounts' AND column_name = 'kol_seed'"));
         await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
             Database.ExecuteAsync($"INSERT INTO accounts (id, created_at) VALUES ('{Guid.NewGuid()}', now())"));
+    }
+
+    /// <summary>
+    /// F3-04: girişten önce açılmış kuşakların girişi bitmiş sayılır (intro_step 5 = done, hikâye anı yok); kadroları ve
+    /// kapıdaki kahramanları olduğu gibi kalır. Sütunda varsayılan kalmaz: yeni kuşak adımı açıkça yazar.
+    /// </summary>
+    [Fact]
+    public async Task FromF208Schema_MarksExistingGenerationsIntroDone()
+    {
+        await Database.MigrateAsync(DoorAndDailyCounters);
+        var account = Guid.NewGuid();
+        var generation = Guid.NewGuid();
+        await Database.ExecuteAsync($"""
+            INSERT INTO accounts (id, created_at, kol_seed) VALUES ('{account}', now(), 12345);
+            INSERT INTO generations (id, account_id, number, heir_name, starting_blackening, started_at, descent_number, expeditions_started,
+                deep_expeditions_started, embers, soul_essence, ysolde_arrived, ysolde_trust, ysolde_answers, ysolde_floor7_decided,
+                ysolde_burials_since_arrival, anvil_heat_layers)
+                VALUES ('{generation}', '{account}', 1, 'Er', 20, now(), 0, 4, 0, 250, 0, false, 0, 0, false, 0, 0);
+            INSERT INTO heroes (id, account_id, generation_id, content_id, name, class, is_story, status, trust, created_at)
+                VALUES ('{Guid.NewGuid()}', '{account}', '{generation}', 'hero_0001', 'Maren', 2, true, 0, 0, now());
+            """);
+
+        await Database.MigrateAsync();
+
+        Assert.Equal(new[] { "5|0|∅|∅|∅|∅" }, await Database.QueryAsync(
+            "SELECT intro_step, intro_variant, intro_hero_id, tutorial_started_at, intro_completed_at, intro_returns_at_done FROM generations"));
+        Assert.Equal(new[] { "∅" }, await Database.QueryAsync(
+            "SELECT column_default FROM information_schema.columns WHERE table_name = 'generations' AND column_name = 'intro_step'"));
+        Assert.Equal(new[] { "1|250|4" }, await Database.QueryAsync(
+            "SELECT (SELECT count(*) FROM heroes), embers, expeditions_started FROM generations"));
+
+        await using var db = Database.Context();
+        var loaded = await db.Generations.SingleAsync();
+        Assert.Equal(ErlikBorcu.Domain.Game.IntroStep.Done, loaded.IntroStep);
+        Assert.Null(loaded.IntroReturnsAtDone);
     }
 
     [Fact]

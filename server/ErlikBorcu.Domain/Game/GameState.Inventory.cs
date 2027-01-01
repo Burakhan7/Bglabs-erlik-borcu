@@ -49,6 +49,11 @@ public sealed partial class GameState
             return new InventoryOutcome(GameActionError.NotStarted);
         }
 
+        if (IntroBlocks() is { } intro)
+        {
+            return new InventoryOutcome(intro);
+        }
+
         Sync(pack, now);
         var item = Items.SingleOrDefault(i => i.Id == itemId);
         if (item == null)
@@ -107,6 +112,11 @@ public sealed partial class GameState
             return new InventoryOutcome(GameActionError.NotStarted);
         }
 
+        if (IntroBlocks() is { } intro)
+        {
+            return new InventoryOutcome(intro);
+        }
+
         Sync(pack, now);
         var item = Items.SingleOrDefault(i => i.Id == itemId);
         if (item == null)
@@ -139,6 +149,11 @@ public sealed partial class GameState
             return new InventoryOutcome(GameActionError.NotStarted);
         }
 
+        if (IntroBlocks(IntroStep.FirstMelt) is { } intro)
+        {
+            return new InventoryOutcome(intro);
+        }
+
         Sync(pack, now);
         var item = Items.SingleOrDefault(i => i.Id == itemId);
         if (item == null)
@@ -155,6 +170,12 @@ public sealed partial class GameState
         ResourceRules.GainEmbers(Generation!, melted.Embers, EmberSource.Melt);
         Items.Remove(item);
         _removed.Add(item);
+        if (Generation!.IntroStep == IntroStep.FirstMelt)
+        {
+            // Girişin ilk eritmesi: örs bir an parlar, defterin ilk sayfası kendiliğinden yazılır (F3-04).
+            CompleteIntroWithMelt(pack, now);
+        }
+
         return new InventoryOutcome(GameActionError.None, Item: item,
             Anvil: new AnvilOutcome(AnvilAction.Melt, item.Id, melted.Embers, 0, null));
     }
@@ -170,6 +191,11 @@ public sealed partial class GameState
         if (!IsStarted)
         {
             return new InventoryOutcome(GameActionError.NotStarted);
+        }
+
+        if (IntroBlocks() is { } intro)
+        {
+            return new InventoryOutcome(intro);
         }
 
         Sync(pack, now);

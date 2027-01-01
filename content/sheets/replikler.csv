@@ -137,3 +137,6 @@ rep_0135,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · mast
 rep_0136,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · master · c: kapıya gelen üzerine,ph|kural8
 rep_0137,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · master · d: kapıya gelen üzerine,ph|kural8
 rep_0138,soz_0003,on_door_arrival,hitap==master,10,0,2,[PH] door_arrival · master · e: kapıya gelen üzerine,ph|kural8
+rep_0139,soz_0003,on_intro_name,hitap==er,10,0,,"Adın artık Erlik. Ama ben sana bir süre daha Er diyeceğim.
+Unvan giyilir; daha omzuna oturmadı.",kural8
+rep_0140,soz_0003,on_intro_first_melt,hitap==er,10,0,,Gördün mü? Bir satır daha ödendi.,kural6|kural8
