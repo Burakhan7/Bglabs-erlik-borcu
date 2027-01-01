@@ -416,6 +416,73 @@ Sunucu seed verir; istemci girdi kaydını gönderir; sunucu kaydı donmuş tak�
     değişikliği, uydurma sonuç/hash, derinlik, ikinci oturum, bırakma/süre dolumu, yinelenen gönderim ve yanıtta
     seed taraması.
 
+## Kapı, kadro alt sınırı ve zamanlanmış işler (server/, F2-08)
+
+Kapıya şablon kahramanlar gelir. Kaynak zamanlanmış bir iş değil, tembel hesaptır:
+- her süre işlemede (`/sync` ve her eylemin başı) son işlenen oyun gününden bugüne kadar işlenir;
+- her toplamada (`/expeditions/collect`) bir Ata Yurdu dönüşü sayılır.
+
+İkisi de hesabın satır kilidi altında çalışır, yani aynı gün ya da aynı dönüş iki kez işlenmez. Oyun günü Core'un
+`GameDay`'idir (04:00 TR = 01:00 UTC). Günlük bütçe ve günlük sayaçlar da bu aynı tanımı kullanır. Kurallar Domain'de
+(`GameState.Door.cs`); sayılar ve üretim Core'da (`ErlikBorcu.Core.Lodge`).
+
+- **Günlük kahraman.**
+  - Seed `kol.Door(gün)` yaprağıdır, yani aynı gün her zaman aynı kahramanı verir (yeniden kurulum, tekrarlanan ya da
+    eşzamanlı sync bunu değiştirmez).
+  - Kapıda en fazla bir günlük kahraman bekler. Yeni gün bekleyenin yerini alır (`superseded`) ve kaçırılan günler
+    birikmez.
+  - İlk sync ilk günün kahramanını getirir.
+- **Kadro alt sınırı.**
+  - Temel sayı `(açık sıradan kuyruk + derin yuva) × takım sınırı` formülüyle hesaplanır (`ExpeditionCapacity.BaseRoster`).
+    Bugünkü değer `(1 + 1) × 4 = 8`.
+  - Kadro, kapıda bekleyen alt sınır kahramanlarıyla birlikte temel sayının altındaysa her dönüşte kapıya bir kahraman
+    gelir. Seed `kol.Door(gün).Roster(dönüş_no)` yaprağıdır.
+  - Kadroda yaşayan ve yaralı kahramanlar sayılır. Ölen, gömülen, eritilen ve ayrılan sayılmaz. Sync bir dönüş
+    sayılmaz.
+- **Konak.** Yuva sayısı `temel sayı + 2 + 2 × Konak Odası` (`LodgeCapacity`; yer tutucu, oda yapısı yok). Konak Odası
+  eşzamanlı sefer ve takım büyüklüğünü artırmaz.
+- **Şablon kahraman.**
+  - Sınıf ve köken içerikteki şablon satırından gelir (`kahramanlar.csv`, `sablon`). Ad, meslek ve dilek sınıfın yer
+    tutucu havuzundan gelir (`TemplateHeroes.Pools`; ilk havuzlar F4-02'de içeriğe taşınır).
+  - Kabul edilen kahraman kadroda `{şablon}_{kapı sırası}` kimliğiyle durur (`hero_0003_004`). Aynı şablondan gelenler
+    bu sayede aynı takıma girebilir.
+  - İçerikte şablon satırı yoksa (determinizm paketi) kapıya kimse gelmez.
+
+| Uç | Gövde |
+|---|---|
+| `POST /door/accept` | `state_version`, `request_id`, `door_hero_id` |
+| `POST /door/replace` | `state_version`, `request_id`, `door_hero_id`, `hero_id` |
+| `POST /door/decline` | `state_version`, `request_id`, `door_hero_id` |
+
+- **Hata kodları:**
+  - 400 `unknown_door_hero`, `unknown_hero`;
+  - 409 `door_hero_not_waiting` (kabul edildi, geri çevrildi ya da gün döndü), `lodge_full` (yalnızca `accept`);
+  - `replace` çıkarılamayan kahraman için 409 döner: seferdeyse `hero_on_ordinary_expedition` ya da
+    `hero_on_deep_expedition`, boss oturumundaysa `hero_in_boss_battle`, karar bekliyorsa `hero_awaiting_death_decision`.
+- **Kadrodan ayrılma ölüm değildir.** `replace` ile çıkan kahramanın durumu `departed` (5) olur. Karalık olayı ve mezar
+  yoktur; gömme ya da eritme de sayılmaz. Kuşandıkları envantere döner.
+- **Yanıt:** `lodge` (`roster`, `base_roster`, `slots`, `door[]`: `id`, `kind` daily/floor, `name`, `class`,
+  `profession`, `wish`, `origin`, `arrived_at`) ve kapı eyleminde `door_result` (`door_hero`, `status`, `hero`,
+  `departed`) taşır.
+- **Günlük sayaçlar:**
+  - `daily_counters` tablosunda (hesap, oyun günü) başına bir satır vardır; yeni gün yeni satırdır.
+  - Sütunlar: `daily_hero`, `ads` (en fazla 3) ve `lamp_incense` (yer tutucu 1). Sınırlar Core'da (`DailyLimits`).
+  - Reklam ve Kandil F8'de bağlanır; artıran uç henüz yok.
+- **Zamanlanmış temizlik (Hangfire, PostgreSQL deposu, `hangfire` şeması):**
+  - `cleanup-boss-sessions`: 10 dakikada bir süresi dolmuş boss oturumlarını yenilgi olarak kapatır. Sonuç tembel
+    kapanışla aynıdır ve `state_version` artar.
+  - `cleanup-refresh-tokens`: her gün 02:00 UTC'de süresi dolmuş refresh token'ları siler.
+  - `cleanup-action-requests`: her gün 02:30 UTC'de 7 günden (yer tutucu) eski eylem kayıtlarını siler.
+
+  Üç iş de idempotenttir. Hangfire veritabanına arka planda bağlanır, bu yüzden PostgreSQL kapalıyken de uygulama açılır.
+  Açılınca günlüğe `Hangfire: 3 temizlik işi kuruldu …` satırı yazılır. `Hangfire:Enabled=false` Hangfire'ı kapatır
+  (testler). Pano (`/hangfire`) yalnızca Development'ta ve yerel istekte açılır.
+- Testler:
+  - `Core.Tests/LodgeTests.cs`;
+  - `Infrastructure.Tests/Sync/DoorActionsTests.cs` (Domain, sahte saat);
+  - `Api.Tests/Sync/DoorApiTests.cs` ve `CleanupJobsTests.cs` (PostgreSQL): 00:59/01:00 sınırı, üç günlük ara, eşzamanlı
+    sync, kilitli kahraman, elle tetiklenen işler.
+
 ## İçerik paketi
 
 `tools/ErlikBorcu.ContentBuilder`, `content/sheets/*.csv` dosyalarını doğrular ve tek bir JSON paketine
@@ -587,7 +654,8 @@ KolSeed (kök, yalnızca sunucu)
 │  │  └─ BossLoot(kat_no, oturum_no)   BossLootSeed    zafer ganimeti; yalnızca sunucu
 │  └─ Bark(gün_no)                     BarkSeed        replik seçimi
 ├─ Reroll(item_id, reroll_sayısı)      RerollSeed
-└─ Door(gün_no)                        DoorSeed        günlük şablon ve kadro alt sınırı kahramanları
+└─ Door(gün_no)                        DoorSeed        o günün şablon kahramanı (F2-08)
+   └─ Roster(dönüş_no)                 RosterSeed      kadro alt sınırı kahramanı (F2-08)
 
 SeasonSeed (sezon başına sunucu sabiti, yalnızca sunucu)
 ├─ Raid(hafta_no, ocak_id)             RaidSeed

@@ -4,6 +4,7 @@ using ErlikBorcu.Core.Expeditions.DailyBudget;
 using ErlikBorcu.Core.Expeditions.Deep;
 using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Lineage;
+using ErlikBorcu.Core.Lodge;
 using ErlikBorcu.Core.Trust;
 using ErlikBorcu.Domain.Accounts;
 using ErlikBorcu.Domain.Game.Expeditions;
@@ -55,6 +56,11 @@ public enum GameActionError
     FloorLocked,
     BossAlreadyDefeated,
     BossNotAvailable,
+
+    // ---- Kapı (F2-08) ----
+    UnknownDoorHero,
+    DoorHeroNotWaiting,
+    LodgeFull,
 }
 
 public enum CollectKind
@@ -127,6 +133,15 @@ public sealed class GameRecords
 
     /// <summary>Hesabın en son boss oturumu (açıksa açık oturum odur; hesapta en fazla bir açık oturum vardır).</summary>
     public BossSession? BossSession { get; init; }
+
+    /// <summary>Hesabın kapı ve gün durumu (F2-08).</summary>
+    public LodgeState? Lodge { get; init; }
+
+    /// <summary>Hesabın en son günlük sayaç satırı (F2-08).</summary>
+    public DailyCounters? Counters { get; init; }
+
+    /// <summary>Açık kuşağın kapı kahramanları (bekleyenler ve karara bağlananlar).</summary>
+    public IEnumerable<DoorHero> Door { get; init; } = Array.Empty<DoorHero>();
 }
 
 /// <summary>
@@ -138,8 +153,8 @@ public sealed class GameRecords
 /// </summary>
 public sealed partial class GameState
 {
-    /// <summary>Yer tutucu: bir seferdeki en fazla kahraman (kanonda sayı yok; dört sınıf).</summary>
-    public const int MaxTeamSize = 4;
+    /// <summary>Bir seferdeki en fazla kahraman (Core: <see cref="ExpeditionCapacity.MaxTeamSize"/>).</summary>
+    public const int MaxTeamSize = ExpeditionCapacity.MaxTeamSize;
 
     /// <summary>Yer tutucu: sıradan sefer süresi sınırları (dakika; üst sınır bir günlük bütçe).</summary>
     public const int MinOrdinaryMinutes = 30;
@@ -169,6 +184,7 @@ public sealed partial class GameState
         Floors.AddRange(records.Floors);
         Boss = records.BossSession is { IsOpen: true } open ? open : null;
         _lastClosed = records.BossSession is { IsOpen: false } closed ? closed : null;
+        LoadDoor(records);
     }
 
     public Account Account { get; }
@@ -264,6 +280,7 @@ public sealed partial class GameState
         }
 
         ExpireBossSession(now);
+        ProcessDays(pack, now);
         Account.MarkSynced(now);
         LastSync = new SyncOutcome(started || (LastSync?.Started ?? false), results);
         return LastSync;
@@ -452,6 +469,7 @@ public sealed partial class GameState
             var returned = Return(record.Team, finished.ReturningTeam());
             Expeditions.Remove(record);
             _removed.Add(record);
+            ReturnToYard(pack, now);
             return new CollectOutcome(GameActionError.None, kind, queueIndex, finished.IsDefeated, finished.Embers, items, returned, null);
         }
 
@@ -484,6 +502,7 @@ public sealed partial class GameState
 
         Deep = null;
         _removed.Add(deep);
+        ReturnToYard(pack, now);
         return new CollectOutcome(GameActionError.None, kind, null, result.Expedition.IsDefeated, result.Expedition.Embers, loot, back, fallen);
     }
 

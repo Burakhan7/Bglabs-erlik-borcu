@@ -256,6 +256,7 @@ public class GameDataTests : DatabaseTest
                  + (SELECT count(*) FROM heroes) + (SELECT count(*) FROM graveyard) + (SELECT count(*) FROM story_choices)
                  + (SELECT count(*) FROM tamu_lords) + (SELECT count(*) FROM items) + (SELECT count(*) FROM generation_stats)
                  + (SELECT count(*) FROM world_flags) + (SELECT count(*) FROM account_resources) + (SELECT count(*) FROM daily_budgets)
+                 + (SELECT count(*) FROM lodge_state) + (SELECT count(*) FROM daily_counters) + (SELECT count(*) FROM door_heroes)
             """);
         Assert.Equal(new[] { "0" }, counts);
     }
@@ -281,7 +282,7 @@ public class CheckConstraintTests : IClassFixture<CheckConstraintTests.Seeded>
     [Theory]
     [InlineData("UPDATE heroes SET trust = 6", "ck_heroes_trust")]
     [InlineData("UPDATE heroes SET trust = -1", "ck_heroes_trust")]
-    [InlineData("UPDATE heroes SET status = 5", "ck_heroes_status")]
+    [InlineData("UPDATE heroes SET status = 6", "ck_heroes_status")]
     [InlineData("UPDATE karalik SET value = 101", "ck_karalik_value")]
     [InlineData("UPDATE karalik SET value = -1", "ck_karalik_value")]
     [InlineData("UPDATE karalik_log SET after = 101", "ck_karalik_log_after")]
@@ -307,6 +308,15 @@ public class CheckConstraintTests : IClassFixture<CheckConstraintTests.Seeded>
     [InlineData("UPDATE account_resources SET incense_balance = -1", "ck_account_resources_incense")]
     [InlineData("UPDATE daily_budgets SET used_minutes = 1441", "ck_daily_budgets_used_minutes")]
     [InlineData("UPDATE world_flags SET key = 'Büyük Harf'", "ck_world_flags_key")]
+    [InlineData("UPDATE daily_counters SET ads = 4", "ck_daily_counters_ads")]
+    [InlineData("UPDATE daily_counters SET daily_hero = 2", "ck_daily_counters_daily_hero")]
+    [InlineData("UPDATE daily_counters SET lamp_incense = 2", "ck_daily_counters_lamp_incense")]
+    [InlineData("UPDATE door_heroes SET status = 4, resolved_at = now()", "ck_door_heroes_status")]
+    [InlineData("UPDATE door_heroes SET kind = 0", "ck_door_heroes_return")]
+    [InlineData("UPDATE door_heroes SET number = 0", "ck_door_heroes_number")]
+    [InlineData("UPDATE door_heroes SET resolved_at = now()", "ck_door_heroes_resolved")]
+    [InlineData("UPDATE door_heroes SET status = 1, resolved_at = now()", "ck_door_heroes_accepted")]
+    [InlineData("UPDATE lodge_state SET returns = -1", "ck_lodge_state_returns")]
     public async Task Rejects(string sql, string constraint)
     {
         await using var connection = new NpgsqlConnection(_seeded.Database.ConnectionString);
@@ -321,6 +331,8 @@ public class CheckConstraintTests : IClassFixture<CheckConstraintTests.Seeded>
 
     [Theory]
     [InlineData("UPDATE heroes SET trust = 5")]
+    [InlineData("UPDATE heroes SET status = 5")]
+    [InlineData("UPDATE daily_counters SET ads = 3, lamp_incense = 1, daily_hero = 1")]
     [InlineData("UPDATE karalik SET value = 100")]
     [InlineData("UPDATE karalik SET value = 0")]
     [InlineData("UPDATE tamu_lords SET layer = 1")]

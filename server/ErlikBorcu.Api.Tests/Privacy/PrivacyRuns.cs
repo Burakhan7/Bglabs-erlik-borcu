@@ -214,6 +214,19 @@ public sealed class PrivacyRuns : IAsyncLifetime
         await c.CallAsync("death_decision", HttpMethod.Post, "/expeditions/death-decision", Decision(c, hero), 200);
         await c.CallAsync("death_decision_not_fallen", HttpMethod.Post, "/expeditions/death-decision", Decision(c, hero), 409);
 
+        // Kapı (F2-08): günlük kahraman ilk sync'te, alt sınır kahramanları her dönüşte geldi (kadro temel sayının altında).
+        var door = c.Last!["lodge"]!["door"]!.AsArray();
+        var daily = door.First(d => d!["kind"]!.GetValue<string>() == "daily")!["id"]!.GetValue<Guid>();
+        var floor = door.Where(d => d!["kind"]!.GetValue<string>() == "floor").Select(d => d!["id"]!.GetValue<Guid>()).ToArray();
+        Assert.True(floor.Length >= 3, $"Kapıda {floor.Length} alt sınır kahramanı var.");
+        await c.CallAsync("door_accept", HttpMethod.Post, "/door/accept", DoorBody(c, daily), 200);
+        await c.CallAsync("door_accept_not_waiting", HttpMethod.Post, "/door/accept", DoorBody(c, daily), 409);
+        await c.CallAsync("door_decline", HttpMethod.Post, "/door/decline", DoorBody(c, floor[0]), 200);
+        await c.CallAsync("door_decline_unknown", HttpMethod.Post, "/door/decline", DoorBody(c, Guid.NewGuid()), 400);
+        var leaving = c.Last!["heroes"]!.AsArray().First(h => h!["status"]!.GetValue<string>() != "fallen")!["id"]!.GetValue<Guid>();
+        await c.CallAsync("door_replace", HttpMethod.Post, "/door/replace", Replace(c, floor[1], leaving), 200);
+        await c.CallAsync("door_replace_unknown_hero", HttpMethod.Post, "/door/replace", Replace(c, floor[2], Guid.NewGuid()), 400);
+
         // Sağlık.
         await c.CallAsync("health", HttpMethod.Get, "/health", null, 200, auth: false);
         healthy.Value = false;
@@ -324,6 +337,11 @@ public sealed class PrivacyRuns : IAsyncLifetime
         new { state_version = c.Version, request_id = Guid.NewGuid(), item_id = item, hero_id = hero, slot };
 
     private static object ItemBody(RunClient c, Guid item) => new { state_version = c.Version, request_id = Guid.NewGuid(), item_id = item };
+
+    private static object DoorBody(RunClient c, Guid door) => new { state_version = c.Version, request_id = Guid.NewGuid(), door_hero_id = door };
+
+    private static object Replace(RunClient c, Guid door, Guid hero) =>
+        new { state_version = c.Version, request_id = Guid.NewGuid(), door_hero_id = door, hero_id = hero };
 
     // ---- Veritabanı ----
 

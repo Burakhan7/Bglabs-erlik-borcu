@@ -104,7 +104,7 @@ internal static class GameModel
             e.ToTable("heroes", t =>
             {
                 t.HasCheckConstraint("ck_heroes_trust", "trust BETWEEN 0 AND 5");
-                t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 4");
+                t.HasCheckConstraint("ck_heroes_status", "status BETWEEN 0 AND 5");
                 t.HasCheckConstraint("ck_heroes_fallen_layer", "status <> 4 OR fallen_layer_id IS NOT NULL");
                 t.HasCheckConstraint("ck_heroes_class", "class BETWEEN 0 AND 3");
             });
@@ -114,6 +114,7 @@ internal static class GameModel
             e.Property(h => h.FallenLayerId).HasMaxLength(64);
             e.Property(h => h.Name).HasMaxLength(64);
             e.Ignore(h => h.IsGone);
+            e.Ignore(h => h.InRoster);
             OwnedByGeneration(e);
         });
 
@@ -295,6 +296,62 @@ internal static class GameModel
             e.HasIndex(x => x.AccountId).IsUnique().HasFilter("status = 0").HasDatabaseName("ux_boss_sessions_open");
             e.HasIndex(x => new { x.GenerationId, x.DescentNumber, x.LayerId, x.Number }).IsUnique()
                 .HasDatabaseName("ux_boss_sessions_generation_id_descent_number_layer_id_number");
+            OwnedByGeneration(e);
+        });
+
+        // F2-08: kapı ve gün durumu (hesap başına bir satır).
+        model.Entity<LodgeState>(e =>
+        {
+            e.ToTable("lodge_state", t =>
+            {
+                t.HasCheckConstraint("ck_lodge_state_returns", "returns >= 0");
+                t.HasCheckConstraint("ck_lodge_state_door_heroes", "door_heroes >= 0");
+            });
+            e.HasKey(x => x.AccountId);
+            e.HasOne<Account>().WithOne().HasForeignKey<LodgeState>(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // F2-08: günlük sayaçlar, (hesap, oyun günü) başına bir satır. Yeni gün yeni satırdır.
+        model.Entity<DailyCounters>(e =>
+        {
+            e.ToTable("daily_counters", t =>
+            {
+                t.HasCheckConstraint("ck_daily_counters_daily_hero", "daily_hero BETWEEN 0 AND 1");
+                t.HasCheckConstraint("ck_daily_counters_ads", "ads BETWEEN 0 AND 3");
+                t.HasCheckConstraint("ck_daily_counters_lamp_incense", "lamp_incense BETWEEN 0 AND 1");
+            });
+            e.HasKey(x => new { x.AccountId, x.GameDay });
+            e.Ignore(x => x.AdsLeft);
+            e.Ignore(x => x.LampIncenseLeft);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // F2-08: kapıya gelen şablon kahramanlar. Günlük kahraman (hesap, gün) başına bir, alt sınır kahramanı dönüş başına bir.
+        model.Entity<DoorHero>(e =>
+        {
+            e.ToTable("door_heroes", t =>
+            {
+                t.HasCheckConstraint("ck_door_heroes_kind", "kind BETWEEN 0 AND 1");
+                t.HasCheckConstraint("ck_door_heroes_status", "status BETWEEN 0 AND 3");
+                t.HasCheckConstraint("ck_door_heroes_class", "class BETWEEN 0 AND 3");
+                t.HasCheckConstraint("ck_door_heroes_number", "number >= 1");
+                t.HasCheckConstraint("ck_door_heroes_return", "(kind = 1) = (return_number IS NOT NULL)");
+                t.HasCheckConstraint("ck_door_heroes_resolved", "(status = 0) = (resolved_at IS NULL)");
+                t.HasCheckConstraint("ck_door_heroes_accepted", "(status = 1) = (hero_id IS NOT NULL)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.TemplateId).HasMaxLength(64);
+            e.Property(x => x.Name).HasMaxLength(64);
+            e.Property(x => x.Profession).HasMaxLength(128);
+            e.Property(x => x.Wish).HasMaxLength(256);
+            e.Property(x => x.Origin).HasMaxLength(512);
+            e.Ignore(x => x.IsWaiting);
+            e.Ignore(x => x.ContentId);
+            e.HasIndex(x => new { x.AccountId, x.Number }).IsUnique().HasDatabaseName("ux_door_heroes_account_id_number");
+            e.HasIndex(x => new { x.AccountId, x.GameDay }).IsUnique().HasFilter("kind = 0").HasDatabaseName("ux_door_heroes_daily");
+            e.HasIndex(x => new { x.AccountId, x.ReturnNumber }).IsUnique().HasFilter("kind = 1").HasDatabaseName("ux_door_heroes_floor");
+            e.HasOne<Hero>().WithMany().HasForeignKey(x => x.HeroId).OnDelete(DeleteBehavior.NoAction);
             OwnedByGeneration(e);
         });
 

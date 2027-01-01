@@ -19,7 +19,7 @@ public static class GameSummary
     public static readonly IReadOnlyList<string> DeathDecisionLocks = new[] { "start_deep" };
 
     public static SyncResponse Build(GameState state, ContentPack pack, DateTimeOffset now, CollectOutcome? collected = null,
-        AnvilOutcome? anvil = null, BossResult? boss = null)
+        AnvilOutcome? anvil = null, BossResult? boss = null, DoorOutcome? door = null)
     {
         var generation = state.Generation!;
         var tier = state.Tier ?? BlackeningTier.Er;
@@ -61,7 +61,10 @@ public static class GameSummary
                     anvil.Result == null ? null : Item(anvil.Result)),
             pack.Layers.Select(l => Floor(state, l.Id.Value)).ToArray(),
             BossSession(state, pack),
-            boss == null ? null : BossResult(boss));
+            boss == null ? null : BossResult(boss),
+            new LodgeView(state.RosterCount, state.BaseRoster, state.LodgeSlots, state.Door.Select(d => new DoorHeroView(d.Id, Snake(d.Kind), d.Name,
+                Snake(d.Class), d.Profession, d.Wish, d.Origin, d.ArrivedAt)).ToArray()),
+            door?.DoorHero == null ? null : new DoorResultView(door.DoorHero.Id, Snake(door.DoorHero.Status), door.Hero?.Id, door.Departed));
     }
 
     public static string Snake<T>(T value)
