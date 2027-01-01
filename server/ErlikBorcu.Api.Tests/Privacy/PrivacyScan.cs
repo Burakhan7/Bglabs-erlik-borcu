@@ -23,6 +23,9 @@ public static class PrivacyScan
         new(@"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?"),
         new(@"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT"),
         new(@"eyJ[\w-]*\.[\w-]*\.[\w-]*"),
+        // Yenileme jetonu 32 rastgele bayttır (43 karakter base64url); ~%0,07 olasılıkla hiç rakam içermez ve aşağıdaki
+        // genel kalıba girmez. Alan adıyla maskelenir: aynı kademenin iki koşusu yoksa bayt bayt ayrışırdı.
+        new(@"(?<=""refresh_token""\s*:\s*"")[\w-]+(?="")"),
         new(@"\b[0-9a-fA-F]{16,}\b"),
         new(@"(?<![\w-])(?=[\w-]*\d)[\w-]{32,}(?![\w-])"),
     };

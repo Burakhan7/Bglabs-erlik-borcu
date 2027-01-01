@@ -178,6 +178,16 @@ public sealed class BlackeningPrivacyTests(PrivacyRuns fixture) : IClassFixture<
         Assert.Equal(a.Exchanges.Select(Normalized), b.Exchanges.Select(Normalized));
     }
 
+    /// <summary>Rakamsız yenileme jetonu da maskelenir (yoksa yukarıdaki karşılaştırma ~%8 olasılıkla kırılırdı).</summary>
+    [Fact]
+    public void Mask_CoversRefreshTokensWithoutDigits()
+    {
+        var digitless = new string('a', 20) + "-" + new string('Z', 22);
+
+        Assert.Equal("{\"refresh_token\":\"«id»\"}", PrivacyScan.Mask("{\"refresh_token\":\"" + digitless + "\"}"));
+        Assert.Equal("{\"refresh_token\": \"«id»\"}", PrivacyScan.Mask("{\"refresh_token\": \"" + digitless + "\"}"));
+    }
+
     // ---- 4. Günlük ----
 
     [Fact]
