@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/AncestralYard.unity
+    guid: 79a3412015b2488092eae793c56e161b
+  - enabled: 1
     path: Assets/Scenes/TestPortrait.unity
     guid: dccffc1967041494dbf2a587f40f0ae6
   - enabled: 1

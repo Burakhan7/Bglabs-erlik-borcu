@@ -142,6 +142,12 @@ public sealed class GameRecords
 
     /// <summary>Açık kuşağın kapı kahramanları (bekleyenler ve karara bağlananlar).</summary>
     public IEnumerable<DoorHero> Door { get; init; } = Array.Empty<DoorHero>();
+
+    /// <summary>Hesabın mezarlığı (bütün kuşaklar; mezarlık hesaba bağlıdır).</summary>
+    public IEnumerable<GraveyardEntry> Graveyard { get; init; } = Array.Empty<GraveyardEntry>();
+
+    /// <summary>Mezarlıktaki taşların kahramanlarının adı ve sınıfı.</summary>
+    public IEnumerable<GraveName> GraveNames { get; init; } = Array.Empty<GraveName>();
 }
 
 /// <summary>
@@ -165,6 +171,8 @@ public sealed partial class GameState
     private readonly List<object> _removed = new();
     private readonly List<Generation> _pastGenerations;
     private readonly List<KaralikLogEntry> _karalikLog;
+    private readonly List<GraveyardEntry> _graveyard;
+    private readonly Dictionary<Guid, GraveName> _graveNames;
 
     public GameState(Account account, GameRecords records)
     {
@@ -181,6 +189,8 @@ public sealed partial class GameState
         StoryChoices = records.StoryChoices.ToList();
         _pastGenerations = records.PastGenerations.ToList();
         _karalikLog = records.KaralikLog.ToList();
+        _graveyard = records.Graveyard.ToList();
+        _graveNames = records.GraveNames.ToDictionary(n => n.HeroId);
         Floors.AddRange(records.Floors);
         Boss = records.BossSession is { IsOpen: true } open ? open : null;
         _lastClosed = records.BossSession is { IsOpen: false } closed ? closed : null;
@@ -210,6 +220,19 @@ public sealed partial class GameState
     public List<StoryChoice> StoryChoices { get; }
 
     public IReadOnlyList<object> Added => _added;
+
+    /// <summary>
+    /// Mezarlık (F3-02): gömülme sırasıyla (an, sonra taş kimliği). Adı bilinmeyen taş (kahraman satırı yok) gösterilmez.
+    /// </summary>
+    public IReadOnlyList<GraveStone> Graveyard =>
+        _graveyard.OrderBy(g => g.BuriedAt.UtcTicks / 10).ThenBy(g => g.Id)
+            .Where(g => _graveNames.ContainsKey(g.HeroId))
+            .Select(g => new GraveStone(g.HeroId, _graveNames[g.HeroId].Name, _graveNames[g.HeroId].Class, GenerationNumber(g.GenerationId),
+                g.DeathLayer, g.BuriedAt))
+            .ToList();
+
+    private int GenerationNumber(Guid generationId) =>
+        Generation?.Id == generationId ? Generation.Number : _pastGenerations.SingleOrDefault(g => g.Id == generationId)?.Number ?? 0;
 
     public IReadOnlyList<object> Removed => _removed;
 
@@ -537,7 +560,10 @@ public sealed partial class GameState
         {
             RecordBlackening(BlackeningOccurrence.BuryFallenHero(subject), now);
             var layer = CoreState.Layer(pack, hero.FallenLayerId!);
-            _added.Add(GraveyardRules.Bury(hero, Stats!, layer.Order, MemoryStone.BonusPermille, now));
+            var stone = GraveyardRules.Bury(hero, Stats!, layer.Order, MemoryStone.BonusPermille, now);
+            _added.Add(stone);
+            _graveyard.Add(stone);
+            _graveNames[hero.Id] = new GraveName(hero.Id, hero.Name, hero.Class);
             ysolde = ysolde.Apply(YsoldeTrustEvent.HeroBuried, out _);
         }
         else

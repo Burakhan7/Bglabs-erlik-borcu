@@ -213,6 +213,9 @@ Authorization: Bearer <JWT>
 - **`floors[]`:** paketteki her kat: `layer`, `depth` (on binde; 10 000 = %100), `boss_gate_open`, `boss_defeated`.
 - **`boss_session`:** açık boss oturumu ya da boş (aşağıda, /boss).
 - **`boss_result`:** yalnızca `/boss/submit` ve `/boss/abandon` yanıtında dolu.
+- **`graveyard[]`** (F3-02): gömülen kahramanların taşları, gömülme sırasıyla: `hero`, `name`, `class`,
+  `generation` (kuşak numarası), `death_layer` (düştüğü katın sırası), `buried_at`. Eritilen ve ayrılan kahraman
+  burada yoktur.
 
 - **İlk sync** oyunu açar: ilk kuşak, karalik satırı, ilk sıradan kuyruk ve temel kadro. Mirasçı adı bu istekte
   gelir (`heir_name`); sonraki sync'lerde okunmaz. Kural (`Domain/Game/HeirName.cs`): NFC'ye çevrilir, 2-20 harf
@@ -565,6 +568,7 @@ Unity Hub'da `client/` klasörünü ekle; editör sürümü `client/ProjectSetti
 içindedir (6000.7 LTS). Pixel Perfect Camera, Universal RP paketinin içindedir; ayrı paket gerekmez.
 
 - Karo boyutu 32 px (32 PPU).
+- `Assets/Scenes/AncestralYard.unity`: oyunun açılış sahnesi, Ancestral Yard hub'ı (F3-02, aşağıda).
 - `Assets/Scenes/TestPortrait.unity`: dikey (mobil), 360×640 referans çözünürlük.
 - `Assets/Scenes/TestLandscape.unity`: yatay (PC), 640×360 referans çözünürlük.
 
@@ -587,8 +591,8 @@ Yerelde APK almak için Unity Hub > Installs > 6000.7.1f1 > Add modules:
   - Android SDK & NDK Tools
 
 Sonra editörde File > Build Profiles > Android > Build. APK debug anahtarıyla imzalanır; mağazaya
-yüklenemez ama telefona kurulabilir: `adb install BlackAnvil.apk`. Açılışta ekranda
-"ErlikBorcu.Core: OK" yazmalıdır.
+yüklenemez ama telefona kurulabilir: `adb install BlackAnvil.apk`. Açılışta Ancestral Yard açılır (Sefer sekmesi
+seçili). "ErlikBorcu.Core: OK" duman testi test sahnelerindedir (TestPortrait, TestLandscape).
 
 Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `unity-test` işi koşar.
 
@@ -655,6 +659,42 @@ reddi → oturum sıfırlanır; 409 → sync; ağ hatasında aynı istek kimliğ
 Karalık alanı reddi. `tools/ErlikBorcu.ClientNet.Tests` aynı kaynak dosyaları C# 9 ile derler ve süreç içi sunucuya
 karşı koşar (Category=Docker): modeller gerçek yanıtlarla alan alan örtüşüyor mu, aynı anda süresi dolan jetonlar tek
 yenileme mi yapıyor (aile iptal edilmiyor), misafirden boss sonucuna kadar akış.
+
+### Ancestral Yard hub'ı (F3-02)
+
+Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve beş sekme:
+
+| Sekme | Açtığı yer |
+|---|---|
+| **Sefer** (açılışta seçili) | Kuyu: kuyruklar, derin yuva, kalan süre, bekleyen ölüm kararı |
+| **Kuşam** | Konak: kadro (ad, sınıf, yaşıyor/yaralı); kahraman seçilince kuşamı |
+| **Örs** | Black Anvil (yer tutucu, F3-06) |
+| **Kuyu** | Avlunun kendisi: yedi yer buradan açılır. Ayna, Mezarlık ve Kapı yalnızca buradan. |
+| **Defter** | Ledger of Debt (yer tutucu, F3-07) |
+
+- **Düzen:** dikeyde (360×640) üst bar, savaş şeridi ve Crow'un satırı üstte; panel altta, sekmeler en altta. Kuyu
+  sekmesinde panelin yerini avlu alır. Yatayda (640×360) üst bar ve şerit tam genişlikte, avlu solda, sekmeler ve
+  panel sağda. Ekran yönü değişince yalnızca yerleşim değişir; açık yer, seçili kahraman ve kapıdaki değiştirme
+  korunur (`YardNavigation`).
+- **Katmanlar:** `Scripts/Screens/` Unity'siz ekran modeli (`YardModels.Build`): sunucu yanıtından her metni ve
+  düğmenin açık/kapalı halini kurar. Oyun kuralı yoktur; sunucu her eylemi yine kendisi denetler. `Scripts/Yard/`
+  yalnızca çizer (`YardHub`, uGUI) ve eylemleri `OnlineSession.Run` üstünden `GameClient`'a verir.
+- **Kanon:** Blackening sayısı hiçbir ekranda yok. Ayna yalnızca `mirror_face` kademesini, Crow'un satırı yalnızca
+  `crow_address`'i kullanır. Dükkan sekmesi, paket, açılır teklif, kırmızı nokta ve rozet yok. İşi bekleyen yerin
+  (kapıda biri var, dönüş bekleyen sefer, ölüm kararı) adının yanında yalnızca sade bir `·` durur.
+- **Görseller:** her yer sahnede `YardPlaceArt` bileşeni olan adlı bir nesnedir (Kuyu, Black Anvil, Ledger of Debt, Ayna,
+  Konak, Mezarlık, Kapı); aynanın dört yüzü `Mirror Faces` altında `MirrorFaceArt`. Sprite atanmamışsa Endesga 32
+  renginde kutu görünür. F3-09'da sprite'lar aynı adlı nesnelerin **Sprite** alanına atanır; koddan görsel yolu yoktur.
+- **Çevrimdışı ve önbellek:** durum salt okunur görünür, eylem düğmeleri kapalıdır ve panelin başında nedeni yazar.
+- **Geçici:** Kuyu'daki **Sefer başlat** düğmesi 120 dakikalık geliştirici seferidir (boştaki en çok dört kahraman,
+  üst bardaki kat). Sefer ekranı F3-05'te. Crow'un satırı hitaba göre sabittir; replik motoru F3-03'te. Üst bardaki
+  Paid sayacı F3-07'ye kadar `—`.
+- **Testler:** `Tests/EditMode/Screens` durumdan modele eşlemeyi (ayna kademesi, kapı düğmeleri, çevrimdışı, kalan süre,
+  gezinme, Karalık alanı ve satış metni yok), `Tests/PlayMode/YardHubTests` iki düzende yedi yerin açılıp kapanmasını ve
+  yön değişince durumun korunmasını sınar. `tools/ErlikBorcu.ClientNet.Tests/YardScreenTests` modeli gerçek sunucu
+  yanıtlarından kurar.
+- **Ekran görüntüsü:** CI'daki Linux oyuncusu `-yardShots <klasör>` ile örnek durumu (`YardDemo`) açar, iki düzenin
+  PNG'lerini yazar ve çıkar (`yard-screenshots` artifact'ı). Sunucuya bağlanmaz.
 
 ## CI ve Unity lisansı
 

@@ -220,6 +220,25 @@ namespace ErlikBorcu.Client.Net.Contracts
 
         /// <summary>Yalnızca kapı eylemi yanıtında.</summary>
         public DoorResultView DoorResult { get; set; }
+
+        /// <summary>Mezarlık (F3-02): hesabın bütün kuşaklarındaki taşlar, gömülme sırasıyla.</summary>
+        public List<GraveView> Graveyard { get; set; }
+    }
+
+    /// <summary>Mezarlıktaki taş: gömülen kahraman, adı, sınıfı, gömüldüğü kuşak, öldüğü kat, gömülme anı.</summary>
+    public sealed class GraveView
+    {
+        public Guid Hero { get; set; }
+
+        public string Name { get; set; }
+
+        public string Class { get; set; }
+
+        public int Generation { get; set; }
+
+        public int DeathLayer { get; set; }
+
+        public DateTimeOffset BuriedAt { get; set; }
     }
 
     public sealed class LodgeView

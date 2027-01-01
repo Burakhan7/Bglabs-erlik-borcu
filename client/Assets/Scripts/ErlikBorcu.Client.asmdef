@@ -1,7 +1,7 @@
 {
     "name": "ErlikBorcu.Client",
     "rootNamespace": "ErlikBorcu.Client",
-    "references": ["ErlikBorcu.Client.Net"],
+    "references": ["ErlikBorcu.Client.Net", "ErlikBorcu.Client.Screens", "UnityEngine.UI", "Unity.InputSystem"],
     "overrideReferences": true,
     "precompiledReferences": ["ErlikBorcu.Core.dll", "Newtonsoft.Json.dll"],
     "autoReferenced": true
