@@ -11,20 +11,35 @@ namespace ErlikBorcu.Client.Screens
     /// <summary>Ekranın içerikten okuduğu adlar: katlar ve adlı eşyalar.</summary>
     public sealed class YardContent
     {
-        public YardContent(IEnumerable<LayerName> layers, IDictionary<string, string> itemNames)
+        /// <param name="affixNames">Affix adları (eşya kartı, F3-05).</param>
+        /// <param name="terms">Sözlük terimleri (eşyanın ata izi).</param>
+        /// <param name="heroNames">İçerikteki kahraman adları (eşyanın kahraman izi).</param>
+        public YardContent(IEnumerable<LayerName> layers, IDictionary<string, string> itemNames, IDictionary<string, string> affixNames = null,
+            IDictionary<string, string> terms = null, IDictionary<string, string> heroNames = null)
         {
             Layers = layers.OrderBy(l => l.Order).ToList();
             ItemNames = new Dictionary<string, string>(itemNames, StringComparer.Ordinal);
+            AffixNames = new Dictionary<string, string>(affixNames ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+            Terms = new Dictionary<string, string>(terms ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+            HeroNames = new Dictionary<string, string>(heroNames ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         }
 
         public IReadOnlyList<LayerName> Layers { get; }
 
         public IReadOnlyDictionary<string, string> ItemNames { get; }
 
+        public IReadOnlyDictionary<string, string> AffixNames { get; }
+
+        public IReadOnlyDictionary<string, string> Terms { get; }
+
+        public IReadOnlyDictionary<string, string> HeroNames { get; }
+
         public static YardContent Empty { get; } = new YardContent(Array.Empty<LayerName>(), new Dictionary<string, string>());
 
         public static YardContent From(ContentPack pack) =>
-            new YardContent(pack.Layers.Select(l => new LayerName(l.Id.Value, l.Order, l.Name)), pack.Items.ToDictionary(i => i.Id.Value, i => i.Name));
+            new YardContent(pack.Layers.Select(l => new LayerName(l.Id.Value, l.Order, l.Name)), pack.Items.ToDictionary(i => i.Id.Value, i => i.Name),
+                pack.Affixes.ToDictionary(a => a.Id.Value, a => a.Name), pack.Glossary.ToDictionary(g => g.Id.Value, g => g.Term),
+                pack.Heroes.Where(h => h.Name != null).ToDictionary(h => h.Id.Value, h => h.Name));
 
         public LayerName Layer(string id) => Layers.FirstOrDefault(l => l.Id == id);
     }
@@ -69,8 +84,12 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Crow'un o anki satırı (<see cref="CrowVoice"/>); null = balon görünmez.</summary>
         public CrowLine Crow { get; set; }
 
+        /// <summary>Dönüş raporları (F3-05, istemci katmanı); null ise rapor yok.</summary>
+        public ReturnReports Reports { get; set; }
+
         public static YardInput From(GameClient client, YardContent content, bool busy) => new YardInput
         {
+            Reports = client?.Reports,
             State = client?.State,
             HasAccount = client != null && client.Auth.HasAccount,
             FromCache = client != null && client.FromCache,
@@ -89,9 +108,6 @@ namespace ErlikBorcu.Client.Screens
     {
         /// <summary>Yapılacak iş olan yerin adının yanındaki sade işaret (rozet, sayı, kırmızı nokta yok).</summary>
         public const string WorkMark = "·";
-
-        /// <summary>Geliştirici eylemi: F3-05'e kadar sefer başlatma süresi ve takımı sabit.</summary>
-        public const int DebugExpeditionMinutes = 120;
 
         /// <param name="intro">Girişin okuma durumu (F3-04); null ise giriş katmanı her çizimde sahnesinin ilk sayfasından başlar.</param>
         public static YardModel Build(YardInput input, YardNavigation navigation, IntroFlow intro = null)
@@ -113,10 +129,10 @@ namespace ErlikBorcu.Client.Screens
                 StoryMoment = StoryMomentLock.IsHeld(state),
                 Status = StatusLine(input),
                 Top = Top(state, input.Content),
-                Strip = Strip(state, input.Content),
+                Strip = ExpeditionScreens.Strip(state, input.Content, input.ServerNow ?? state?.ServerTime ?? default(DateTimeOffset)),
                 Crow = input.Crow != null ? CrowText(input.Crow.Text) : null,
                 CrowLow = input.Crow != null && input.Crow.Low,
-                Well = Well(state, input, gate),
+                Well = Well(state, input, gate, navigation, StoryMomentLock.IsHeld(state)),
                 Lodge = Lodge(state, input.Content, navigation),
                 Anvil = new PlaceholderModel { Title = "Black Anvil", Text = "Eritme, reroll ve kor burada olacak (F3-06)." },
                 Ledger = new PlaceholderModel { Title = "Ledger of Debt", Text = "Ata anıları, son sözler ve Paid/Owed burada olacak (F3-07)." },
@@ -124,9 +140,12 @@ namespace ErlikBorcu.Client.Screens
                 Graveyard = Graveyard(state),
                 Door = Door(state, gate, navigation),
             };
-            if (model.Intro != null)
+            model.Report = model.Intro == null ? ExpeditionScreens.Report(input, navigation, gate) : null;
+            model.Reports = ExpeditionScreens.Links(input);
+            if (model.Intro != null || model.Report != null)
             {
-                // Giriş katmanı açıkken Crow yalnızca sahneden konuşur; avlunun balonu katman kapanınca görünür.
+                // Giriş katmanı açıkken Crow yalnızca sahneden konuşur; dönüş raporunda raporun başından. Avlunun balonu
+                // katman ya da rapor kapanınca görünür.
                 model.Crow = null;
                 model.CrowLow = false;
             }
@@ -220,34 +239,12 @@ namespace ErlikBorcu.Client.Screens
             return content.Layers[content.Layers.Count - 1];
         }
 
-        private static string Strip(SyncResponse state, YardContent content)
-        {
-            if (state == null)
-            {
-                return "—";
-            }
-
-            var active = (state.Queues ?? new List<QueueView>()).Select(q => q.Expedition).FirstOrDefault(e => e != null);
-            if (active != null)
-            {
-                return LayerTitle(content, active.Layer) + " — " + Names(state, active.Team) + " · derinlik %" + Percent(active.Depth) + " · " +
-                       active.Kills + " kormos" + (active.Finished ? " · döndüler" : "");
-            }
-
-            if (state.Deep != null)
-            {
-                return "Derin sefer: " + LayerTitle(content, state.Deep.Layer) + " — " + Names(state, state.Deep.Team) + (state.Deep.Finished ? " · döndüler" : "");
-            }
-
-            return "Kuyu sessiz: Tamu'da kimse yok.";
-        }
-
         /// <summary>Balondaki biçim: "Crow: «satır»". Metin içerikten gelir, değiştirilmez.</summary>
         public static string CrowText(string line) => "Crow: «" + line + "»";
 
         // ---- Kuyu / Sefer ----
 
-        private static WellModel Well(SyncResponse state, YardInput input, ActionGate gate)
+        private static WellModel Well(SyncResponse state, YardInput input, ActionGate gate, YardNavigation navigation, bool storyMoment)
         {
             if (state == null)
             {
@@ -255,9 +252,6 @@ namespace ErlikBorcu.Client.Screens
             }
 
             var now = input.ServerNow ?? state.ServerTime;
-            var idle = GameClient.IdleTeam(state);
-            var layer = CurrentLayer(state, input.Content);
-            var deathLock = state.Locks != null && state.Locks.PendingDeathDecision;
             var queues = (state.Queues ?? new List<QueueView>()).Select(q =>
             {
                 var e = q.Expedition;
@@ -271,16 +265,13 @@ namespace ErlikBorcu.Client.Screens
                 if (e == null)
                 {
                     model.Summary = "Boş: Kuyu başında bekleniyor.";
-                    model.Start = ButtonModel.Gated("Sefer başlat (" + DebugExpeditionMinutes + " dk · geliştirici)", gate, idle.Count > 0 && layer != null,
-                        idle.Count > 0 ? "İçerik yüklenmedi: kat bilinmiyor." : "Sefere çıkabilecek kahraman yok.");
-                    model.StartTeam = idle;
-                    model.StartLayer = layer?.Id;
                 }
                 else
                 {
-                    model.Summary = LayerTitle(input.Content, e.Layer) + " · " + Names(state, e.Team) + " · " + e.DurationMinutes + " dk";
-                    model.Remaining = e.Finished ? "Bitti: dönüş bekliyor." : "Kalan ≈ " + Duration(OrdinaryLeft(state, e, now));
+                    model.Summary = LayerTitle(input.Content, e.Layer) + " · " + Names(state, e.Team) + " · " + Duration(TimeSpan.FromMinutes(e.DurationMinutes));
+                    model.Remaining = e.Finished ? "Bitti: dönüş bekliyor." : "Kalan ≈ " + Duration(ExpeditionScreens.OrdinaryLeft(state, e, now));
                     model.Collect = ButtonModel.Gated("Topla", gate, e.Finished, "Sefer bitmedi.");
+                    model.Incense = ExpeditionScreens.Incense(state, q, gate, storyMoment);
                 }
 
                 return model;
@@ -290,7 +281,7 @@ namespace ErlikBorcu.Client.Screens
             var deepModel = new DeepSlotModel
             {
                 HasExpedition = deep != null,
-                StartNote = "Derin sefer başlatma ekranı F3-05'te.",
+                Incense = deep != null && !deep.Finished ? ExpeditionScreens.IncenseClosedFor(state, deep.IncenseClosed ?? Values.DeepExpedition, storyMoment) : null,
             };
             if (deep == null)
             {
@@ -312,25 +303,16 @@ namespace ErlikBorcu.Client.Screens
                 Melt = ButtonModel.Gated("Erit", gate),
             }).ToList();
 
-            if (deathLock)
+            var boss = state.BossSession;
+            return new WellModel
             {
-                foreach (var q in queues.Where(q => q.Start != null && q.Start.Enabled))
-                {
-                    q.Start = new ButtonModel(q.Start.Label, false, "Önce düşen kahraman için göm ya da erit kararı ver.");
-                }
-            }
-
-            return new WellModel { Queues = queues, Deep = deepModel, PendingDeaths = deaths };
-        }
-
-        /// <summary>
-        /// Sıradan seferin kalanı: sunucunun <c>server_time</c> anında bildirdiği kalan dakika, o andan bu yana sunucu saatiyle
-        /// geçen süre kadar azalır. Cihaz saati kullanılmaz; bitti bilgisi yalnızca sunucudan gelir.
-        /// </summary>
-        private static TimeSpan OrdinaryLeft(SyncResponse state, ExpeditionView e, DateTimeOffset now)
-        {
-            var leftAtServerTime = TimeSpan.FromMinutes(Math.Max(0, e.DurationMinutes - e.MinutesElapsed));
-            return Max(TimeSpan.Zero, leftAtServerTime - Max(TimeSpan.Zero, now - state.ServerTime));
+                Queues = queues,
+                Deep = deepModel,
+                PendingDeaths = deaths,
+                Boss = boss == null ? null : "Boss savaşı açık: " + boss.BossName + " · " + LayerTitle(input.Content, boss.Layer),
+                BossIncense = boss == null ? null : ExpeditionScreens.IncenseClosedFor(state, boss.IncenseClosed ?? Values.BossBattle, storyMoment),
+                StartForm = ExpeditionScreens.StartForm(state, input, gate, navigation.Draft),
+            };
         }
 
         // ---- Konak ----
@@ -376,7 +358,7 @@ namespace ErlikBorcu.Client.Screens
             return model;
         }
 
-        private static Dictionary<Guid, string> Activities(SyncResponse state)
+        internal static Dictionary<Guid, string> Activities(SyncResponse state)
         {
             var map = new Dictionary<Guid, string>();
             foreach (var q in state.Queues ?? new List<QueueView>())
@@ -582,7 +564,7 @@ namespace ErlikBorcu.Client.Screens
             }
         }
 
-        private static string SlotName(string slot)
+        internal static string SlotName(string slot)
         {
             switch (slot)
             {
@@ -597,7 +579,7 @@ namespace ErlikBorcu.Client.Screens
             }
         }
 
-        private static string RarityName(string rarity) =>
+        internal static string RarityName(string rarity) =>
             string.IsNullOrEmpty(rarity) ? "—" : char.ToUpperInvariant(rarity[0]) + rarity.Substring(1);
 
         internal static string ItemName(YardContent content, ItemView item)
@@ -611,10 +593,7 @@ namespace ErlikBorcu.Client.Screens
 
         private static string HeroName(SyncResponse state, Guid id) => (state.Heroes ?? new List<HeroView>()).FirstOrDefault(h => h.Id == id)?.Name ?? "?";
 
-        private static string Names(SyncResponse state, IEnumerable<Guid> ids) => string.Join(", ", (ids ?? Enumerable.Empty<Guid>()).Select(id => HeroName(state, id)));
-
-        /// <summary>Derinlik binde değil on binde (10 000 = %100).</summary>
-        private static string Percent(int depth) => (depth / 100).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        internal static string Names(SyncResponse state, IEnumerable<Guid> ids) => string.Join(", ", (ids ?? Enumerable.Empty<Guid>()).Select(id => HeroName(state, id)));
 
         /// <summary>Binlik ayraçlı sayı (1.440); kültür verisine bağlı değil.</summary>
         public static string Group(long value)
@@ -644,7 +623,7 @@ namespace ErlikBorcu.Client.Screens
 
             var minutes = (long)Math.Ceiling(span.TotalMinutes);
             var hours = minutes / 60;
-            return hours > 0 ? hours + " sa " + (minutes % 60) + " dk" : minutes + " dk";
+            return hours > 0 ? hours + " sa" + (minutes % 60 > 0 ? " " + minutes % 60 + " dk" : "") : minutes + " dk";
         }
 
         private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;

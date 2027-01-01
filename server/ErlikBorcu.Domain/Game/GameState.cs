@@ -68,6 +68,12 @@ public enum GameActionError
     IntroStepMismatch,
     IntroDone,
     TutorialAlreadyStarted,
+
+    // ---- Yol Tütsüsü (F3-05) ----
+    NoIncense,
+    BudgetExhausted,
+    NoRunningExpedition,
+    IncenseClosed,
 }
 
 public enum CollectKind
@@ -349,6 +355,8 @@ public sealed partial class GameState
     /// <summary>
     /// Sıradan kuyrukta sefer başlatır. Yuva kuralları Core'un <see cref="ExpeditionBoard.StartOrdinary"/>'sindedir:
     /// kuyruk dolu, kahraman başka seferde ya da karar bekliyor. Kuşam, kahramanların şu an kuşandığı eşyalardır.
+    /// Kuyruğun bugünkü yol bütçesi bittiyse (Core: <see cref="ExpeditionQueue.BudgetRemaining"/>) sefer başlamaz
+    /// (<see cref="GameActionError.BudgetExhausted"/>, F3-05); Core kuyruğu gün dönümüne kadar bekletirdi.
     /// </summary>
     public StartOutcome StartOrdinary(ContentPack pack, int queueIndex, IReadOnlyList<Guid> heroIds, string layerId, int durationMinutes,
         DateTimeOffset now)
@@ -379,6 +387,11 @@ public sealed partial class GameState
         if (durationMinutes < MinOrdinaryMinutes || durationMinutes > MaxOrdinaryMinutes)
         {
             return new StartOutcome(GameActionError.InvalidDuration);
+        }
+
+        if (CoreState.Queue(budget, null).BudgetRemaining(now.ToUnixTimeSeconds()) <= 0)
+        {
+            return new StartOutcome(GameActionError.BudgetExhausted);
         }
 
         var team = Team(heroIds, out var teamError);

@@ -98,6 +98,12 @@ namespace ErlikBorcu.Client.Net.Contracts
         public string Telling { get; set; }
     }
 
+    /// <summary>Yol Tütsüsü (F3-05): kuyruktaki süren sıradan sefere eldeki bir tütsü.</summary>
+    public sealed class IncenseRequest : ActionRequest
+    {
+        public int QueueIndex { get; set; }
+    }
+
     /// <summary>Dönüşü topla: "ordinary" (kuyrukla) ya da "deep".</summary>
     public sealed class CollectRequest : ActionRequest
     {
@@ -253,6 +259,30 @@ namespace ErlikBorcu.Client.Net.Contracts
 
         /// <summary>Ledger of Debt (F3-04): Paid sütunu ve sayfalar, kol boyunca.</summary>
         public LedgerView Ledger { get; set; }
+
+        /// <summary>Yol Tütsüsü (F3-05): eldeki sayı ve bir tütsünün süresi. Satış bilgisi yok.</summary>
+        public IncenseView Incense { get; set; }
+
+        /// <summary>Yalnızca tütsü yanıtında: tamamlanan dakika.</summary>
+        public IncenseUsedView IncenseUsed { get; set; }
+    }
+
+    /// <summary>Elde bekleyen Yol Tütsüsü ve bir tütsünün tamamladığı süre (kanon: 120 dk).</summary>
+    public sealed class IncenseView
+    {
+        public int Held { get; set; }
+
+        public int Minutes { get; set; }
+    }
+
+    /// <summary>Tütsünün sonucu: kuyruk, anında tamamlanan dakika, "completed" ya da "partial".</summary>
+    public sealed class IncenseUsedView
+    {
+        public int QueueIndex { get; set; }
+
+        public int Minutes { get; set; }
+
+        public string Status { get; set; }
     }
 
     /// <summary>
@@ -431,6 +461,26 @@ namespace ErlikBorcu.Client.Net.Contracts
         public Guid? EquippedHero { get; set; }
 
         public bool Heirloom { get; set; }
+
+        /// <summary>Eşyanın izi (F3-05); izsiz eşyada null.</summary>
+        public ItemTraceView Trace { get; set; }
+    }
+
+    /// <summary>
+    /// Eşyanın izi: <c>kind</c> "ancestor" (Tamu'daki bir ata: <c>ancestor</c> sözlük kimliği; ya da soyun önceki bir Erlik'i:
+    /// <c>erlik_generation</c>) ya da "hero" (<c>hero</c>: kahramanın içerik kimliği). <c>read</c>: iz okundu mu.
+    /// </summary>
+    public sealed class ItemTraceView
+    {
+        public string Kind { get; set; }
+
+        public string Ancestor { get; set; }
+
+        public int? ErlikGeneration { get; set; }
+
+        public string Hero { get; set; }
+
+        public bool Read { get; set; }
     }
 
     public sealed class QueueView
@@ -442,6 +492,12 @@ namespace ErlikBorcu.Client.Net.Contracts
         public long MinutesProcessed { get; set; }
 
         public ExpeditionView Expedition { get; set; }
+
+        /// <summary>Bir tütsünün şimdi tamamlayacağı dakika (sunucunun Core önizlemesi); kapalıysa 0.</summary>
+        public int IncenseMinutes { get; set; }
+
+        /// <summary>Tütsü kapalıysa gerekçe: "no_running_expedition" ya da "budget_exhausted"; açıksa null.</summary>
+        public string IncenseClosed { get; set; }
     }
 
     public sealed class ExpeditionView
@@ -491,6 +547,9 @@ namespace ErlikBorcu.Client.Net.Contracts
         public long Embers { get; set; }
 
         public List<LootView> Loot { get; set; }
+
+        /// <summary>Tütsünün derin seferde kapalı olma gerekçesi (Core: "deep_expedition").</summary>
+        public string IncenseClosed { get; set; }
     }
 
     public sealed class LootView
@@ -597,6 +656,9 @@ namespace ErlikBorcu.Client.Net.Contracts
         public DateTimeOffset ExpiresAt { get; set; }
 
         public List<CombatantView> Team { get; set; }
+
+        /// <summary>Tütsünün boss savaşında kapalı olma gerekçesi (Core: "boss_battle").</summary>
+        public string IncenseClosed { get; set; }
     }
 
     /// <summary>Dondurulan takımın üyesi; <c>combat_id</c> girdi kaydında kahramanın adıdır. Statlar ham Fixed, can tamsayı.</summary>
@@ -682,5 +744,11 @@ namespace ErlikBorcu.Client.Net.Contracts
         public const string Wounded = "wounded";
         public const string Fallen = "fallen";
         public const string StaleStateVersion = "stale_state_version";
+        public const string Completed = "completed";
+        public const string Partial = "partial";
+        public const string NoRunningExpedition = "no_running_expedition";
+        public const string BudgetExhausted = "budget_exhausted";
+        public const string DeepExpedition = "deep_expedition";
+        public const string BossBattle = "boss_battle";
     }
 }

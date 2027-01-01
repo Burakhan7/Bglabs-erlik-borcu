@@ -9,6 +9,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using ErlikBorcu.Api.Tests.Sync;
 using ErlikBorcu.Client.Net;
+using ErlikBorcu.Client.Net.Contracts;
+using ErlikBorcu.Client.Screens;
 using Microsoft.Extensions.Time.Testing;
 using Newtonsoft.Json.Linq;
 using Npgsql;
@@ -69,7 +71,35 @@ namespace ErlikBorcu.ClientNet.Tests
             var auth = new AuthSession(Transport, secrets, "test", clock);
             Cache = new GameCache(_cacheDirectory, "test");
             Net = new ApiClient(Transport, auth, clock);
-            Game = new GameClient(Net, Cache, clock, new AdvancingDelay(this));
+            Game = new GameClient(Net, Cache, clock, new AdvancingDelay(this), new ReportStore(_cacheDirectory, "test"));
+        }
+
+        /// <summary>
+        /// Başlatma formunu oyuncu gibi doldurur (F3-05): türü seçer, formun seçilebilir gösterdiği ilk <paramref name="heroes"/>
+        /// kahramanı seçer, derinde sözü seçer ve düğmenin niyetini istemci katmanına gönderir.
+        /// </summary>
+        protected async Task<ApiResponse<SyncResponse>> StartFromFormAsync(YardContent content, YardNavigation navigation, StartKind kind = StartKind.Ordinary,
+            int heroes = 4, bool truth = true)
+        {
+            navigation.ResetDraft();
+            navigation.SelectKind(kind);
+            var form = YardModels.Build(YardInput.From(Game, content, busy: false), navigation).Well.StartForm;
+            foreach (var hero in form.Team.Where(t => t.Enabled).Take(heroes).ToList())
+            {
+                navigation.ToggleHero(new Guid(hero.Id));
+            }
+
+            if (kind == StartKind.Deep)
+            {
+                navigation.SelectTelling(truth);
+            }
+
+            form = YardModels.Build(YardInput.From(Game, content, busy: false), navigation).Well.StartForm;
+            Assert.True(form.Start.Enabled, form.Start.Reason);
+            var c = form.Command;
+            return c.Kind == StartKind.Deep
+                ? await Game.StartDeepAsync(c.Team, c.Layer, c.Truth, CancellationToken.None)
+                : await Game.StartOrdinaryAsync(c.Queue, c.Team, c.Layer, c.Minutes, CancellationToken.None);
         }
 
         protected void AdvanceBoth(TimeSpan duration)

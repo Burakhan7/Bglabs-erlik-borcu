@@ -135,22 +135,22 @@ namespace ErlikBorcu.Client.Tests.Screens
         // ---- Seferden dönüş ----
 
         [Test]
-        public void ExpeditionReturn_FiresOncePerCollectResponse()
+        public void ExpeditionReturn_IsSpokenByTheReport_NotTheBalloon()
         {
             var voice = new CrowVoice(Pack);
-            voice.Observe(Input());
+            var hub = voice.Observe(Input());
 
-            var back = voice.Observe(Returned(50, new CollectedView { Kind = Values.Ordinary, Returned = new List<HeroReturnView>() }));
+            // F3-05: toplama yanıtı balonu değiştirmez; satır dönüş raporunun başında (SpeakReturn).
+            Assert.AreSame(hub, voice.Observe(Returned(50, new CollectedView { Kind = Values.Ordinary, Returned = new List<HeroReturnView>() })));
+            Assert.AreEqual(0, voice.History.FiresOf(CrowVoice.ExpeditionReturn));
+
+            var report = new ReturnReport { Collected = new CollectedView { Kind = Values.Ordinary, Returned = new List<HeroReturnView>() } };
+            var back = voice.SpeakReturn(report, Input());
             Assert.IsNotNull(back);
             Assert.IsTrue(back.Text.StartsWith("[PH] expedition_return", StringComparison.Ordinal) || back.Text == "Kahramanların döndü. Biri dönmedi.",
                 back.Text);
-
-            voice.Observe(Returned(50, new CollectedView { Kind = Values.Ordinary }));
-            voice.Observe(Input());
-            Assert.AreEqual(1, voice.History.FiresOf(CrowVoice.ExpeditionReturn), "aynı yanıt ikinci kez tetiklemez");
-
-            voice.Observe(Returned(51, new CollectedView { Kind = Values.DeepKind }));
-            Assert.AreEqual(2, voice.History.FiresOf(CrowVoice.ExpeditionReturn));
+            Assert.AreSame(hub, voice.Current, "balon aynı kalır");
+            Assert.AreEqual(1, voice.History.FiresOf(CrowVoice.ExpeditionReturn));
         }
 
         [Test]

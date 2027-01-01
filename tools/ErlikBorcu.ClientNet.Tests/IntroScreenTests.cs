@@ -89,8 +89,11 @@ namespace ErlikBorcu.ClientNet.Tests
 
             // İlk dönüş: kadro kapıdan tabana dolar, kilit hâlâ tutar.
             var queue = model.Well.Queues[0];
-            Ok(await Game.StartOrdinaryAsync(queue.Index, queue.StartTeam, queue.StartLayer, YardModels.DebugExpeditionMinutes, _ct), "sefer");
-            AdvanceBoth(TimeSpan.FromMinutes(YardModels.DebugExpeditionMinutes + 1));
+            Ok(await StartFromFormAsync(_content, new YardNavigation()), "sefer");
+            // Sıradan sefer 24 saat; çevrimdışı sınır 12 saat olduğundan oyuncu arada bir döner.
+            AdvanceBoth(TimeSpan.FromHours(12));
+            Ok(await Game.SyncAsync(null, _ct), "sync");
+            AdvanceBoth(TimeSpan.FromHours(12).Add(TimeSpan.FromMinutes(1)));
             Ok(await Game.SyncAsync(null, _ct), "sync");
             Ok(await Game.CollectOrdinaryAsync(queue.Index, _ct), "dönüş");
             var lodge = Game.State.Lodge;

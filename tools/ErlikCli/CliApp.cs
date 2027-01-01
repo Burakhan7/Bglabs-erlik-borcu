@@ -90,6 +90,8 @@ public static class CliApp
                 var queue = a.Int("queue", 0);
                 var heroes = a.Option("heroes");
                 var layer = a.Option("layer");
+                // Test kısaltması (F3-05 bulgusu): kanonda sıradan sefer 24 saattir ve oyun ekranı her zaman 1440 dk gönderir.
+                // Sunucu 30–1440 dk'yı kabul eder; CLI kapı senaryolarının sahte saatle kısa sürmesi için 60 dk varsayar.
                 var minutes = a.Int("minutes", 60);
                 return () => Act(s, v => ("/expeditions/ordinary/start", new JsonObject
                 {
@@ -163,6 +165,7 @@ public static class CliApp
                 }));
             case (Scenarios.PlayFloor1, _):
                 var floorHeir = a.Option("heir") ?? "Er";
+                // Test kısaltması: iki 60 dk sefer boss kapısını açar (derinlik hızı dakika başınadır); oyunda sefer 24 saattir.
                 var first = a.Int("minutes", 60);
                 return () => new Scenarios(s).PlayFloor1Async(floorHeir, first);
             case (Scenarios.ForgeBoss, _):

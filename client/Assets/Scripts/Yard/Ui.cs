@@ -149,6 +149,8 @@ namespace ErlikBorcu.Client.Yard
             {
                 var child = parent.GetChild(i).gameObject;
                 child.SetActive(false);
+                // Destroy kare sonunu bekler; ayrılmazsa aynı karede yeniden çizilen panelde eski çocuklar da bulunur.
+                child.transform.SetParent(null, false);
                 UnityEngine.Object.Destroy(child);
             }
         }

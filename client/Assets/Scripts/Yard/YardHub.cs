@@ -25,7 +25,33 @@ namespace ErlikBorcu.Client.Yard
     ///
     /// Giriş (F3-04) avlunun üstünde bir katmandır (<see cref="IntroStage"/>): sunucu giriş sürüyor dedikçe avlu karanlıkta,
     /// metin kutusu üstte; avlunun eylemleri kapalı, yalnızca sahnenin düğmesi açık.
+    ///
+    /// Sefer ekranları (F3-05): Sefer sekmesinde başlatma formu, kuyruklarda Yol Tütsüsü, üst şeritte seferin ilerlemesi. Dönüş
+    /// raporu görülmemişse panel onu gösterir (iki düzende de); Crow'un "sen yokken" satırı raporun başındadır, balon susar.
     /// </summary>
+    /// <summary>Hub'ın istemci katmanına gönderdiği bir eylem (testlerin sahte sunucusu için, <see cref="YardHub.Intercept"/>).</summary>
+    public sealed class YardAction
+    {
+        public YardActionKind Kind { get; set; }
+
+        public StartCommand Start { get; set; }
+
+        public int Queue { get; set; }
+
+        public Guid Hero { get; set; }
+
+        public bool Bury { get; set; }
+    }
+
+    public enum YardActionKind
+    {
+        Start = 0,
+        Incense = 1,
+        CollectOrdinary = 2,
+        CollectDeep = 3,
+        DeathDecision = 4,
+    }
+
     [DisallowMultipleComponent]
     public sealed class YardHub : MonoBehaviour, IYardActions
     {
@@ -98,6 +124,57 @@ namespace ErlikBorcu.Client.Yard
 
         /// <summary>Girişin okuma durumu (sahnedeki sayfa); adım sunucudadır.</summary>
         public IntroFlow IntroFlow { get; private set; }
+
+        /// <summary>Dönüş raporu görünüyor mu (F3-05).</summary>
+        public bool IsReportVisible => Model?.Report != null && IsPanelVisible;
+
+        /// <summary>
+        /// Test dikişi: verilirse sefer eylemleri istemci katmanına değil buraya gider (PlayMode'un sahte sunucusu). Dönüş değeri
+        /// eylemin kabul edilip edilmediğidir; başlatma kabul edilince form boşalır, gerçek istemcideki gibi.
+        /// </summary>
+        public Func<YardAction, bool> Intercept { get; set; }
+
+        /// <summary>Panelde adıyla bir düğme (testler ve ekran görüntüsü); yoksa null.</summary>
+        public Button PanelButton(string name)
+        {
+            if (_panelBody == null)
+            {
+                return null;
+            }
+
+            foreach (var button in _panelBody.GetComponentsInChildren<Button>(true))
+            {
+                if (button.name == name)
+                {
+                    return button;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Paneldeki bütün yazılar (testler).</summary>
+        public IEnumerable<string> PanelTexts()
+        {
+            if (_panelBody == null)
+            {
+                yield break;
+            }
+
+            foreach (var text in _panelBody.GetComponentsInChildren<Text>(true))
+            {
+                yield return text.text;
+            }
+        }
+
+        public string StripText => _stripText != null ? _stripText.text : null;
+
+        /// <summary>Paneli kaydırır (ekran görüntüsü): 1 en üst, 0 en alt. Bir sonraki çizime kadar kalır.</summary>
+        public void ScrollPanelTo(float verticalNormalized)
+        {
+            Canvas.ForceUpdateCanvases();
+            _scroll.verticalNormalizedPosition = verticalNormalized;
+        }
 
         public Layout CurrentLayout { get; private set; }
 
@@ -278,6 +355,7 @@ namespace ErlikBorcu.Client.Yard
             _dirty = false;
             var input = _source();
             input.Crow = _voice != null ? _voice.Observe(input) : null;
+            ChooseReportLine(input);
             var model = YardModels.Build(input, Navigation, IntroFlow);
             var signature = JsonConvert.SerializeObject(model) + "|" + Navigation.Tab + "|" + Navigation.OpenPlace;
             Model = model;
@@ -290,21 +368,123 @@ namespace ErlikBorcu.Client.Yard
             Draw(model);
         }
 
-        // ---- Eylemler ----
-
-        void IYardActions.StartOrdinary(QueueModel queue)
+        /// <summary>
+        /// Görülmemiş raporun Crow satırı bir kez seçilir (<c>on_expedition_return</c>) ve rapora yazılır; rapor yeniden açılınca
+        /// aynı satır görünür. Giriş sürerken rapor yok.
+        /// </summary>
+        private void ChooseReportLine(YardInput input)
         {
-            var team = new List<Guid>(queue.StartTeam ?? Array.Empty<Guid>());
-            var layer = queue.StartLayer;
-            var index = queue.Index;
-            Act((c, ct) => c.StartOrdinaryAsync(index, team, layer, YardModels.DebugExpeditionMinutes, ct));
+            var report = input.Reports?.Unseen;
+            if (report == null || report.CrowChosen || _voice == null || input.State == null || IntroModels.InProgress(input.State))
+            {
+                return;
+            }
+
+            var line = _voice.SpeakReturn(report, input);
+            input.Reports.SetCrow(report.Id, line?.Text, line != null && line.Low);
         }
 
-        void IYardActions.CollectOrdinary(int queue) => Act((c, ct) => c.CollectOrdinaryAsync(queue, ct));
+        // ---- Eylemler ----
 
-        void IYardActions.CollectDeep() => Act((c, ct) => c.CollectDeepAsync(ct));
+        void IYardActions.StartExpedition(StartCommand command)
+        {
+            if (command == null)
+            {
+                return;
+            }
 
-        void IYardActions.DecideDeath(Guid hero, bool bury) => Act((c, ct) => c.DecideDeathAsync(hero, bury, ct));
+            if (Intercepted(new YardAction { Kind = YardActionKind.Start, Start = command }))
+            {
+                return;
+            }
+
+            var team = new List<Guid>(command.Team);
+            Act(async (c, ct) =>
+            {
+                var response = command.Kind == StartKind.Deep
+                    ? await c.StartDeepAsync(team, command.Layer, command.Truth, ct)
+                    : await c.StartOrdinaryAsync(command.Queue, team, command.Layer, command.Minutes, ct);
+                if (response.Ok)
+                {
+                    Navigation.ResetDraft();
+                }
+            });
+        }
+
+        void IYardActions.SelectKind(StartKind kind)
+        {
+            Navigation.SelectKind(kind);
+            if (kind == StartKind.Deep && !Navigation.Draft.RiskAsked && _source != null && _voice != null)
+            {
+                // Risk satırı (Crow, on_deep_start_risk) derin seçilince bir kez; balon değişmez.
+                Navigation.SetRisk(_voice.Speak(ExpeditionScreens.DeepRiskTrigger, _source()));
+            }
+        }
+
+        void IYardActions.UseIncense(int queue)
+        {
+            if (!Intercepted(new YardAction { Kind = YardActionKind.Incense, Queue = queue }))
+            {
+                Act((c, ct) => c.UseIncenseAsync(queue, ct));
+            }
+        }
+
+        /// <summary>Test dikişi: eylem sahte sunucuya gider; kabul edilen başlatma formu boşaltır.</summary>
+        private bool Intercepted(YardAction action)
+        {
+            if (Intercept == null)
+            {
+                return false;
+            }
+
+            if (Model == null || !Model.Actions.Enabled)
+            {
+                return true;
+            }
+
+            if (Intercept(action) && action.Kind == YardActionKind.Start)
+            {
+                Navigation.ResetDraft();
+            }
+
+            MarkDirty();
+            return true;
+        }
+
+        void IYardActions.CloseReport(ReportModel report)
+        {
+            if (report.Fresh)
+            {
+                _source?.Invoke()?.Reports?.MarkSeen(report.Id);
+            }
+
+            Navigation.CloseReport();
+            MarkDirty();
+        }
+
+        void IYardActions.CollectOrdinary(int queue)
+        {
+            if (!Intercepted(new YardAction { Kind = YardActionKind.CollectOrdinary, Queue = queue }))
+            {
+                Act((c, ct) => c.CollectOrdinaryAsync(queue, ct));
+            }
+        }
+
+        void IYardActions.CollectDeep()
+        {
+            if (!Intercepted(new YardAction { Kind = YardActionKind.CollectDeep }))
+            {
+                Act((c, ct) => c.CollectDeepAsync(ct));
+            }
+        }
+
+        void IYardActions.DecideDeath(Guid hero, bool bury)
+        {
+            if (!Intercepted(new YardAction { Kind = YardActionKind.DeathDecision, Hero = hero, Bury = bury }))
+            {
+                Act((c, ct) => c.DecideDeathAsync(hero, bury, ct));
+            }
+        }
 
         void IYardActions.AcceptDoor(Guid doorHero) => Act((c, ct) => c.AcceptDoorAsync(doorHero, ct));
 
@@ -648,12 +828,13 @@ namespace ErlikBorcu.Client.Yard
             }
 
             var open = Navigation.OpenPlace;
-            // Giriş sürerken dikeyde de avlu görünür (karanlıkta); panel katmanın altında kalmaz.
-            var yardOnly = CurrentLayout == Layout.Portrait && (open == null || model.Intro != null);
+            // Giriş sürerken dikeyde de avlu görünür (karanlıkta); panel katmanın altında kalmaz. Dönüş raporu panelde açılır.
+            var report = model.Report != null && model.Intro == null;
+            var yardOnly = CurrentLayout == Layout.Portrait && !report && (open == null || model.Intro != null);
             yard.gameObject.SetActive(CurrentLayout == Layout.Landscape || yardOnly);
             _panel.gameObject.SetActive(!yardOnly);
-            _close.gameObject.SetActive(open != null);
-            _panelTitle.text = open != null ? YardMap.TitleOf(open.Value) : YardMap.TitleOf(YardTab.Yard);
+            _close.gameObject.SetActive(open != null && !report);
+            _panelTitle.text = report ? "Dönüş raporu" : open != null ? YardMap.TitleOf(open.Value) : YardMap.TitleOf(YardTab.Yard);
 
             ParkFaces();
             Ui.Clear(_panelBody);

@@ -230,7 +230,7 @@ namespace ErlikBorcu.Client.Tests.Screens
             var model = Build(Step("tutorial_expedition"), Flow());
             Assert.IsFalse(model.Actions.Enabled);
             Assert.AreEqual(YardModels.IntroClosed, model.Actions.Reason);
-            Assert.IsTrue(model.Well.Queues.All(q => !q.Start.Enabled && q.Start.Reason == YardModels.IntroClosed));
+            Assert.IsTrue(!model.Well.StartForm.Start.Enabled && model.Well.StartForm.Start.Reason == YardModels.IntroClosed);
             Assert.IsTrue(model.Intro.Action.Enabled);
         }
 

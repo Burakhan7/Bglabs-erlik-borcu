@@ -14,6 +14,7 @@ public sealed class ExpeditionService
     public const string StartDeepAction = "start_deep";
     public const string CollectAction = "collect";
     public const string DeathDecisionAction = "death_decision";
+    public const string IncenseAction = "use_incense";
 
     private readonly GameActionRunner _runner;
     private readonly ContentPack _pack;
@@ -46,6 +47,14 @@ public sealed class ExpeditionService
         CancellationToken ct) =>
         _runner.RunAsync(accountId, requestId, DeathDecisionAction, knownVersion,
             (state, now) => From(state.DecideDeath(_pack, heroId, decision, now)), ct);
+
+    /// <summary>Yol Tütsüsü (F3-05): kuyruktaki süren sıradan seferin 120 dakikasını (ya da kalanını) anında tamamlar.</summary>
+    public Task<ActionResult> UseIncenseAsync(Guid accountId, Guid requestId, long knownVersion, int queueIndex, CancellationToken ct) =>
+        _runner.RunAsync(accountId, requestId, IncenseAction, knownVersion, (state, now) =>
+        {
+            var outcome = state.UseIncense(_pack, queueIndex, now);
+            return new ActionOutcome(outcome.Error, Incense: outcome.Accepted ? outcome : null);
+        }, ct);
 
     private static ActionOutcome From(StartOutcome outcome) => new(outcome.Error, outcome.ConflictingHero);
 }

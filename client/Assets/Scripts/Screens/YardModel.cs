@@ -35,6 +35,12 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Hikâye anı kilidi (<see cref="StoryMomentLock"/>): açıkken hiçbir satış yüzeyi, rozet ya da bildirim yok.</summary>
         public bool StoryMoment { get; set; }
 
+        /// <summary>Dönüş raporu (F3-05): görülmemiş ya da Defter/Kuşam'dan açılan; yoksa null. Açıkken panel raporu gösterir.</summary>
+        public ReportModel Report { get; set; }
+
+        /// <summary>Son dönüşler (Defter ve Kuşam'da), yeniden eskiye.</summary>
+        public IReadOnlyList<ReportLink> Reports { get; set; }
+
         public IReadOnlyList<PlaceModel> Places { get; set; }
 
         public WellModel Well { get; set; }
@@ -138,6 +144,14 @@ namespace ErlikBorcu.Client.Screens
         public DeepSlotModel Deep { get; set; }
 
         public IReadOnlyList<DeathModel> PendingDeaths { get; set; }
+
+        /// <summary>Açık boss oturumu varsa satırı ve tütsünün kapalı gerekçesi; yoksa null.</summary>
+        public string Boss { get; set; }
+
+        public IncenseModel BossIncense { get; set; }
+
+        /// <summary>Başlatma formu (F3-05); durum yoksa null.</summary>
+        public StartFormModel StartForm { get; set; }
     }
 
     public sealed class QueueModel
@@ -155,12 +169,8 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Kalan süre (sunucu saatiyle) ya da "bitti".</summary>
         public string Remaining { get; set; }
 
-        public ButtonModel Start { get; set; }
-
-        /// <summary>Geliştirici başlatması için takım (boştaki kahramanlar, en çok dört) ve kat (üst bardaki kat).</summary>
-        public IReadOnlyList<Guid> StartTeam { get; set; }
-
-        public string StartLayer { get; set; }
+        /// <summary>Yol Tütsüsü (F3-05); eldeki yoksa ya da hikâye anındaysa null.</summary>
+        public IncenseModel Incense { get; set; }
 
         public ButtonModel Collect { get; set; }
     }
@@ -175,8 +185,8 @@ namespace ErlikBorcu.Client.Screens
 
         public ButtonModel Collect { get; set; }
 
-        /// <summary>Derin sefer başlatma ekranı henüz yok.</summary>
-        public string StartNote { get; set; }
+        /// <summary>Derin seferde tütsü kapalı: gerekçe (eldeki yoksa ya da hikâye anındaysa null).</summary>
+        public IncenseModel Incense { get; set; }
     }
 
     public sealed class DeathModel

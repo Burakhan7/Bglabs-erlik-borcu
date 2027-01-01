@@ -93,12 +93,14 @@ namespace ErlikBorcu.Client.Net
         private readonly IDelay _delay;
         private readonly object _gate = new object();
 
-        public GameClient(ApiClient api, GameCache cache, ServerClock clock, IDelay delay)
+        /// <param name="reports">Dönüş raporlarının cihazdaki yeri (F3-05); null ise raporlar yalnızca bellekte (testler).</param>
+        public GameClient(ApiClient api, GameCache cache, ServerClock clock, IDelay delay, ReportStore reports = null)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
             _cache = cache ?? throw new ArgumentNullException(nameof(cache));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _delay = delay ?? throw new ArgumentNullException(nameof(delay));
+            Reports = new ReturnReports(reports, () => Auth.AccountId);
             _api.Auth.SessionReset += message => Tell(message);
             _api.Auth.AccountLost += message => Tell(message);
         }
@@ -114,6 +116,9 @@ namespace ErlikBorcu.Client.Net
         public ServerClock Clock => _clock;
 
         public GameCache Cache => _cache;
+
+        /// <summary>Dönüş raporları (F3-05): toplama yanıtı gelince eklenir; ekran görülmemiş olanı gösterir.</summary>
+        public ReturnReports Reports { get; }
 
         /// <summary>Son bilinen oyun özeti (sunucudan ya da önbellekten); hiç yoksa null.</summary>
         public SyncResponse State { get; private set; }
@@ -185,6 +190,7 @@ namespace ErlikBorcu.Client.Net
             }
 
             _cache.Clear();
+            Reports.Reset();
             return await SyncAsync(heirName, cancellationToken);
         }
 
@@ -260,6 +266,10 @@ namespace ErlikBorcu.Client.Net
 
         public Task<ApiResponse<SyncResponse>> CollectOrdinaryAsync(int queue, CancellationToken ct) =>
             ActAsync("/expeditions/collect", new CollectRequest { Kind = Values.Ordinary, QueueIndex = queue }, ct);
+
+        /// <summary>Yol Tütsüsü (F3-05): kuyruktaki süren sıradan sefere eldeki bir tütsü. Satın alma yok.</summary>
+        public Task<ApiResponse<SyncResponse>> UseIncenseAsync(int queue, CancellationToken ct) =>
+            ActAsync("/expeditions/incense", new IncenseRequest { QueueIndex = queue }, ct);
 
         public Task<ApiResponse<SyncResponse>> CollectDeepAsync(CancellationToken ct) =>
             ActAsync("/expeditions/collect", new CollectRequest { Kind = Values.DeepKind }, ct);
@@ -430,10 +440,12 @@ namespace ErlikBorcu.Client.Net
 
         private void Finish(ApiResponse<SyncResponse> response)
         {
+            ReturnReport report = null;
             lock (_gate)
             {
                 if (response.Ok)
                 {
+                    report = response.Value?.Collected != null ? ReturnReport.From(State, response.Value, response.RequestId) : null;
                     State = response.Value;
                     StateJson = response.Json;
                     FromCache = false;
@@ -461,6 +473,11 @@ namespace ErlikBorcu.Client.Net
                 {
                     Tell("Önbellek yazılamadı: " + e.Message);
                 }
+            }
+
+            if (report != null)
+            {
+                Reports.Add(report);
             }
 
             if (response.Outcome == ApiOutcome.NetworkError)

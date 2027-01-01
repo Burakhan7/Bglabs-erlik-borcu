@@ -202,14 +202,21 @@ Authorization: Bearer <JWT>
 - **`bark_seed`** (F3-03): kuşağın o oyun günündeki replik yaprağı `H(gen, BARK, gün_no)`, 16 haneli onaltılık. İstemci
   Crow'un satırını bununla seçer (aşağıda, Replik motoru). Kök ve kuşak seed'i gitmez; yaprak Karalıktan türemez.
 - **`well_lamp`:** `active`, `permanent`, `until`, `offline_cap_minutes`.
-- **`queues[]`:** `index`, `budget_remaining_minutes`, `minutes_processed` ve `expedition`.
+- **`queues[]`:** `index`, `budget_remaining_minutes`, `minutes_processed`, `expedition`, `incense_minutes` ve
+  `incense_closed` (F3-05: bir Yol Tütsüsünün şimdi tamamlayacağı dakika ve kapalıysa gerekçesi, Core'un önizlemesi).
   - `expedition` boş olabilir. Alanları: `layer`, `team`, `duration_minutes`, `minutes_elapsed`, `finished`,
     `defeated`, `depth`, `kills`, `embers` ve `loot[]`.
   - `loot[]` öğeleri: `item`, `slot`, `rarity`, `affixes[]` (her biri `affix` ve `value`), `set`.
 - **`heroes[]`:** `id`, `name`, `class`, `status`, `trust`, `story` (gömülen ve eritilen listede yok).
-- **`inventory[]`:** `id` (opak), `item`, `slot`, `rarity`, `affixes[]`, `set`, `equipped_hero`, `heirloom`.
+- **`inventory[]`:** `id` (opak), `item`, `slot`, `rarity`, `affixes[]`, `set`, `equipped_hero`, `heirloom`, `trace`
+  (F3-05, eşya kartı: `kind` `ancestor`|`hero`, `ancestor` sözlük kimliği, `erlik_generation`, `hero`, `read`; izsiz
+  eşyada boş).
 - **`deep`:** süren derin sefer ya da boş: `layer`, `team`, `telling`, `duration_minutes`, `minutes_elapsed`,
-  `finished`, `ends_at`, `depth`, `kills`, `embers`, `loot[]`. Ölüm zarı dönüşe kadar görünmez.
+  `finished`, `ends_at`, `depth`, `kills`, `embers`, `loot[]`, `incense_closed` (`deep_expedition`). Ölüm zarı dönüşe
+  kadar görünmez.
+- **`incense`** (F3-05): `held` (eldeki Yol Tütsüsü) ve `minutes` (bir tütsünün süresi, 120). Satış bilgisi yok.
+  **`incense_used`** yalnızca `/expeditions/incense` yanıtında: `queue_index`, `minutes`, `status`
+  (`completed` | `partial`).
 - **`locks`:** `pending_death_decision`, `pending_deaths`, `locked_actions`.
 - **`collected`:** yalnızca `/expeditions/collect` yanıtında dolu (aşağıda).
 - **`floors[]`:** paketteki her kat: `layer`, `depth` (on binde; 10 000 = %100), `boss_gate_open`, `boss_defeated`.
@@ -252,7 +259,7 @@ Authorization: Bearer <JWT>
 
 ## Sefer uçları: /expeditions (server/)
 
-Dört uç, F2-03'teki kurallarla çalışır: JWT, `state_version`, hesap satırı kilidi (`SELECT … FOR UPDATE`). Her eylem
+Beş uç, F2-03'teki kurallarla çalışır: JWT, `state_version`, hesap satırı kilidi (`SELECT … FOR UPDATE`). Her eylem
 önce geçen süreyi işler (sync gibi), sonra kuralı uygular. Ganimet, kor, yaralanma ve ölüm zarı sunucuda, Core'dan
 gelir. Akış: `GameState` (Domain) → `ExpeditionService` (Application) → `ExpeditionEndpoints` (Api).
 
@@ -262,12 +269,13 @@ gelir. Akış: `GameState` (Domain) → `ExpeditionService` (Application) → `E
 | `POST /expeditions/deep/start` | `state_version`, `request_id`, `hero_ids[]` (1-4), `layer`, `telling` (`truth` \| `lie`) |
 | `POST /expeditions/collect` | `state_version`, `request_id`, `kind` (`ordinary` \| `deep`), sıradan için `queue_index` |
 | `POST /expeditions/death-decision` | `state_version`, `request_id`, `hero_id`, `decision` (`bury` \| `melt`) |
+| `POST /expeditions/incense` (F3-05) | `state_version`, `request_id`, `queue_index` |
 
 | Yanıt | Gövde |
 |---|---|
 | 200 | `/sync` ile aynı oyun özeti + yeni `state_version`; collect'te `collected` dolu |
 | 400 | `{ "error" }`: eksik ya da biçimsiz alan (`state_version_required`, `request_id_required`, `telling_must_be_truth_or_lie` …); ya da `{ "error", "state_version", "hero"? }`: kural için geçersiz değer (`invalid_duration`, `invalid_team`, `unknown_hero`, `unknown_layer`, `unknown_queue`) |
-| 409 | `{ "error", "state_version", "hero"? }`: kural reddi (`queue_busy`, `deep_slot_occupied`, `pending_death_decision`, `hero_on_deep_expedition`, `not_finished`, `not_fallen` …) ya da `stale_state_version` |
+| 409 | `{ "error", "state_version", "hero"? }`: kural reddi (`queue_busy`, `deep_slot_occupied`, `pending_death_decision`, `hero_on_deep_expedition`, `not_finished`, `not_fallen`, `budget_exhausted`, `no_incense`, `no_running_expedition` …) ya da `stale_state_version` |
 | 422 | `{ "error": "request_id_reused" }`: aynı `request_id` başka bir eylemde kullanıldı |
 
 - **Derin sefer** (Kurgu İncili): 2 saat, elle başlar, tek yuva, kuyruğa alınmaz, ×3 ganimet ve kor. Takımla gider
@@ -295,6 +303,15 @@ gelir. Akış: `GameState` (Domain) → `ExpeditionService` (Application) → `E
 - **Kor çarpanı:** `EmberGain.Multiplier` (Core): örs ısısı kat başına +%10 (yer tutucu; F4-09'da kazanılır,
   `generations.anvil_heat_layers`) ve Kat 3 reddinde Kat 6 seçimine kadar −%15. İkisi çarpılır. BalanceSim aynı
   fonksiyonu kullanır.
+- **Bütçe bitince başlatma reddedilir** (F3-05): kuyruğun bugünkü yol bütçesi (1.440 dk) bittiyse sıradan sefer
+  başlamaz, 409 `budget_exhausted`; gün dönümünde (01:00 UTC, 04:00 TR) yenilenir. Core kuyruğu bekletirdi; ret Domain'de,
+  Core'un `BudgetRemaining`'iyle (`GameState.StartOrdinary`).
+- **Yol Tütsüsü** (F3-05, `GameState.Incense.cs`): eldeki bir tütsü kuyruktaki süren sıradan seferin 120 dakikasını
+  anında tamamlar; kalan bütçe ya da seferin kalanı daha azsa yalnızca kalanı (`partial`). Tamamlanan süre günlük
+  bütçeden düşer. Kural Core'dadır (`ExpeditionQueue.UseIncense`). Kapalıysa tütsü harcanmaz: süren sefer yok
+  (409 `no_running_expedition`), bütçe bitti (409 `budget_exhausted`), eldeki yok (409 `no_incense`). Derin sefer ve boss
+  kuyrukta değildir; gerekçeleri `deep.incense_closed` ve `boss_session.incense_closed` (Core: `RoadIncense.ClosedReasonFor`).
+  Tütsü yalnızca elde olanla yanar; edinme yolu (F8) bu uçta yok.
 - **Para hikâyeye dokunmaz:** uçlar yalnızca oyun kaynaklarıyla çalışır; satın alma yolu yok.
 - Testler: `Infrastructure.Tests/Sync/ExpeditionActionsTests.cs` (Domain, sahte saat), `ExpeditionStoreTests`
   (PostgreSQL) ve `Api.Tests/Sync/ExpeditionApiTests.cs` (uçtan uca, PostgreSQL, sahte saat).
@@ -750,7 +767,7 @@ Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve be�
 
 | Sekme | Açtığı yer |
 |---|---|
-| **Sefer** (açılışta seçili) | Kuyu: kuyruklar, derin yuva, kalan süre, bekleyen ölüm kararı |
+| **Sefer** (açılışta seçili) | Kuyu: kuyruklar, derin yuva, kalan süre, bekleyen ölüm kararı, başlatma formu (F3-05) |
 | **Kuşam** | Konak: kadro (ad, sınıf, yaşıyor/yaralı); kahraman seçilince kuşamı |
 | **Örs** | Black Anvil (yer tutucu, F3-06) |
 | **Kuyu** | Avlunun kendisi: yedi yer buradan açılır. Ayna, Mezarlık ve Kapı yalnızca buradan. |
@@ -770,11 +787,11 @@ Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve be�
   Konak, Mezarlık, Kapı); aynanın dört yüzü `Mirror Faces` altında `MirrorFaceArt`. Sprite atanmamışsa Endesga 32
   renginde kutu görünür. F3-09'da sprite'lar aynı adlı nesnelerin **Sprite** alanına atanır; koddan görsel yolu yoktur.
 - **Çevrimdışı ve önbellek:** durum salt okunur görünür, eylem düğmeleri kapalıdır ve panelin başında nedeni yazar.
-- **Geçici:** Kuyu'daki **Sefer başlat** düğmesi 120 dakikalık geliştirici seferidir (boştaki en çok dört kahraman,
-  üst bardaki kat). Sefer ekranı F3-05'te. Üst bardaki Paid sayacı defterin Paid satır sayısıdır (F3-04); defter
-  ekranı F3-07'de.
-- **Crow'un balonu (F3-03):** `Screens/CrowVoice` avluya girişte (`on_hub_enter`, ilk durumda bir kez) ve seferden
-  dönüşte (`on_expedition_return`, her yeni toplama yanıtında bir kez) Core'un replik motoruna satır seçtirir. Satır
+- **Paid sayacı:** üst bardaki sayı defterin Paid satır sayısıdır (F3-04); defter ekranı F3-07'de. F3-02'nin 120
+  dakikalık geliştirici seferi F3-05'te kaldırıldı: sefer Sefer sekmesindeki formdan başlar.
+- **Crow'un balonu (F3-03):** `Screens/CrowVoice` avluya girişte (`on_hub_enter`, ilk durumda bir kez) Core'un replik
+  motoruna satır seçtirir. Seferden dönüşün satırı (`on_expedition_return`) F3-05'ten beri balonda değil, dönüş
+  raporunun başındadır (aşağıda, Sefer ekranları). Satır
   yoksa (hitap ya da `bark_seed` okunamadı, aday yok) balon hiç görünmez. Alçak tonda (`master_low_voice`) balon
   sönük ve küçük, metin aynı; bu görsel fark yer tutucudur (F3-09). Geçmiş `Net/BarkCache` ile cihazda
   (`cache/erlik-barks-<ortam>.json`) saklanır.
@@ -811,6 +828,42 @@ yatayda sağdadır.
   açılış, eritmeden sonrası, kilit, satış metni yok), `Tests/PlayMode/IntroHubTests` (iki düzende uçtan uca, geçiş,
   yön değişimi, kilit), `tools/ErlikBorcu.ClientNet.Tests/IntroScreenTests` (gerçek sunucuya, yeniden açılış dahil).
   Ekran görüntüleri `portrait-giris-*` ve `landscape-giris-*`.
+
+### Sefer ekranları (F3-05)
+
+Ekranlar durumu yalnızca istemci katmanından okur (`YardInput.From(GameClient)`), eylemleri onun üstünden gönderir.
+Kalan süre sunucu saatiyle hesaplanır (`ServerClock`); ekranda oyun kuralı yoktur, sunucu her eylemi yine denetler.
+Model `Screens/ExpeditionModels.cs`'te (`ExpeditionScreens`), çizim `Yard/YardPanel.cs`'te.
+
+- **Başlatma formu (Sefer sekmesi):** tür (sıradan · 24 saat ya da derin · 2 saat), takım (kadrodan, en çok 4;
+  seferde, boss savaşında ya da karar bekleyen kahraman seçilemez, nedeni satırında), kat (üst bardaki kata kadar),
+  süre ve günlük bütçeden kalan (gün dönümüne kalan süreyle). Sıradan sefer her zaman 1.440 dk gönderir (kanon,
+  F1-12: otomatik yenileme yok). Seçimler gezinme durumundadır (`YardNavigation.Draft`): düzen değişince korunur,
+  sefer başlayınca boşalır.
+- **Derin sefer:** seçilince risk satırı (düz metin ve Crow'un `on_deep_start_risk` satırı, bir kez sorulur) ve açık
+  onay: önce takıma gerçeği ya da yalanı söylemek seçilir, sonra "Onaylıyorum: derin sefere gönder".
+- **Başlatılamıyorsa** düğme kapalı ve nedeni düz metindir: bütçe bitti, ölüm kararı bekliyor (derin sefer; sunucunun
+  `locked_actions`'ı), takım boş, kuyruk ya da derin yuva dolu, onay yok, bağlantı.
+- **İlerleme:** üstteki şerit seferi gösterir: takım, boss kapısına kalan derinlik (seferde dalga yok; derinlik
+  10 000'de kapı açılır) ve kalan süre. Uygulama kapalıyken geçen süre açılıştaki `/sync`'ten gelir.
+- **Yol Tütsüsü:** yalnızca eldeki tütsü (`incense.held`) varsa ve hikâye anı kilidi kapalıysa görünür. Düğmenin
+  önündeki not sunucunun önizlemesidir: 120 dk'dan azsa "Yalnızca X dakika tamamlanır". Kapalıysa düğme kapalı ve
+  gerekçesi yazılı (süren sefer yok, bütçe bitti, derin sefer, boss savaşı). Satın alma ekranı, teklif ve rozet yok.
+- **Dönüş raporu:** toplama yanıtı gelince `Net/ReturnReports` raporu cihaza yazar (`cache/erlik-reports-<ortam>.json`,
+  son 10). Rapor panelde açılır: başta Crow'un "sen yokken" satırı (`on_expedition_return`, `[PH]`, asıl metin F3-11),
+  sonra sonuç, kor, ganimet kartları (ad, nadirlik, affix'ler, iz; birleştirme yok), yaralılar ve derin seferde ölüm
+  kararı (göm/erit). Crow'un satırı rapor ilk gösterildiğinde seçilir ve raporda kalır. Rapor açıkken avlunun balonu
+  susar. **Tamam** deyince görüldü sayılır; kapatılmadan uygulama kapanırsa bir sonraki açılışta yine gelir. Görülen
+  rapor Defter ve Kuşam'daki "Son dönüşler" listesinden yeniden açılır. Girişin öğretici seferi rapor değildir.
+- **Ölüm kararı:** raporda ve Kuyu'da göm/erit düğmeleri; karar verilmeden derin sefer formu "Ölüm kararı bekliyor"
+  der.
+- **Yer tutucular:** görseller (renkli kutular ve uGUI düğmeleri, F3-09), Crow'un satırları (`[PH]`, F3-11).
+- **Testler:** `Tests/EditMode/Screens/ExpeditionScreensTests` (form, süre ve bütçe sunucu saatiyle, tütsü metni ve
+  kapalı nedenleri, hikâye anında gizli tütsü, rapor bir kez ve yeniden açılışta, eşya kartı), `Tests/EditMode/Net/ReturnReportTests`
+  (rapor dosyası, kapanışta yeniden gelme), `Tests/PlayMode/ExpeditionHubTests` (iki düzende başlat → tütsü → sahte saat
+  → dönüş raporu, sahne yeniden açılınca rapor), `tools/ErlikBorcu.ClientNet.Tests/ExpeditionScreenTests` (gerçek
+  sunucuya: sıradan ve derin sefer, tütsü, bütçe bitince ret). Sunucu: `Api.Tests/Sync/IncenseApiTests`.
+  Ekran görüntüleri `*-sefer-formu`, `*-sefer-derin`, `*-sefer-tutsu`, `*-donus-raporu`.
 
 ## CI ve Unity lisansı
 

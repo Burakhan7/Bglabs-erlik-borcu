@@ -158,6 +158,12 @@ public sealed class PrivacyRuns : IAsyncLifetime
         await c.CallAsync("ordinary_start_busy", HttpMethod.Post, "/expeditions/ordinary/start", Ordinary(c, layer), 409);
         await c.CallAsync("ordinary_start_unknown_layer", HttpMethod.Post, "/expeditions/ordinary/start", Ordinary(c, "kat_9999"), 400);
         await c.CallAsync("collect_not_finished", HttpMethod.Post, "/expeditions/collect", Collect(c, "ordinary"), 409);
+        // Yol Tütsüsü (F3-05): satın alma yok, eldeki tütsü SQL ile verilir. 120 dakikalık seferi anında tamamlar; saat
+        // yine 120 dakika ilerler, böylece sonraki senaryolar tütsüsüz koşudakiyle aynı saatte oynar.
+        await ExecuteAsync(ConnectionString, $"UPDATE account_resources SET incense_balance = 1 WHERE account_id = '{accountId}'");
+        await c.CallAsync("incense_unknown_queue", HttpMethod.Post, "/expeditions/incense", Incense(c, 7), 400);
+        await c.CallAsync("incense", HttpMethod.Post, "/expeditions/incense", Incense(c), 200);
+        await c.CallAsync("incense_none", HttpMethod.Post, "/expeditions/incense", Incense(c), 409);
         api.Time.Advance(TimeSpan.FromMinutes(120));
         await c.CallAsync("collect_ordinary", HttpMethod.Post, "/expeditions/collect", Collect(c, "ordinary"), 200);
 
@@ -364,6 +370,8 @@ public sealed class PrivacyRuns : IAsyncLifetime
     {
         state_version = c.Version, request_id = Guid.NewGuid(), queue_index = 0, hero_ids = Heroes(c), layer, duration_minutes = minutes,
     };
+
+    private static object Incense(RunClient c, int queue = 0) => new { state_version = c.Version, request_id = Guid.NewGuid(), queue_index = queue };
 
     private static object Collect(RunClient c, string kind) => kind == "deep"
         ? new { state_version = c.Version, request_id = Guid.NewGuid(), kind }
