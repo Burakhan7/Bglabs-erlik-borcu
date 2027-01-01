@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace ErlikBorcu.Client.Yard
 {
     /// <summary>
-    /// Giriş katmanı (F3-04): avlunun üstünde, ayrı sahne değil. Avlu gece karanlığına gömülür (örtü); tek ışık örsün kızıllığı.
-    /// Altta (dikey) ya da sağda (yatay) metin kutusu: başlık, anlatı, yanında gösterilen şey, dokunma ipucu ya da sahnenin
+    /// Giriş katmanı (F3-04): avlunun üstünde, ayrı sahne değil. Avlu gece karanlığına gömülür (örtü); tek ışık örsün kızıllığı
+    /// (Black Anvil yerinin üstünde). Üstte (dikey) ya da sağda (yatay) metin kutusu: başlık, anlatı, yanında gösterilen şey, dokunma ipucu ya da sahnenin
     /// düğmesi. Ekrana dokunmak sayfayı ilerletir; sayfa ya da sahne değişince metin kısa bir geçişle belirir. Görseller yer
     /// tutucudur (F3-09 değiştirir): renkli kutular ve yazı.
     /// </summary>
@@ -51,7 +51,9 @@ namespace ErlikBorcu.Client.Yard
             _tapArea.onClick.AddListener(tap);
 
             _glow = Ui.Box("Anvil Glow", _root, Ember);
-            var glowLabel = Ui.Text("Label", _glow, "örs", 10, Palette.Bone, TextAnchor.MiddleCenter, FontStyle.Italic);
+            _glow.anchorMin = new Vector2(0.5f, 0.5f);
+            _glow.anchorMax = new Vector2(0.5f, 0.5f);
+            var glowLabel = Ui.Text("Label", _glow, YardMap.TitleOf(YardPlace.Anvil), 12, Palette.Bone, TextAnchor.MiddleCenter, FontStyle.Italic);
             Ui.Fill((RectTransform)glowLabel.transform);
 
             _box = Ui.Box("Text Box", _root, Palette.Slate);
@@ -95,21 +97,21 @@ namespace ErlikBorcu.Client.Yard
 
         public void Layout(YardHub.Layout layout, Vector2 reference)
         {
+            // Dikeyde kutu üstte: avlunun alt yarısı (örs, kuyu, defter, kapı) karanlıkta görünür kalır.
             if (layout == YardHub.Layout.Portrait)
             {
-                Ui.Place(_glow, reference, 146, 190, 68, 34);
-                Ui.Place(_box, reference, 12, 318, 336, 310);
+                Ui.Place(_box, reference, 12, 40, 336, 272);
             }
             else
             {
-                Ui.Place(_glow, reference, 116, 170, 68, 34);
                 Ui.Place(_box, reference, 300, 16, 328, 328);
             }
 
             _root.SetAsLastSibling();
         }
 
-        public void Draw(IntroModel model)
+        /// <param name="anvil">Black Anvil yeri: kızıllık tam onun üstüne oturur.</param>
+        public void Draw(IntroModel model, RectTransform anvil)
         {
             _root.gameObject.SetActive(model != null);
             if (model == null)
@@ -119,6 +121,7 @@ namespace ErlikBorcu.Client.Yard
             }
 
             _root.SetAsLastSibling();
+            Cover(anvil);
             _title.text = model.Title + "  ·  " + (model.Page + 1) + "/" + model.Pages;
             Show(_text, model.Text);
             Show(_card, model.Card);
@@ -139,6 +142,24 @@ namespace ErlikBorcu.Client.Yard
                 _key = model.Key;
                 _group.alpha = 0;
             }
+        }
+
+        /// <summary>Kızıllığı yerin dünya köşelerine oturtur (yer başka bir kutunun içinde, oransal çapalı).</summary>
+        private void Cover(RectTransform place)
+        {
+            if (place == null || !place.gameObject.activeInHierarchy)
+            {
+                _glow.gameObject.SetActive(false);
+                return;
+            }
+
+            _glow.gameObject.SetActive(true);
+            var corners = new Vector3[4];
+            place.GetWorldCorners(corners);
+            Vector2 min = _root.InverseTransformPoint(corners[0]);
+            Vector2 max = _root.InverseTransformPoint(corners[2]);
+            _glow.sizeDelta = max - min;
+            _glow.anchoredPosition = (min + max) / 2 - _root.rect.center;
         }
 
         /// <summary>Geçiş: metin kutusu kısa sürede belirir.</summary>

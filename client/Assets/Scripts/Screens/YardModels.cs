@@ -124,6 +124,13 @@ namespace ErlikBorcu.Client.Screens
                 Graveyard = Graveyard(state),
                 Door = Door(state, gate, navigation),
             };
+            if (model.Intro != null)
+            {
+                // Giriş katmanı açıkken Crow yalnızca sahneden konuşur; avlunun balonu katman kapanınca görünür.
+                model.Crow = null;
+                model.CrowLow = false;
+            }
+
             model.Places = YardMap.Places.Select(p => Place(p, model, state)).ToList();
             return model;
         }
