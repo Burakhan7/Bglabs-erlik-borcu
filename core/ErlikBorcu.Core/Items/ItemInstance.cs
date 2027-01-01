@@ -144,9 +144,24 @@ namespace ErlikBorcu.Core.Items
             Value = value;
         }
 
+        /// <summary>
+        /// Sunucunun sakladığı ya da gönderdiği (affix, değer) çiftini geri kurar (ör. boss oturumunun dondurulan kuşamı). Affix
+        /// üretmez, değer çekmez: değer daha önce Core'un çektiği değerdir. Aralık denetlenmez; içerik sürümü değişip affix'in
+        /// aralığı daraldıysa eski eşya kendi değeriyle kalır.
+        /// </summary>
+        public static RolledAffix Restore(Affix affix, Fixed value)
+        {
+            if (affix == null)
+            {
+                throw new ArgumentNullException(nameof(affix));
+            }
+
+            return new RolledAffix(affix, value);
+        }
+
         public Affix Affix { get; }
 
-        /// <summary>[Affix.ValueMin, Affix.ValueMax] kapalı aralığında.</summary>
+        /// <summary>Çekildiği içerik sürümündeki [Affix.ValueMin, Affix.ValueMax] kapalı aralığında.</summary>
         public Fixed Value { get; }
 
         public StatModifier ToModifier() => new StatModifier(Affix.Stat, Kind, Value);

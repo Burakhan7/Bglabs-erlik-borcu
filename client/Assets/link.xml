@@ -1,0 +1,7 @@
+<!--
+  IL2CPP kod ayıklaması (F3-01): sözleşme tipleri yalnızca Newtonsoft.Json'un yansımasıyla kurulur ve okunur; ayıklayıcı
+  bunları kullanılmıyor sanıp silmesin. Newtonsoft'un kendisini paketi (com.unity.nuget.newtonsoft-json) korur.
+-->
+<linker>
+  <assembly fullname="ErlikBorcu.Client.Net" preserve="all" />
+</linker>

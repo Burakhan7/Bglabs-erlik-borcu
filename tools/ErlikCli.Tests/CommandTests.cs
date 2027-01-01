@@ -68,8 +68,8 @@ public sealed class CommandTests : CliHarness
         Assert.Equal(0, await RunAsync(kol, "inventory", "melt", item));
         Assert.Contains("Kara Örs: melt", Output);
 
-        // Kapı: dönüşte kadro alt sınırından gelen kahraman birinin yerine alınır.
-        Assert.Equal(0, await RunAsync(kol, "door", "replace", "1", "hero_0003"));
+        // Kapı: dönüşte kadro alt sınırından gelen kahraman birinin yerine alınır (Sarya: başlangıçtaki şablon kahraman, F3-01).
+        Assert.Equal(0, await RunAsync(kol, "door", "replace", "1", "Sarya"));
         Assert.Contains("Kapı: accepted", Output);
         Assert.Contains("ayrılan", Output);
 

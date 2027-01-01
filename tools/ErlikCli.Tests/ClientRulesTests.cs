@@ -27,6 +27,22 @@ public sealed class ClientRulesTests
     }
 
     [Fact]
+    public void Cli_RebuildsTheFrozenTeamThroughCoresPublicApi_WithoutReflection()
+    {
+        // F3-01: dondurulan kuşamdaki affix'ler RolledAffix.Restore ile kurulur; Core'un iç kurucusuna yansımayla erişilmez.
+        var sources = Directory.GetFiles(Path.Combine(RepoRoot(), "tools", "ErlikCli"), "*.cs", SearchOption.TopDirectoryOnly);
+        Assert.NotEmpty(sources);
+        foreach (var file in sources)
+        {
+            var text = File.ReadAllText(file);
+            Assert.False(text.Contains("System.Reflection", StringComparison.Ordinal) || text.Contains("BindingFlags", StringComparison.Ordinal),
+                $"{Path.GetFileName(file)} yansıma kullanıyor.");
+        }
+
+        Assert.Contains("RolledAffix.Restore", File.ReadAllText(Path.Combine(RepoRoot(), "tools", "ErlikCli", "BossPlayer.cs")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CredentialsFolder_IsIgnoredByGit()
     {
         var ignore = File.ReadAllLines(Path.Combine(RepoRoot(), ".gitignore"));

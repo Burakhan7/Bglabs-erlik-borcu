@@ -121,6 +121,30 @@ public class LodgeTests
     }
 
     [Fact]
+    public void RosterName_StoryHeroKeepsItsName_TemplateRowTakesAPlaceholderFromItsClassPool()
+    {
+        // F3-01: başlangıç kadrosundaki şablon satırının adı boş kalmaz (önceden içerik kimliği "hero_0003" görünüyordu).
+        foreach (var hero in P.Heroes)
+        {
+            var name = TemplateHeroes.RosterName(P, hero);
+            Assert.False(string.IsNullOrWhiteSpace(name), hero.Id.Value);
+            Assert.NotEqual(hero.Id.Value, name);
+            if (hero.Name != null)
+            {
+                Assert.Equal(hero.Name, name);
+            }
+            else
+            {
+                Assert.Contains(name, TemplateHeroes.Pools[hero.Class].Names);
+            }
+
+            Assert.Equal(name, TemplateHeroes.RosterName(P, hero));
+        }
+
+        Assert.Equal("Sarya", TemplateHeroes.RosterName(P, P.Heroes.Single(h => h.Id.Value == "hero_0003")));
+    }
+
+    [Fact]
     public void KnownHero_IsStable()
     {
         // Havuz sırası kayıtlı oyunların parçasıdır: bu değer değişirse aynı günün kahramanı değişir.

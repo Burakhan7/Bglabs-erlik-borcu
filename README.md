@@ -28,6 +28,7 @@ söyler: istemci yalnızca niyet gönderir, sonucu sunucu hesaplar.
 │   ├── ErlikBorcu.ContentBuilder/  # CSV doğrulayıcı ve paketleyici (+ .Tests)
 │   ├── BalanceSim/                 # Denge simülatörü, konsol (+ BalanceSim.Tests)
 │   ├── ErlikCli/                   # Komut satırı test istemcisi, yalnızca HTTP (+ ErlikCli.Tests: Faz 2 kapısı)
+│   ├── ErlikBorcu.ClientNet.Tests/ # Unity istemcisinin ağ katmanı gerçek sunucuya karşı (sözleşme, oturum, akış)
 │   └── reference/                  # Core'un bağımsız Python referansları
 └── ops/                        # docker-compose ve işletim dosyaları
 ```
@@ -47,6 +48,9 @@ Infrastructure ◄── Api (yalnızca servis kaydı)
 - Her proje `Core`'u kullanabilir; `Core` hiçbir projeye ve Unity'ye bağlı değildir.
 - `tools/ErlikCli` yalnızca `Core`'a bağlıdır. Sunucuyla Unity istemcisi gibi yalnızca HTTP üzerinden konuşur. Bu kuralı
   `ErlikCli.Tests` denetler.
+- Unity istemcisinin ağ katmanı (`client/Assets/Scripts/Net`) yalnızca `Core`'a ve Newtonsoft.Json'a bağlıdır; Unity'ye
+  de bağlı değildir. Sunucu kodunu görmez, sözleşmeyi kendi modelleriyle tutar. Bu kuralları istemcinin EditMode testleri,
+  modellerin sunucunun gerçek yanıtlarıyla örtüşmesini `ErlikBorcu.ClientNet.Tests` denetler.
 
 ## Derleme ve test
 
@@ -587,6 +591,70 @@ yüklenemez ama telefona kurulabilir: `adb install BlackAnvil.apk`. Açılışta
 "ErlikBorcu.Core: OK" yazmalıdır.
 
 Unity testleri editörde Window > General > Test Runner'dan çalışır; CI'da `unity-test` işi koşar.
+
+### Sunucu bağlantısı ve önbellek (F3-01)
+
+İstemci sunucuyla yalnızca HTTP üzerinden konuşur. Sunucu karar verir, istemci niyet gönderir ve yanıtı gösterir. Oyun
+kuralı istemcide kopyalanmaz: Core yalnızca boss savaşını yerelde oynatmak ve gösterim için kullanılır.
+
+Katmanlar (alttan üste):
+
+| Katman | Dosya | İş |
+|---|---|---|
+| Sözleşme | `Scripts/Net/Contracts.cs`, `ErlikJson.cs` | İstek ve yanıt modelleri (snake_case). `PrivacyGuard`: adında kara/black/dark geçen alanı olan yanıt reddedilir. |
+| Taşıyıcı ve saat | `Net/Transport.cs`, `Online/UnityWebRequestTransport.cs` | `IHttpTransport` (Unity'de UnityWebRequest). `ServerClock`: sunucu saati + tekdüze süre; cihaz saati hiçbir hesapta yok. |
+| Oturum | `Net/AuthSession.cs`, `Online/SecretStores.cs` | Misafir hesap, 15 dk JWT, dönen yenileme jetonu. Aynı anda tek yenileme. |
+| HTTP istemcisi | `Net/ApiClient.cs` | 401'de bir kez yenile, bir kez tekrarla. Yanıt sınıflandırma. |
+| Oyun istemcisi | `Net/GameClient.cs`, `GameCache.cs`, `BossRunner.cs` | Eylemler (istek kimliği, yeniden deneme), 409 → sync, önbellek, boss. |
+| Unity | `Online/OnlineSession.cs`, `ServerEnvironment.cs`, `DebugPanel.cs` | Ortam seçimi, yığının kurulumu, Development build'de geliştirici paneli. |
+
+Ortamlar:
+
+- **Development:** yerel Docker, `http://127.0.0.1:8080`. Yalnızca editörde ve Development build'de görünür. Düz HTTP
+  de yalnızca orada açıktır (Player Settings › Allow downloads over HTTP: *Allowed in development builds*).
+- **Staging:** adresi repoda yoktur. Build sırasında `ERLIK_STAGING_URL` ortam değişkeninden (ya da
+  `-erlikStagingUrl` argümanından) `Assets/Resources/ErlikServer.json`'a yazılır ve build bitince silinir. Bu dosya
+  `.gitignore`'dadır; işi `Assets/Editor/ServerConfigBuildStep.cs` yapar. CI bunu `ERLIK_STAGING_URL` secret'ından
+  verir; secret yoksa build staging'siz çıkar. Adres yalnızca https olabilir. Editörde aynı ortam değişkeni okunur.
+
+Cihazda saklananlar:
+
+| Ne | Nerede |
+|---|---|
+| Hesap kimliği, kurulum sırrı, yenileme jetonu | Android: Keystore anahtarıyla AES-GCM, uygulamanın özel SharedPreferences'ı (`Plugins/Android/ErlikSecretStore.java`). Windows (oyuncu ve editör): DPAPI, `persistentDataPath/secure/`. Diğer editörler: yalnızca Development için `persistentDataPath/dev-secrets.json`. Başka yerde yalnızca bellek. |
+| Erişim jetonu | Yalnızca bellek |
+| Son oyun özeti ve `state_version` | `persistentDataPath/cache/erlik-cache-<ortam>.json` (`format_version` 1). Sır ve jeton içermez. Biçim, ortam ya da hesap tutmazsa silinir. |
+| Seçili ortam | PlayerPrefs `erlik.environment` (yalnızca Development build) |
+
+Davranış:
+
+- Açılışta önce önbellek gösterilir (salt okunur), sonra `/sync` yapılır.
+- Sunucuya ulaşılamazsa son durum salt okunur kalır ve eylemler kapanır.
+- Her eylem son `state_version` ve yeni bir `request_id` ile gider. Yanıt gelmezse aynı gövde aynı kimlikle 1 s ve
+  3 s arayla yeniden denenir; sunucu ikinci isteğe ilk yanıtı verir.
+- 409 `stale_state_version`'da önce `/sync` yapılır, sonra kullanıcıya söylenir. Eylem tekrarlanmaz.
+- Kalan süreler sunucunun döndüğü bitiş zamanından ve sunucu saatinden hesaplanır. Saat kaynağı yanıt gövdesindeki
+  `server_time`'dır; özeti olmayan yanıtlarda `Date` başlığı kullanılır.
+
+Yerel Docker'a karşı elle deneme:
+
+1. `docker compose -f ops/docker-compose.yml up --build` (yukarıda, Yerel ortamı çalıştır).
+2. Unity'de `client/`'ı aç ve herhangi bir sahneyi Play ile başlat. Sağ üstteki **Ağ** düğmesi geliştirici panelini açar.
+3. Ortam *development* olsun. **Hesap aç**: misafir hesap ve ilk sync. Kahramanlar, kor ve `state_version` görünür.
+4. **Sefer başlat (120 dk)**, sonra **Sync**. Kalan süre sunucu saatiyle iner. Sunucu saati ilerlemediği için sefer
+   gerçek zamanda biter; beklemeden denemek için süre dolmadan **Topla**: 409 `not_finished` gösterilir (istemci saati ileri alamaz).
+5. Play'i durdur ve yeniden başlat: önce önbellekteki durum ("önbellekten") görünür, eylemler kapalıdır. Sync'ten
+   sonra açılır.
+6. Docker'ı durdur (`docker compose -f ops/docker-compose.yml stop api`) ve **Sync**: çevrimdışı, son durum salt okunur,
+   eylem düğmeleri kapalı. Yeniden başlat ve **Sync**.
+7. **Boss oyna**: kat derinliği %100 değilse sunucu 409 `depth_not_full` döner. Kapı açıksa savaş yerelde oynanır ve sonucu sunucu verir.
+8. **Önbelleği temizle**, sonra Play'i yeniden başlat: önbellek yok, doğrudan sync.
+
+Testler: `Assets/Tests/EditMode/Net` sahte HTTP katmanıyla çalışır: tek uçuş yenileme; 401 → yenile → tekrar; yenileme
+reddi → oturum sıfırlanır; 409 → sync; ağ hatasında aynı istek kimliği; önbellek biçim sürümü; önbellekte sır yok;
+Karalık alanı reddi. `tools/ErlikBorcu.ClientNet.Tests` aynı kaynak dosyaları C# 9 ile derler ve süreç içi sunucuya
+karşı koşar (Category=Docker): modeller gerçek yanıtlarla alan alan örtüşüyor mu, aynı anda süresi dolan jetonlar tek
+yenileme mi yapıyor (aile iptal edilmiyor), misafirden boss sonucuna kadar akış.
 
 ## CI ve Unity lisansı
 

@@ -728,7 +728,7 @@ public sealed partial class GameState
         // Kadro kimlik sırasıyla doğar; depo da bu sırayla okur (GameStore), yanıt sırası her okumada aynı.
         foreach (var h in pack.Heroes.OrderBy(h => h.Id.Value, StringComparer.Ordinal))
         {
-            var hero = new Hero(Guid.NewGuid(), Account.Id, start.Generation.Id, h.Id.Value, h.Name ?? h.Id.Value, h.Class,
+            var hero = new Hero(Guid.NewGuid(), Account.Id, start.Generation.Id, h.Id.Value, TemplateHeroes.RosterName(pack, h), h.Class,
                 h.Kind == HeroKind.Story, now);
             Heroes.Add(hero);
             _added.Add(hero);

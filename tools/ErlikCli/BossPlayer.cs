@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json.Nodes;
 using ErlikBorcu.Core.Combat;
 using ErlikBorcu.Core.Content;
@@ -90,21 +89,11 @@ public static class BossPlayer
         }
 
         var affixes = item["affixes"]!.AsArray().Select(a => pack.TryGetAffix(new AffixId(GameView.Str(a, "affix")), out var affix)
-            ? Affix(affix, Fixed.FromRaw(a!["value"]!.GetValue<long>()))
+            ? RolledAffix.Restore(affix, Fixed.FromRaw(a!["value"]!.GetValue<long>()))
             : throw new CliException($"{GameView.Str(a, "affix")} içerik paketinde yok.")).ToList();
         var set = GameView.Str(item, "set") is { Length: > 0 } s ? new SetId(s) : (SetId?)null;
         return ItemInstance.Restore(new ItemInstanceId((ulong)index + 1), layer, baseItem,
             Enum.Parse<ItemSlot>(GameView.Str(item, "slot"), ignoreCase: true), Enum.Parse<Rarity>(GameView.Str(item, "rarity"), ignoreCase: true),
             affixes, null, set, false, 0);
     }
-
-    // Core'da RolledAffix'in kurucusu internal (yalnızca Core ve sunucu affix üretir/geri kurar) ve F2-09 Core'a dokunmaz.
-    // İstemci sunucunun gönderdiği (affix, değer) çiftini bu kurucuyla geri kurar; değerler sunucununkidir, istemci affix
-    // üretmez. Statlar yukarıda sunucununkilerle karşılaştırılır. Kalıcı çözüm Core'a public bir geri kurucu eklemektir
-    // (Unity istemcisi de buna ihtiyaç duyacak).
-    private static readonly ConstructorInfo AffixConstructor =
-        typeof(RolledAffix).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, new[] { typeof(Affix), typeof(Fixed) })
-        ?? throw new InvalidOperationException("Core'da RolledAffix(Affix, Fixed) kurucusu bulunamadı.");
-
-    private static RolledAffix Affix(Affix affix, Fixed value) => (RolledAffix)AffixConstructor.Invoke(new object[] { affix, value });
 }

@@ -53,7 +53,8 @@ forge-boss [--heir <ad>]
 
 Kahraman, eşya ya da kapıdaki kahraman üç yolla gösterilir:
 
-- listedeki sıra numarasıyla (1'den başlar),
+- listedeki sıra numarasıyla (1'den başlar; liste sunucunun verdiği sıradadır: envanter kazanılma sırası, kadro giriş
+  sırası. CLI kendisi sıralamaz),
 - kimliğin ilk 4 ya da daha fazla hanesiyle,
 - tam kimlikle.
 

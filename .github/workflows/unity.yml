@@ -137,6 +137,9 @@ jobs:
           androidExportType: androidPackage
           versioning: None
           buildMethod: ${{ matrix.buildMethod }}
+          # F3-01: staging adresi repoda yok; secret varsa build'e enjekte edilir (client/Assets/Editor/ServerConfigBuildStep.cs),
+          # yoksa build staging'siz çıkar. GitHub secret değerini günlükte maskeler; adım adresi günlüğe yazmaz.
+          customParameters: ${{ secrets.ERLIK_STAGING_URL != '' && format('-erlikStagingUrl {0}', secrets.ERLIK_STAGING_URL) || '' }}
       - name: APK yalnızca ARM64 ve IL2CPP mi
         if: matrix.targetPlatform == 'Android'
         run: |
