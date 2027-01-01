@@ -207,8 +207,8 @@ public sealed class InventoryApiTests : PostgresApiTest
 
         // Çıkarıp yeniden giymek ve setin ikinci kahramana geçmesi: yine bir kez (çıkarınca geri düşmez).
         Assert.Equal(new[] { "25|1" }, await QueryAsync(string.Format(karalik, player.AccountId)));
-        // Karalık yanıtta yine yalnızca kademe/hitap/ayna.
-        Assert.Equal(new[] { "address", "mirror", "tier" }, player.Last!["karalik"]!.AsObject().Select(p => p.Key).Order());
+        // Karalık yanıtta yine yalnızca hitap ve ayna.
+        Assert.Equal("er|own_face", Standing(player.Last!)); // 25: kademe sınırı (0-25 er).
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public sealed class InventoryApiTests : PostgresApiTest
             var text = body.ToJsonString();
             Assert.All(secrets, s => Assert.DoesNotContain(s, text, StringComparison.OrdinalIgnoreCase));
             Assert.All(Paths(body), p => Assert.DoesNotMatch("(?i)seed|kol|instance|reroll_count|blackening", p));
-            Assert.Equal(new[] { "address", "mirror", "tier" }, body["karalik"]!.AsObject().Select(p => p.Key).Order());
+            _ = Standing(body);
         }
 
         Assert.Equal(new[] { "anvil", "anvil.action", "anvil.embers_gained", "anvil.embers_spent", "anvil.item", "anvil.result",

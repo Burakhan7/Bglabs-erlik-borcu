@@ -36,7 +36,10 @@ public static class GameSummary
             day.Number,
             DateTimeOffset.FromUnixTimeSeconds(new GameDay(day.Number + 1).StartUtcSeconds),
             new GenerationView(generation.Number, generation.HeirName, generation.Embers, generation.DescentNumber, state.EmberMultiplier.Raw),
-            new KaralikView(Snake(tier), Snake(BlackeningTiers.AddressOf(tier)), Snake(BlackeningTiers.MirrorOf(tier))),
+            // Kanon kuralı 12: Karalıktan istemciye yalnızca Karga'nın hitabı ve aynadaki yüz gider (ikisi de kademenin adı).
+            // Sayı, kademenin sırası ve alan adında karalık geçmez (F2-07). Tek istisna final ekranı (F5-05, henüz yok).
+            Snake(BlackeningTiers.AddressOf(tier)),
+            Snake(BlackeningTiers.MirrorOf(tier)),
             new WellLampView(lamp, resources.WellLampPermanent, resources.WellLampPermanent ? null : resources.WellLampUntil,
                 ExpeditionQueue.OfflineCap(lamp)),
             state.Heroes.Where(h => !h.IsGone).Select(h => new HeroView(h.Id, h.Name, Snake(h.Class), Snake(h.Status), h.Trust, h.IsStory)).ToArray(),

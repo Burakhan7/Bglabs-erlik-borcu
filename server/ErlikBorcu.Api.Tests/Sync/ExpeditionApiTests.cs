@@ -193,8 +193,8 @@ public sealed class ExpeditionApiTests : PostgresApiTest
         Assert.Equal(1, t["heroes"]![0]!["trust"]!.GetValue<int>());
         Assert.Equal(0, l["heroes"]![0]!["trust"]!.GetValue<int>());
         // Teklif görünmez; Karalık yalnızca kademe/hitap/ayna (20 ve 22 aynı kademede).
-        Assert.Equal(t["karalik"]!.ToJsonString(), l["karalik"]!.ToJsonString());
-        Assert.DoesNotContain("22", l["karalik"]!.ToJsonString());
+        Assert.Equal(Standing(t), Standing(l));
+        Assert.DoesNotContain("22", Standing(l));
     }
 
     [Fact]
@@ -350,10 +350,10 @@ public sealed class ExpeditionApiTests : PostgresApiTest
         foreach (var body in responses)
         {
             AssertNoSecrets(body, secrets, instanceIds);
-            Assert.Equal(new[] { "address", "mirror", "tier" }, body["karalik"]!.AsObject().Select(p => p.Key).Order());
+            _ = Standing(body);
         }
 
-        Assert.Equal("master", responses[^1]["karalik"]!["tier"]!.GetValue<string>());
+        Assert.Equal("master|fathers_lines", Standing(responses[^1]));
         Assert.Equal(ExpectedCollectPaths, Paths(responses[^1]).Where(p => p.StartsWith("collected", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
     }
 

@@ -15,6 +15,9 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
 builder.Services.AddAuthRateLimits(builder.Configuration);
+// Development dışında işlenmeyen istisna ayrıntısız bir ProblemDetails (500) olur: ileti, yığın ve iç değerler
+// yanıta gitmez, yalnızca günlüğe yazılır (F2-07). Development'ta ASP.NET Core'un geliştirici sayfası açıktır.
+builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
 
 // Staging'de API yalnızca Caddy'nin arkasından erişilir (host'a port açılmaz); gerçek istemci IP'si X-Forwarded-For'dadır.
@@ -45,6 +48,11 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
 if (behindProxy)
 {
     app.UseForwardedHeaders();
+}
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler();
 }
 
 app.UseRateLimiter();

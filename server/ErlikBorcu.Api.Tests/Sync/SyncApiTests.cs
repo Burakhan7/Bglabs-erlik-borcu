@@ -46,9 +46,7 @@ public sealed class SyncApiTests : PostgresApiTest
 
         Assert.Equal(1, body["state_version"]!.GetValue<long>());
         Assert.Equal(1, body["generation"]!["number"]!.GetValue<int>());
-        Assert.Equal("er", body["karalik"]!["tier"]!.GetValue<string>());
-        Assert.Equal("er", body["karalik"]!["address"]!.GetValue<string>());
-        Assert.Equal("own_face", body["karalik"]!["mirror"]!.GetValue<string>());
+        Assert.Equal("er|own_face", Standing(body));
         Assert.Equal(720, body["well_lamp"]!["offline_cap_minutes"]!.GetValue<int>());
         var queue = Assert.Single(body["queues"]!.AsArray());
         Assert.Equal(1440, queue!["budget_remaining_minutes"]!.GetValue<long>());
@@ -236,8 +234,7 @@ public sealed class SyncApiTests : PostgresApiTest
         var body = await player.SyncAsync(version);
         var text = body.ToJsonString();
 
-        Assert.Equal(new[] { "address", "mirror", "tier" }, body["karalik"]!.AsObject().Select(p => p.Key).Order());
-        Assert.Equal("master", body["karalik"]!["tier"]!.GetValue<string>());
+        Assert.Equal("master|fathers_lines", Standing(body));
         Assert.Equal(ExpectedPaths, Paths(body).Order(StringComparer.Ordinal));
         Assert.DoesNotContain("67", Numbers(body));
 
@@ -253,12 +250,11 @@ public sealed class SyncApiTests : PostgresApiTest
     /// <summary>Yanıttaki bütün alan yolları (dizi öğeleri []). Yeni alan eklenince bu liste bilerek güncellenir.</summary>
     private static readonly string[] ExpectedPaths = new[]
     {
-        "anvil", "boss_result", "boss_session", "collected", "content_version", "deep", "floors", "floors[]", "floors[].boss_defeated",
+        "anvil", "boss_result", "boss_session", "collected", "content_version", "crow_address", "deep", "floors", "floors[]", "floors[].boss_defeated",
         "floors[].boss_gate_open", "floors[].depth", "floors[].layer", "game_day", "generation", "generation.descent", "generation.ember_multiplier",
         "generation.embers", "generation.heir_name", "generation.number",
         "heroes", "heroes[]", "heroes[].class", "heroes[].id", "heroes[].name", "heroes[].status", "heroes[].story", "heroes[].trust", "inventory",
-        "karalik", "karalik.address", "karalik.mirror", "karalik.tier",
-        "locks", "locks.locked_actions", "locks.pending_death_decision", "locks.pending_deaths",
+        "locks", "locks.locked_actions", "mirror_face", "locks.pending_death_decision", "locks.pending_deaths",
         "next_day_starts_at", "queues", "queues[]", "queues[].budget_remaining_minutes", "queues[].expedition",
         "queues[].expedition.defeated", "queues[].expedition.depth", "queues[].expedition.duration_minutes", "queues[].expedition.embers",
         "queues[].expedition.finished", "queues[].expedition.kills", "queues[].expedition.layer", "queues[].expedition.loot",
@@ -272,8 +268,9 @@ public sealed class SyncApiTests : PostgresApiTest
 
     /// <summary>Karalık alanlarındaki ve kök düzeydeki sayılar (dakika, kor gibi oyun sayıları hariç).</summary>
     private static IEnumerable<string> Numbers(JsonObject body) =>
-        new[] { body["karalik"], body["generation"], body["locks"], body["well_lamp"] }
-            .SelectMany(n => n!.AsObject().Select(p => p.Value?.ToJsonString() ?? ""));
+        new[] { body["generation"], body["locks"], body["well_lamp"] }
+            .SelectMany(n => n!.AsObject().Select(p => p.Value?.ToJsonString() ?? ""))
+            .Concat(new[] { body["crow_address"]!.ToJsonString(), body["mirror_face"]!.ToJsonString() });
 
     private static JsonNode Queue(JsonObject body) => body["queues"]!.AsArray().Single()!;
 
