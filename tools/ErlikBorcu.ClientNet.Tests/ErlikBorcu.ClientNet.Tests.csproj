@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unity istemcisinin ağ katmanı (client/Assets/Scripts/Net, F3-01) gerçek sunucuya karşı: süreç içi API, gerçek PostgreSQL,
+    sahte saat. Kaynaklar Unity'deki dosyaların kendisidir (kopya değil) ve Unity'nin dil sürümüyle (C# 9) derlenir; Unity'siz
+    katman Unity lisansı olmadan da burada derlenip sınanır. Sözleşme testleri istemci modellerinin sunucunun gerçek
+    yanıtlarıyla alan alan örtüştüğünü denetler. Ortak test düzeni (TestApi, PostgresApiTest) ErlikBorcu.Api.Tests'ten gelir.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\client\Assets\Scripts\Net\**\*.cs" Link="ClientNet\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Unity'deki com.unity.nuget.newtonsoft-json 3.2.2 = Newtonsoft.Json 13.0.2; sunucu tarafı (Hangfire) 13.0.3 getirir, aynı API. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.34" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="8.10.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\core\ErlikBorcu.Core\ErlikBorcu.Core.csproj" />
+    <ProjectReference Include="..\..\server\ErlikBorcu.Api\ErlikBorcu.Api.csproj" />
+    <ProjectReference Include="..\..\server\ErlikBorcu.Api.Tests\ErlikBorcu.Api.Tests.csproj" />
+  </ItemGroup>
+
+</Project>

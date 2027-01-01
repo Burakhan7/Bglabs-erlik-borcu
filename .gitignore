@@ -29,6 +29,9 @@ client/**/[Uu]ser[Ss]ettings/
 client/**/[Mm]emoryCaptures/
 client/**/[Rr]ecordings/
 client/**/Assets/Plugins/Editor/JetBrains*
+# F3-01: staging adresi yalnızca derleme sırasında yazılır (ServerConfigBuildStep), repoya girmez.
+client/Assets/Resources/ErlikServer.json
+client/Assets/Resources/ErlikServer.json.meta
 client/**/*.csproj
 client/**/*.sln
 client/**/*.unityproj

@@ -1,0 +1,576 @@
+using System;
+using System.Collections.Generic;
+
+// Sunucu sözleşmesi (F2-01…F2-08 PR'larında yazılı; sunucuda server/ErlikBorcu.Application/Sync/SyncContracts.cs ve
+// server/ErlikBorcu.Api/Auth/AuthEndpoints.cs). JSON snake_case: özellik adları ErlikJson'daki adlandırma kuralıyla çevrilir.
+// Sözleşme testi (tools/ErlikBorcu.ClientNet.Tests) gerçek sunucunun yanıtlarını bu tiplere okur ve geri yazar: sunucuda olup
+// burada olmayan ya da burada olup sunucuda olmayan alan testi kırar. Karalık için yalnızca crow_address ve mirror_face vardır;
+// sayı hiçbir tipte yoktur (F2-07). Durum değerleri (status, slot, rarity…) düz metindir; bilinen değerler Values'ta.
+namespace ErlikBorcu.Client.Net.Contracts
+{
+    // ---------- Kimlik (/auth) ----------
+
+    public sealed class GuestRequest
+    {
+        public string InstallSecret { get; set; }
+    }
+
+    public sealed class LoginRequest
+    {
+        public string AccountId { get; set; }
+
+        public string InstallSecret { get; set; }
+    }
+
+    public sealed class RefreshRequest
+    {
+        public string RefreshToken { get; set; }
+    }
+
+    /// <summary>/auth/guest (201), /auth/login ve /auth/refresh (200). Erişim jetonu 15 dakika, yenileme jetonu günlerce geçerli.</summary>
+    public sealed class TokenResponse
+    {
+        public Guid AccountId { get; set; }
+
+        public string AccessToken { get; set; }
+
+        public DateTimeOffset AccessTokenExpiresAt { get; set; }
+
+        public string RefreshToken { get; set; }
+
+        public DateTimeOffset RefreshTokenExpiresAt { get; set; }
+
+        public string TokenType { get; set; }
+    }
+
+    /// <summary>
+    /// Hata gövdesi. Kimlik uçlarında yalnızca <c>error</c>; oyun uçlarında ayrıca güncel <c>state_version</c> (reddedilen eylem hiçbir
+    /// şey yazmaz) ve çakışan kahraman.
+    /// </summary>
+    public sealed class ErrorResponse
+    {
+        public string Error { get; set; }
+
+        public long? StateVersion { get; set; }
+
+        public Guid? Hero { get; set; }
+    }
+
+    // ---------- Oyun eylemleri ----------
+
+    /// <summary>/sync: istemcinin bildiği son sürüm; oyun açılmadıysa mirasçının adı. Zaman değeri gönderilmez.</summary>
+    public sealed class SyncRequest
+    {
+        public long StateVersion { get; set; }
+
+        public string HeirName { get; set; }
+    }
+
+    /// <summary>
+    /// Bütün oyun eylemlerinin ortak alanları: istemcinin gördüğü son sürüm ve istek kimliği. Kimlik niyet başına bir kez üretilir;
+    /// ağ hatasında aynı gövde aynı kimlikle yeniden gider, sunucu ikinci isteğe ilk yanıtı verir (F2-04).
+    /// </summary>
+    public abstract class ActionRequest
+    {
+        public long StateVersion { get; set; }
+
+        public Guid RequestId { get; set; }
+    }
+
+    public sealed class OrdinaryStartRequest : ActionRequest
+    {
+        public int QueueIndex { get; set; }
+
+        public List<Guid> HeroIds { get; set; }
+
+        public string Layer { get; set; }
+
+        public int DurationMinutes { get; set; }
+    }
+
+    /// <summary>Derin sefer; <c>telling</c> risk ekranındaki seçim: "truth" ya da "lie".</summary>
+    public sealed class DeepStartRequest : ActionRequest
+    {
+        public List<Guid> HeroIds { get; set; }
+
+        public string Layer { get; set; }
+
+        public string Telling { get; set; }
+    }
+
+    /// <summary>Dönüşü topla: "ordinary" (kuyrukla) ya da "deep".</summary>
+    public sealed class CollectRequest : ActionRequest
+    {
+        public string Kind { get; set; }
+
+        public int? QueueIndex { get; set; }
+    }
+
+    /// <summary>Ölüm kararı: "bury" ya da "melt".</summary>
+    public sealed class DeathDecisionRequest : ActionRequest
+    {
+        public Guid HeroId { get; set; }
+
+        public string Decision { get; set; }
+    }
+
+    /// <summary>Kuşan; yuva "weapon", "armor" ya da "ring".</summary>
+    public sealed class EquipRequest : ActionRequest
+    {
+        public Guid ItemId { get; set; }
+
+        public Guid HeroId { get; set; }
+
+        public string Slot { get; set; }
+    }
+
+    /// <summary>Çıkar, erit, reroll: tek eşya (opak kimlik).</summary>
+    public sealed class ItemRequest : ActionRequest
+    {
+        public Guid ItemId { get; set; }
+    }
+
+    public sealed class BossStartRequest : ActionRequest
+    {
+        public List<Guid> HeroIds { get; set; }
+
+        public string Layer { get; set; }
+    }
+
+    /// <summary>Girdi kaydı (satır başına <c>kahraman eylem hedef</c>), istemcinin sonucu ("victory"/"defeat") ve sonuç hash'i.</summary>
+    public sealed class BossSubmitRequest : ActionRequest
+    {
+        public Guid SessionId { get; set; }
+
+        public List<string> Log { get; set; }
+
+        public string Outcome { get; set; }
+
+        public string Hash { get; set; }
+    }
+
+    public sealed class BossAbandonRequest : ActionRequest
+    {
+        public Guid SessionId { get; set; }
+    }
+
+    public sealed class DoorRequest : ActionRequest
+    {
+        public Guid DoorHeroId { get; set; }
+    }
+
+    public sealed class DoorReplaceRequest : ActionRequest
+    {
+        public Guid DoorHeroId { get; set; }
+
+        public Guid HeroId { get; set; }
+    }
+
+    // ---------- Oyun özeti (/sync ve her başarılı eylem yanıtı) ----------
+
+    /// <summary>
+    /// Oyun özeti. Sunucu karar verir; istemci bunu gösterir. Karalıktan yalnızca <c>crow_address</c> (Karga'nın hitabı) ve
+    /// <c>mirror_face</c> (aynadaki yüz) gelir; ikisi de kademenin adıdır, sayı gelmez.
+    /// </summary>
+    public sealed class SyncResponse
+    {
+        public long StateVersion { get; set; }
+
+        public DateTimeOffset ServerTime { get; set; }
+
+        public string ContentVersion { get; set; }
+
+        public long GameDay { get; set; }
+
+        public DateTimeOffset NextDayStartsAt { get; set; }
+
+        public GenerationView Generation { get; set; }
+
+        public string CrowAddress { get; set; }
+
+        public string MirrorFace { get; set; }
+
+        public WellLampView WellLamp { get; set; }
+
+        public List<HeroView> Heroes { get; set; }
+
+        /// <summary>Sunucunun sırasıyla (kazanılma anı, sonra kimlik; F3-01). İstemci yeniden sıralamaz.</summary>
+        public List<ItemView> Inventory { get; set; }
+
+        public List<QueueView> Queues { get; set; }
+
+        public DeepView Deep { get; set; }
+
+        public LocksView Locks { get; set; }
+
+        /// <summary>Yalnızca toplama yanıtında.</summary>
+        public CollectedView Collected { get; set; }
+
+        /// <summary>Yalnızca erit ve reroll yanıtında.</summary>
+        public AnvilView Anvil { get; set; }
+
+        public List<FloorView> Floors { get; set; }
+
+        public BossSessionView BossSession { get; set; }
+
+        /// <summary>Yalnızca boss submit ve abandon yanıtında.</summary>
+        public BossResultView BossResult { get; set; }
+
+        public LodgeView Lodge { get; set; }
+
+        /// <summary>Yalnızca kapı eylemi yanıtında.</summary>
+        public DoorResultView DoorResult { get; set; }
+    }
+
+    public sealed class LodgeView
+    {
+        public int Roster { get; set; }
+
+        public int BaseRoster { get; set; }
+
+        public int Slots { get; set; }
+
+        public List<DoorHeroView> Door { get; set; }
+    }
+
+    public sealed class DoorHeroView
+    {
+        public Guid Id { get; set; }
+
+        public string Kind { get; set; }
+
+        public string Name { get; set; }
+
+        public string Class { get; set; }
+
+        public string Profession { get; set; }
+
+        public string Wish { get; set; }
+
+        public string Origin { get; set; }
+
+        public DateTimeOffset ArrivedAt { get; set; }
+    }
+
+    public sealed class DoorResultView
+    {
+        public Guid DoorHero { get; set; }
+
+        public string Status { get; set; }
+
+        public Guid? Hero { get; set; }
+
+        public Guid? Departed { get; set; }
+    }
+
+    /// <summary><c>ember_multiplier</c>: ham Fixed (1.0 = 1_000_000).</summary>
+    public sealed class GenerationView
+    {
+        public int Number { get; set; }
+
+        public string HeirName { get; set; }
+
+        public long Embers { get; set; }
+
+        public int Descent { get; set; }
+
+        public long EmberMultiplier { get; set; }
+    }
+
+    public sealed class WellLampView
+    {
+        public bool Active { get; set; }
+
+        public bool Permanent { get; set; }
+
+        public DateTimeOffset? Until { get; set; }
+
+        public int OfflineCapMinutes { get; set; }
+    }
+
+    /// <summary>Durum: alive, wounded ya da fallen (karar bekliyor).</summary>
+    public sealed class HeroView
+    {
+        public Guid Id { get; set; }
+
+        public string Name { get; set; }
+
+        public string Class { get; set; }
+
+        public string Status { get; set; }
+
+        public int Trust { get; set; }
+
+        public bool Story { get; set; }
+    }
+
+    public sealed class ItemView
+    {
+        public Guid Id { get; set; }
+
+        public string Item { get; set; }
+
+        public string Slot { get; set; }
+
+        public string Rarity { get; set; }
+
+        public List<AffixView> Affixes { get; set; }
+
+        public string Set { get; set; }
+
+        public Guid? EquippedHero { get; set; }
+
+        public bool Heirloom { get; set; }
+    }
+
+    public sealed class QueueView
+    {
+        public int Index { get; set; }
+
+        public long BudgetRemainingMinutes { get; set; }
+
+        public long MinutesProcessed { get; set; }
+
+        public ExpeditionView Expedition { get; set; }
+    }
+
+    public sealed class ExpeditionView
+    {
+        public string Layer { get; set; }
+
+        public List<Guid> Team { get; set; }
+
+        public int DurationMinutes { get; set; }
+
+        public int MinutesElapsed { get; set; }
+
+        public bool Finished { get; set; }
+
+        public bool Defeated { get; set; }
+
+        public int Depth { get; set; }
+
+        public long Kills { get; set; }
+
+        public long Embers { get; set; }
+
+        public List<LootView> Loot { get; set; }
+    }
+
+    public sealed class DeepView
+    {
+        public string Layer { get; set; }
+
+        public List<Guid> Team { get; set; }
+
+        public string Telling { get; set; }
+
+        public int DurationMinutes { get; set; }
+
+        public int MinutesElapsed { get; set; }
+
+        public bool Finished { get; set; }
+
+        /// <summary>Sunucu saatine göre bitiş; kalan süre ServerClock ile hesaplanır, cihaz saatiyle değil.</summary>
+        public DateTimeOffset EndsAt { get; set; }
+
+        public int Depth { get; set; }
+
+        public long Kills { get; set; }
+
+        public long Embers { get; set; }
+
+        public List<LootView> Loot { get; set; }
+    }
+
+    public sealed class LootView
+    {
+        public string Item { get; set; }
+
+        public string Slot { get; set; }
+
+        public string Rarity { get; set; }
+
+        public List<AffixView> Affixes { get; set; }
+
+        public string Set { get; set; }
+    }
+
+    /// <summary>Değer ham Fixed (1.0 = 1_000_000), Core ile aynı.</summary>
+    public sealed class AffixView
+    {
+        public string Affix { get; set; }
+
+        public long Value { get; set; }
+    }
+
+    public sealed class LocksView
+    {
+        public bool PendingDeathDecision { get; set; }
+
+        public List<Guid> PendingDeaths { get; set; }
+
+        public List<string> LockedActions { get; set; }
+    }
+
+    public sealed class CollectedView
+    {
+        public string Kind { get; set; }
+
+        public int? QueueIndex { get; set; }
+
+        public bool Defeated { get; set; }
+
+        public long Embers { get; set; }
+
+        public List<ItemView> Items { get; set; }
+
+        public List<HeroReturnView> Returned { get; set; }
+
+        public Guid? Fallen { get; set; }
+    }
+
+    public sealed class HeroReturnView
+    {
+        public Guid Hero { get; set; }
+
+        public string Status { get; set; }
+    }
+
+    public sealed class AnvilView
+    {
+        public string Action { get; set; }
+
+        public Guid Item { get; set; }
+
+        public long EmbersGained { get; set; }
+
+        public long EmbersSpent { get; set; }
+
+        public ItemView Result { get; set; }
+    }
+
+    /// <summary>Derinlik onbinde bir (10000 = %100).</summary>
+    public sealed class FloorView
+    {
+        public string Layer { get; set; }
+
+        public int Depth { get; set; }
+
+        public bool BossGateOpen { get; set; }
+
+        public bool BossDefeated { get; set; }
+    }
+
+    /// <summary>
+    /// Açık boss oturumu. <c>boss_seed</c> savaşın yaprağıdır (16 haneli onaltılık); istemciye giden tek seed budur. Takım oturum
+    /// açılırken dondurulan haldir; savaş yalnızca bununla doğrulanır.
+    /// </summary>
+    public sealed class BossSessionView
+    {
+        public Guid Id { get; set; }
+
+        public string Layer { get; set; }
+
+        public string Boss { get; set; }
+
+        public string BossName { get; set; }
+
+        public string BossSeed { get; set; }
+
+        public long Difficulty { get; set; }
+
+        public long BossMaxHp { get; set; }
+
+        public DateTimeOffset OpenedAt { get; set; }
+
+        public DateTimeOffset ExpiresAt { get; set; }
+
+        public List<CombatantView> Team { get; set; }
+    }
+
+    /// <summary>Dondurulan takımın üyesi; <c>combat_id</c> girdi kaydında kahramanın adıdır. Statlar ham Fixed, can tamsayı.</summary>
+    public sealed class CombatantView
+    {
+        public Guid Hero { get; set; }
+
+        public string CombatId { get; set; }
+
+        public string Class { get; set; }
+
+        public bool Injured { get; set; }
+
+        public int Trust { get; set; }
+
+        public long MaxHp { get; set; }
+
+        public long Damage { get; set; }
+
+        public long Toughness { get; set; }
+
+        public long Speed { get; set; }
+
+        public List<CombatItemView> Equipment { get; set; }
+    }
+
+    public sealed class CombatItemView
+    {
+        public Guid? Id { get; set; }
+
+        public string Item { get; set; }
+
+        public string Slot { get; set; }
+
+        public string Rarity { get; set; }
+
+        public List<AffixView> Affixes { get; set; }
+
+        public string Set { get; set; }
+    }
+
+    /// <summary>
+    /// Kapanan oturumun sonucu. <c>status</c>: won, lost, rejected (kayıt geçersiz ya da sonuç/hash tutmadı; ödül yok), abandoned.
+    /// Rette <c>error</c> ve <c>error_index</c>; <c>hash</c> yalnızca doğrulanmış sonuçta.
+    /// </summary>
+    public sealed class BossResultView
+    {
+        public Guid Session { get; set; }
+
+        public string Status { get; set; }
+
+        public string Error { get; set; }
+
+        public int? ErrorIndex { get; set; }
+
+        public string Hash { get; set; }
+
+        public long Embers { get; set; }
+
+        public List<ItemView> Items { get; set; }
+
+        public List<HeroReturnView> Returned { get; set; }
+
+        public bool FloorCleared { get; set; }
+    }
+
+    /// <summary>Sözleşmedeki bilinen değerler.</summary>
+    public static class Values
+    {
+        public const string Ordinary = "ordinary";
+        public const string DeepKind = "deep";
+        public const string Truth = "truth";
+        public const string Lie = "lie";
+        public const string Bury = "bury";
+        public const string Melt = "melt";
+        public const string Victory = "victory";
+        public const string Defeat = "defeat";
+        public const string Won = "won";
+        public const string Lost = "lost";
+        public const string Rejected = "rejected";
+        public const string Abandoned = "abandoned";
+        public const string Alive = "alive";
+        public const string Wounded = "wounded";
+        public const string Fallen = "fallen";
+        public const string StaleStateVersion = "stale_state_version";
+    }
+}

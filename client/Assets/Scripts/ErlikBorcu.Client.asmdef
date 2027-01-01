@@ -1,8 +1,8 @@
 {
     "name": "ErlikBorcu.Client",
     "rootNamespace": "ErlikBorcu.Client",
-    "references": [],
+    "references": ["ErlikBorcu.Client.Net"],
     "overrideReferences": true,
-    "precompiledReferences": ["ErlikBorcu.Core.dll"],
+    "precompiledReferences": ["ErlikBorcu.Core.dll", "Newtonsoft.Json.dll"],
     "autoReferenced": true
 }

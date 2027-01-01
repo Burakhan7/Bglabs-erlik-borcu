@@ -37,6 +37,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ErlikCli", "tools\ErlikCli\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ErlikCli.Tests", "tools\ErlikCli.Tests\ErlikCli.Tests.csproj", "{90C04FD1-A72E-4314-B300-2641760F8023}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ErlikBorcu.ClientNet.Tests", "tools\ErlikBorcu.ClientNet.Tests\ErlikBorcu.ClientNet.Tests.csproj", "{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -215,6 +217,18 @@ Global
 		{90C04FD1-A72E-4314-B300-2641760F8023}.Release|x64.Build.0 = Release|Any CPU
 		{90C04FD1-A72E-4314-B300-2641760F8023}.Release|x86.ActiveCfg = Release|Any CPU
 		{90C04FD1-A72E-4314-B300-2641760F8023}.Release|x86.Build.0 = Release|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Debug|x64.Build.0 = Debug|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Debug|x86.Build.0 = Debug|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Release|x64.ActiveCfg = Release|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Release|x64.Build.0 = Release|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Release|x86.ActiveCfg = Release|Any CPU
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -234,5 +248,6 @@ Global
 		{8C28E5F9-3DBD-4DA7-9A28-6381503BD655} = {DAD03CFC-D5FA-AC94-41C7-9ABAB326F09E}
 		{F5D2445B-197C-4BD4-B022-C85C84FB4D95} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{90C04FD1-A72E-4314-B300-2641760F8023} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{F94A8739-1E7C-4B3F-9314-CA32DCBE8BC2} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 	EndGlobalSection
 EndGlobal
