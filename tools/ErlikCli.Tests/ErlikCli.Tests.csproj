@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CLI'nin testleri ve Faz 2 kapısı (F2-09). CLI'nin kendisi sunucuya referans vermez; sunucuyu yalnızca bu test projesi
+    süreç içinde (WebApplicationFactory, gerçek PostgreSQL, sahte saat) kurar ve CLI'ye HTTP işleyicisi olarak verir.
+    Ortak test düzeni (TestApi, PostgresApiTest) ErlikBorcu.Api.Tests'ten gelir.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.34" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="8.10.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ErlikCli\ErlikCli.csproj" />
+    <ProjectReference Include="..\..\server\ErlikBorcu.Api\ErlikBorcu.Api.csproj" />
+    <ProjectReference Include="..\..\server\ErlikBorcu.Api.Tests\ErlikBorcu.Api.Tests.csproj" />
+  </ItemGroup>
+
+</Project>
