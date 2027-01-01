@@ -16,6 +16,7 @@ public static class CliApp
 
           guest [--heir <ad>] [--replace]        misafir hesap aç, ilk sync (mirasçı adı, varsayılan Er)
           sync                                   oyun özeti
+          intro witness_death|accept_name|start_tutorial|collect_tutorial   girişin niyeti (F3-04)
           expedition start [--queue 0] [--heroes all|a,b] [--layer kat_0001] [--minutes 60]
           expedition collect [--queue 0]
           deep start --truth|--lie [--heroes all|a,b] [--layer kat_0001]
@@ -31,6 +32,7 @@ public static class CliApp
           boss abandon
           play-floor1 [--heir <ad>] [--minutes 60]   misafirden Kat 1 bossuna (Goldblack) kadar oynar
           forge-boss [--heir <ad>]               üç sahte boss denemesi; üçü de reddedilmeli, ödül yazılmamalı
+          play-intro [--heir <ad>] [--no-return] misafirden girişin beş adımı ve girişi izleyen ilk dönüş (F3-04)
 
         Başvurular: listedeki sıra numarası (1'den), kimliğin ilk 4+ hanesi ya da tam kimlik; kahramanda ad da olur.
         Hedef: --server verilmezse ERLIK_SERVER, o da yoksa local (http://127.0.0.1:8080). staging adresi ERLIK_STAGING_URL'den.
@@ -51,7 +53,8 @@ public static class CliApp
 
             var command = args.At(0)!;
             var target = Target.Resolve(args.Option("server"), host);
-            var profile = args.Option("profile") ?? (command is Scenarios.PlayFloor1 or Scenarios.ForgeBoss ? command : "default");
+            var profile = args.Option("profile") ??
+                (command is Scenarios.PlayFloor1 or Scenarios.ForgeBoss or Scenarios.PlayIntro ? command : "default");
             var pack = LoadPack(host.ContentPath);
             var json = args.Flag("json");
             using var client = new ApiClient(target, Credentials.PathFor(host, target, profile));
@@ -81,6 +84,8 @@ public static class CliApp
                 return () => Guest(s, heir, replace);
             case ("sync", _):
                 return () => SyncOnly(s);
+            case ("intro", "witness_death" or "accept_name" or "start_tutorial" or "collect_tutorial"):
+                return () => Act(s, _ => ("/intro/advance", new JsonObject { ["intent"] = sub }));
             case ("expedition", "start"):
                 var queue = a.Int("queue", 0);
                 var heroes = a.Option("heroes");
@@ -163,6 +168,10 @@ public static class CliApp
             case (Scenarios.ForgeBoss, _):
                 var forgeHeir = a.Option("heir") ?? "Er";
                 return () => new Scenarios(s).ForgeBossAsync(forgeHeir);
+            case (Scenarios.PlayIntro, _):
+                var introHeir = a.Option("heir") ?? "Er";
+                var firstReturn = !a.Flag("no-return");
+                return () => new Scenarios(s).PlayIntroAsync(introHeir, firstReturn);
             default:
                 throw new CliException($"Bilinmeyen komut: {string.Join(' ', new[] { command, sub }.Where(x => x != null))}. Yardım: erlik --help");
         }

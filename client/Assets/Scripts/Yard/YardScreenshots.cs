@@ -82,11 +82,44 @@ namespace ErlikBorcu.Client.Yard
             });
             yield return Shot(hub, YardHub.Layout.Portrait, "portrait-alcak-ses", () => navigation.Select(YardTab.Expedition));
 
+            // Giriş (F3-04): avlunun üstünde beş sahne, örnek adımlarla (IntroDemo). Sayfa, sahnenin ilk sayfasından dokunarak.
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-olum", IntroScript.StepDeath, 0);
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-mektup", IntroScript.StepDeath, 3);
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-2-paid", IntroScript.StepName, 1);
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-2-crow", IntroScript.StepName, 2);
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-3-kapi", IntroScript.StepFirstHero, 1);
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-4-sefer", IntroScript.StepTutorial, 0, 30);
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-5-erit", IntroScript.StepFirstMelt, 0);
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-5-defter", IntroScript.StepDone, 0);
+            yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-5-crow", IntroScript.StepDone, 1);
+            yield return IntroShot(hub, content, YardHub.Layout.Landscape, "landscape-giris-1-olum", IntroScript.StepDeath, 0);
+            yield return IntroShot(hub, content, YardHub.Layout.Landscape, "landscape-giris-2-paid", IntroScript.StepName, 1);
+            yield return IntroShot(hub, content, YardHub.Layout.Landscape, "landscape-giris-3-kapi", IntroScript.StepFirstHero, 1);
+            yield return IntroShot(hub, content, YardHub.Layout.Landscape, "landscape-giris-5-erit", IntroScript.StepFirstMelt, 0);
+            yield return IntroShot(hub, content, YardHub.Layout.Landscape, "landscape-giris-5-crow", IntroScript.StepDone, 1);
+
             exitCode = 0;
             Application.Quit(exitCode);
         }
 
-        private IEnumerator Shot(YardHub hub, YardHub.Layout layout, string name, Action navigate)
+        /// <summary>Girişin bir sayfası: adımın örnek durumu, sahnenin ilk sayfasından <paramref name="page"/> kez dokunulmuş.</summary>
+        private IEnumerator IntroShot(YardHub hub, YardContent content, YardHub.Layout layout, string name, string step, int page,
+            int? tutorialSeconds = null)
+        {
+            return Shot(hub, layout, name, () =>
+            {
+                // Hesap var sayılır ki düğmeler açık görünsün; eylem yine gitmez (UseSource: run yok).
+                hub.UseSource(() => IntroDemo.Input(content, step, online: true, tutorialSeconds: tutorialSeconds));
+                hub.Navigation.Select(YardTab.Yard);
+                hub.Refresh();
+                for (var i = 0; i < page; i++)
+                {
+                    hub.IntroFlow.Next();
+                }
+            }, YardHub.IntroFadeSeconds + 0.1f);
+        }
+
+        private IEnumerator Shot(YardHub hub, YardHub.Layout layout, string name, Action navigate, float settle = 0)
         {
             var size = layout == YardHub.Layout.Portrait ? new Vector2Int(720, 1280) : new Vector2Int(1280, 720);
             Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
@@ -105,6 +138,11 @@ namespace ErlikBorcu.Client.Yard
             for (var i = 0; i < 3; i++)
             {
                 yield return null;
+            }
+
+            if (settle > 0)
+            {
+                yield return new WaitForSecondsRealtime(settle);
             }
 
             yield return new WaitForEndOfFrame();

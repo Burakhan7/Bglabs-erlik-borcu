@@ -24,6 +24,8 @@ public static class DependencyInjection
         services.AddScoped<InventoryService>();
         services.AddScoped<BossService>();
         services.AddScoped<DoorService>();
+        services.AddScoped<IntroService>();
+        services.AddOptions<IntroOptions>().BindConfiguration(IntroOptions.Section);
         services.AddScoped<Cleanup.CleanupJobs>();
         return services;
     }

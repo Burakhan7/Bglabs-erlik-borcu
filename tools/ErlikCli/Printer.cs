@@ -83,6 +83,14 @@ public sealed class Printer
         _out.WriteLine($"Sürüm {view.Version} · sunucu saati {Time(view.ServerTime)} · oyun günü {b["game_day"]} (sonraki gün {Time(b["next_day_starts_at"]!.GetValue<DateTimeOffset>())})");
         _out.WriteLine($"Kuşak {g["number"]} · mirasçı {Str(g, "heir_name")} · kor {g["embers"]} · iniş {g["descent"]} · kor çarpanı {Fx(g["ember_multiplier"]!.GetValue<long>())} · Karga: {Str(b, "crow_address")} · ayna: {Str(b, "mirror_face")}");
 
+        if (b["intro"] is JsonObject intro && (Str(intro, "step") != "done" || intro["story_moment"]!.GetValue<bool>()))
+        {
+            var tutorial = intro["tutorial"] is JsonObject t
+                ? $" · öğretici sefer {(t["started_at"] is JsonValue ? (t["finished"]!.GetValue<bool>() ? "bitti" : "sürüyor, biter " + Time(t["ends_at"]!.GetValue<DateTimeOffset>())) : "başlamadı")}"
+                : "";
+            _out.WriteLine($"Giriş: adım {Str(intro, "step")}{tutorial} · hikâye anı {(intro["story_moment"]!.GetValue<bool>() ? "evet" : "hayır")}");
+        }
+
         var lodge = b["lodge"]!;
         _out.WriteLine($"Kadro ({lodge["roster"]} · temel {lodge["base_roster"]} · konak {lodge["slots"]} yuva):");
         var i = 0;

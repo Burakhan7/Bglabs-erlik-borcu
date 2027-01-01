@@ -58,6 +58,8 @@ public sealed class GameStore : IGameStore
                 Counters = await _db.DailyCounters.Where(c => c.AccountId == accountId).OrderByDescending(c => c.GameDay).FirstOrDefaultAsync(cancellationToken),
                 Door = id == null ? new List<DoorHero>() : await _db.DoorHeroes.Where(d => d.AccountId == accountId && d.GenerationId == id).OrderBy(d => d.Number).ToListAsync(cancellationToken),
                 // Mezarlık hesaba bağlıdır: bütün kuşakların taşları ve taşların kahramanlarının adı (kahraman satırı yalnızca okunur).
+                LedgerPages = await _db.LedgerPages.Where(p => p.AccountId == accountId).OrderBy(p => p.Number).ToListAsync(cancellationToken),
+                LedgerPaid = await _db.LedgerPaid.Where(r => r.AccountId == accountId).OrderBy(r => r.Number).ToListAsync(cancellationToken),
                 Graveyard = await _db.Graveyard.Where(g => g.AccountId == accountId).OrderBy(g => g.BuriedAt).ThenBy(g => g.Id).ToListAsync(cancellationToken),
                 GraveNames = await (from g in _db.Graveyard
                                     where g.AccountId == accountId

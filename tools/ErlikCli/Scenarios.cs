@@ -16,7 +16,7 @@ namespace ErlikCli;
 /// <item><c>forge-boss</c>: boss kapısı açıkken üç sahte deneme; üçü de <c>rejected</c> olmalı, kor, envanter ve kat ilerlemesi değişmemeli.</item>
 /// </list>
 /// </summary>
-public sealed class Scenarios
+public sealed partial class Scenarios
 {
     public const string PlayFloor1 = "play-floor1";
     public const string ForgeBoss = "forge-boss";
@@ -217,6 +217,13 @@ public sealed class Scenarios
 
         var view = await _s.SyncAsync(heir);
         Step($"Misafir hesap açıldı, ilk sync (mirasçı {heir}): kadro {Names(view, view.Heroes.Select(h => GameView.Id(h)))} · kor {view.Embers}");
+        if (view.Body["intro"]?["step"]?.GetValue<string>() is { } step && step != "done")
+        {
+            // F3-04: giriş açık sunucuda yeni hesap girişle başlar; önce o oynanır (play-intro'nun denetimleri olmadan).
+            view = await PassIntroAsync(view);
+            Step($"Giriş kısa yoldan oynandı ({step} → done): kadro {Names(view, view.Heroes.Select(h => GameView.Id(h)))}, kalanı ilk dönüşte kapıdan gelir.");
+        }
+
         return await DoorAsync(view);
     }
 

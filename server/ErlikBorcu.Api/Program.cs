@@ -76,6 +76,7 @@ app.MapExpeditionEndpoints();
 app.MapInventoryEndpoints();
 app.MapBossEndpoints();
 app.MapDoorEndpoints();
+app.MapIntroEndpoints();
 
 // Hangfire panosu (F2-08) yalnızca Development'ta ve yalnızca yerel istekte (Hangfire'ın varsayılan yetkisi); staging ve
 // üretimde hiç bağlanmaz.

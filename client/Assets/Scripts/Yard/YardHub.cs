@@ -22,6 +22,9 @@ namespace ErlikBorcu.Client.Yard
     /// Durum yalnızca F3-01'in istemci katmanından okunur (<see cref="YardInput.From"/>) ve ekran modeline çevrilir
     /// (<see cref="YardModels.Build"/>); ekranda oyun kuralı yoktur. Eylemler <see cref="OnlineSession.Run"/> üstünden gider.
     /// Avludaki yerler sahnedeki <see cref="YardPlaceArt"/> bileşenleridir; görselleri sahnede atanır.
+    ///
+    /// Giriş (F3-04) avlunun üstünde bir katmandır (<see cref="IntroStage"/>): sunucu giriş sürüyor dedikçe avlu karanlıkta,
+    /// metin kutusu üstte; avlunun eylemleri kapalı, yalnızca sahnenin düğmesi açık.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class YardHub : MonoBehaviour, IYardActions
@@ -34,6 +37,9 @@ namespace ErlikBorcu.Client.Yard
 
         public static readonly Vector2 PortraitReference = new Vector2(360, 640);
         public static readonly Vector2 LandscapeReference = new Vector2(640, 360);
+
+        /// <summary>Giriş katmanında sayfa geçişinin süresi (saniye).</summary>
+        public const float IntroFadeSeconds = IntroStage.FadeSeconds;
 
         /// <summary>Saniyede bir yeniden model kurulur (kalan süre); görünen bir şey değişmediyse çizilmez.</summary>
         private const float TickSeconds = 1f;
@@ -57,6 +63,7 @@ namespace ErlikBorcu.Client.Yard
 
         private Func<YardInput> _source;
         private Action<Func<GameClient, CancellationToken, Task>> _run;
+        private Action<IntroCommand> _introRun;
         private YardContent _content;
         private CrowVoice _voice;
 
@@ -78,6 +85,7 @@ namespace ErlikBorcu.Client.Yard
         private RectTransform _panelBody;
         private ScrollRect _scroll;
         private YardPanel _panelView;
+        private IntroStage _intro;
 
         private Layout? _forced;
         private bool _dirty = true;
@@ -87,6 +95,9 @@ namespace ErlikBorcu.Client.Yard
 
         /// <summary>Gezinme durumu: seçili sekme, açık yer, seçili kahraman, kapıda değiştirme. Düzen değişince korunur.</summary>
         public YardNavigation Navigation { get; } = new YardNavigation();
+
+        /// <summary>Girişin okuma durumu (sahnedeki sayfa); adım sunucudadır.</summary>
+        public IntroFlow IntroFlow { get; private set; }
 
         public Layout CurrentLayout { get; private set; }
 
@@ -114,15 +125,36 @@ namespace ErlikBorcu.Client.Yard
 
         public MirrorFaceArt Face(MirrorFaceTier tier) => _faces[tier];
 
+        /// <summary>Giriş katmanı görünüyor mu.</summary>
+        public bool IsIntroVisible => _intro != null && _intro.Visible;
+
+        public string IntroTitle => _intro?.Title.text;
+
+        public string IntroText => _intro?.Body.text;
+
+        /// <summary>Ekrana dokunma (sayfayı ilerletir).</summary>
+        public Button IntroTapArea => _intro?.TapArea;
+
+        /// <summary>Sahnenin düğmesi (son sayfada).</summary>
+        public Button IntroAction => _intro?.Action;
+
+        public RectTransform IntroRoot => _intro?.Root;
+
+        public float IntroAlpha => _intro != null ? _intro.Alpha : 1;
+
         /// <summary>
         /// Veri kaynağını değiştirir (testler: sabit durum). <paramref name="run"/> null ise eylemler yok sayılır. Crow'un sesi
         /// <paramref name="voice"/> ile verilir; null ise gömülü içerikle, yalnızca bellekte geçmişle yeni bir ses kurulur.
+        /// Girişin düğmeleri <paramref name="intro"/>'ya gider (testler: sahte sunucu); null ise <paramref name="run"/> üstünden
+        /// istemcinin uçlarına.
         /// </summary>
-        public void UseSource(Func<YardInput> source, Action<Func<GameClient, CancellationToken, Task>> run = null, CrowVoice voice = null)
+        public void UseSource(Func<YardInput> source, Action<Func<GameClient, CancellationToken, Task>> run = null, CrowVoice voice = null,
+            Action<IntroCommand> intro = null)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _run = run ?? (_ => { });
             _voice = voice ?? new CrowVoice(LoadPack(null));
+            _introRun = intro ?? RunIntro;
             MarkDirty();
         }
 
@@ -142,11 +174,17 @@ namespace ErlikBorcu.Client.Yard
 
         private void Awake()
         {
+            IntroFlow = new IntroFlow((trigger, input) => _voice != null ? _voice.Speak(trigger, input) : null);
+            IntroFlow.Changed += MarkDirty;
             Build();
             Navigation.Changed += MarkDirty;
         }
 
-        private void OnDestroy() => Navigation.Changed -= MarkDirty;
+        private void OnDestroy()
+        {
+            Navigation.Changed -= MarkDirty;
+            IntroFlow.Changed -= MarkDirty;
+        }
 
         private void Start()
         {
@@ -174,6 +212,7 @@ namespace ErlikBorcu.Client.Yard
             }
 
             Redraw();
+            _intro?.Tick(Time.unscaledDeltaTime);
         }
 
         private void MarkDirty() => _dirty = true;
@@ -201,6 +240,7 @@ namespace ErlikBorcu.Client.Yard
                     session.Run(c => work(c, session.Lifetime));
                 }
             };
+            _introRun = RunIntro;
         }
 
         private YardContent Content(OnlineSession session)
@@ -238,7 +278,7 @@ namespace ErlikBorcu.Client.Yard
             _dirty = false;
             var input = _source();
             input.Crow = _voice != null ? _voice.Observe(input) : null;
-            var model = YardModels.Build(input, Navigation);
+            var model = YardModels.Build(input, Navigation, IntroFlow);
             var signature = JsonConvert.SerializeObject(model) + "|" + Navigation.Tab + "|" + Navigation.OpenPlace;
             Model = model;
             if (signature == _drawn)
@@ -275,6 +315,64 @@ namespace ErlikBorcu.Client.Yard
         }
 
         void IYardActions.DeclineDoor(Guid doorHero) => Act((c, ct) => c.DeclineDoorAsync(doorHero, ct));
+
+        // ---- Giriş ----
+
+        /// <summary>Ekrana dokunmak sayfayı ilerletir; son sayfada sahnenin düğmesi beklenir.</summary>
+        private void TapIntro()
+        {
+            var intro = Model?.Intro;
+            if (intro != null && !intro.LastPage)
+            {
+                IntroFlow.Next();
+                Redraw();
+            }
+        }
+
+        /// <summary>Sahnenin düğmesi: niyet sunucuya gider; son sayfanın düğmesi yalnızca katmanı kapatır.</summary>
+        private void ActIntro()
+        {
+            var intro = Model?.Intro;
+            if (intro?.Action == null || !intro.Action.Enabled || intro.Command == null)
+            {
+                return;
+            }
+
+            if (intro.Command.Kind == IntroCommandKind.Close)
+            {
+                IntroFlow.Close();
+                Redraw();
+                return;
+            }
+
+            _introRun(intro.Command);
+            MarkDirty();
+        }
+
+        private void RunIntro(IntroCommand command)
+        {
+            Func<GameClient, CancellationToken, Task> work;
+            switch (command.Kind)
+            {
+                case IntroCommandKind.Intent:
+                    work = (c, ct) => c.AdvanceIntroAsync(command.Intent, ct);
+                    break;
+                case IntroCommandKind.AcceptDoor:
+                    work = (c, ct) => c.AcceptDoorAsync(command.Target, ct);
+                    break;
+                case IntroCommandKind.Melt:
+                    work = (c, ct) => c.MeltAsync(command.Target, ct);
+                    break;
+                default:
+                    return;
+            }
+
+            _run(async (c, ct) =>
+            {
+                await work(c, ct);
+                MarkDirty();
+            });
+        }
 
         /// <summary>Eylem kapısı kapalıyken hiçbir istek gitmez (düğmeler zaten kapalı; bu ikinci emniyet).</summary>
         private void Act(Func<GameClient, CancellationToken, Task> work)
@@ -383,6 +481,7 @@ namespace ErlikBorcu.Client.Yard
             }
 
             BuildFaces();
+            _intro = new IntroStage(root, TapIntro, ActIntro);
             _built = true;
         }
 
@@ -514,6 +613,7 @@ namespace ErlikBorcu.Client.Yard
             }
 
             _tabBar.SetAsLastSibling();
+            _intro.Layout(CurrentLayout, reference);
             _drawn = null;
             Refresh();
         }
@@ -558,6 +658,7 @@ namespace ErlikBorcu.Client.Yard
             Ui.Clear(_panelBody);
             _panelView.Draw(model, open);
             _scroll.verticalNormalizedPosition = 1;
+            _intro.Draw(model.Intro);
         }
 
         // ---- Yer tutucu renkler ve yerler (sahnede yoksa) ----

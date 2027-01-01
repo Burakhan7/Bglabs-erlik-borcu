@@ -45,6 +45,8 @@ public static class LineageRules
 
         current.Close(ending, letter, heirloom?.Id, now);
         var next = Open(current.AccountId, checked(current.Number + 1), heirName, currentBlackening.NextGeneration(letter), now);
+        // Sonraki kuşakların kısa girişi F6'da açılır; o zamana kadar yeni kuşak girişsizdir.
+        IntroRules.Skip(next.Generation);
         heirloom?.MoveToGeneration(next.Generation.Id);
         return new Succession(current, next, heirloom);
     }

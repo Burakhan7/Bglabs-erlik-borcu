@@ -75,6 +75,13 @@ namespace ErlikBorcu.Client.Screens
                 return Current;
             }
 
+            // Girişte Crow yalnızca hikâyenin kendi satırlarını söyler (Speak); avlu girişi giriş bitince tetiklenir.
+            if (IntroModels.InProgress(state))
+            {
+                Current = null;
+                return null;
+            }
+
             if (!_entered)
             {
                 // Önbellekteki eski durumda bark_seed yoksa avlu girişi güncel durum gelince tetiklenir.
@@ -88,6 +95,24 @@ namespace ErlikBorcu.Client.Screens
             }
 
             return Current;
+        }
+
+        /// <summary>
+        /// Hikâye anının satırı (F3-04, <c>on_intro_…</c>): girişin sahnesi sorar, balon değişmez. Geçmiş aynı geçmiştir; motor
+        /// çağrılamazsa ya da satır yoksa null.
+        /// </summary>
+        public CrowLine Speak(string trigger, YardInput input)
+        {
+            var state = input?.State;
+            if (state == null)
+            {
+                return null;
+            }
+
+            var current = Current;
+            var line = Fire(trigger, input, Facts(state, input.Content, null)) ? Current : null;
+            Current = current;
+            return line;
         }
 
         /// <summary>Motoru çağırır; hitap, seed ya da içerik yoksa çağırmaz (false) ve balon sessiz kalır.</summary>

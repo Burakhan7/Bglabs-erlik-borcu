@@ -147,6 +147,17 @@ def generate_item(pack, layer, rng):
     }
 
 
+def generate_common(pack, layer, rng):
+    """ItemGenerator.GenerateCommon (F3-04, girişin öğretici seferi): nadirlik çekişi yok, Common, affix yok."""
+    boss = pack["bosses"][layer["boss_id"]]
+    item_id = rng.next_ulong()
+    slot = rng.next_int(3)
+    return {
+        "id": item_id, "rarity": 0, "slot": slot, "base": None, "ancestor": boss["sozluk_id"], "layer": layer,
+        "affixes": roll_affixes(pack, slot, AFFIX_COUNT[0], rng), "rerolls": 0,
+    }
+
+
 def describe(item):
     base = item["base"]
     return "|".join([
@@ -170,6 +181,10 @@ def main():
     for layer_index, minute in VECTOR:
         layer = pack["layers"][layer_index]
         print(generate(pack, layer, minute_rng(20261222, 0, 0, 1, minute)))
+    # Öğretici seferin garanti Common eşyası: kol 20261222, kuşak 1..3, intro = H(gen, INTRO), kat listede 0.
+    for gen in (1, 2, 3):
+        rng = XorShift(H(H(20261222, "GEN", gen), "INTRO"))
+        print(describe(generate_common(pack, pack["layers"][0], rng)))
 
 
 if __name__ == "__main__":

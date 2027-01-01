@@ -68,7 +68,20 @@ public static class GameSummary
                 Snake(d.Class), d.Profession, d.Wish, d.Origin, d.ArrivedAt)).ToArray()),
             door?.DoorHero == null ? null : new DoorResultView(door.DoorHero.Id, Snake(door.DoorHero.Status), door.Hero?.Id, door.Departed),
             state.Graveyard.Select(g => new GraveView(g.HeroId, g.Name, Snake(g.Class), g.Generation, g.DeathLayer, g.BuriedAt)).ToArray(),
-            state.BarkSeedOf(day).Value.ToString("x16", CultureInfo.InvariantCulture));
+            state.BarkSeedOf(day).Value.ToString("x16", CultureInfo.InvariantCulture),
+            Intro(state, pack, now),
+            new LedgerView(state.LedgerPaid.Select(r => new LedgerPaidView(r.Number, Snake(r.Source), r.WrittenAt)).ToArray(),
+                state.LedgerPages.Select(p => new LedgerPageView(p.Number, p.Ancestor, p.Text, p.WrittenAt)).ToArray()));
+    }
+
+    private static IntroView Intro(GameState state, ContentPack pack, DateTimeOffset now)
+    {
+        var generation = state.Generation!;
+        var tutorial = generation.IntroStep == IntroStep.TutorialExpedition && generation.IntroHeroId is { } hero
+            ? new TutorialView(hero, TutorialExpedition.LayerOf(pack).Id.Value, TutorialExpedition.DurationSeconds, generation.TutorialStartedAt,
+                state.TutorialEndsAt, state.TutorialFinishedAt(now))
+            : null;
+        return new IntroView(Snake(generation.IntroStep), Snake(generation.IntroVariant), state.StoryMoment, tutorial);
     }
 
     /// <summary>

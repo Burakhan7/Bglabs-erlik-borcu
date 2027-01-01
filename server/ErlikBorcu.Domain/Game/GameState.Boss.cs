@@ -58,6 +58,11 @@ public sealed partial class GameState
             return new BossOutcome(GameActionError.NotStarted);
         }
 
+        if (IntroBlocks() is { } intro)
+        {
+            return new BossOutcome(intro);
+        }
+
         Sync(pack, now);
         var generation = Generation!;
         if (!LayerExists(pack, layerId))
@@ -138,6 +143,11 @@ public sealed partial class GameState
             return new BossOutcome(GameActionError.NotStarted);
         }
 
+        if (IntroBlocks() is { } intro)
+        {
+            return new BossOutcome(intro);
+        }
+
         Sync(pack, now);
         if (OpenSession(sessionId) is { } error)
         {
@@ -204,6 +214,11 @@ public sealed partial class GameState
         if (!IsStarted)
         {
             return new BossOutcome(GameActionError.NotStarted);
+        }
+
+        if (IntroBlocks() is { } intro)
+        {
+            return new BossOutcome(intro);
         }
 
         Sync(pack, now);

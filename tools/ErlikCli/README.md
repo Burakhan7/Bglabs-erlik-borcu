@@ -44,11 +44,13 @@ inventory equip <eşya> <kahraman> [--slot weapon|armor|ring]
 inventory unequip|melt|reroll <eşya>
 door accept|decline <kapıdaki>
 door replace <kapıdaki> <kahraman>
+intro witness_death|accept_name|start_tutorial|collect_tutorial   girişin niyeti (F3-04)
 boss start [--heroes all|a,b] [--layer kat_0001]
 boss submit [--claim victory|defeat] [--hash <hex>]
 boss abandon
 play-floor1 [--heir <ad>] [--minutes 60]
 forge-boss [--heir <ad>]
+play-intro [--heir <ad>] [--no-return]
 ```
 
 Kahraman, eşya ya da kapıdaki kahraman üç yolla gösterilir:
@@ -93,8 +95,19 @@ deneme yapmak içindir ve sunucu reddeder.
 
   Üçünün de `rejected` döndüğünü, kor, envanter ve kat ilerlemesinin değişmediğini doğrular.
 
-CI'da bu iki senaryo süreç içi sunucuya karşı Faz 2 kapısı olarak koşar (`tools/ErlikCli.Tests`, `Category=Gate`).
-Orada sahte saat kullanılır ve kol_seed sabittir.
+- `play-intro` (F3-04): misafir hesapla girişin beş adımını oynar (`death → name → first_hero → tutorial_expedition
+  → first_melt → done`). Her adımda bir atlama, geri alma ya da tekrar dener ve 409 bekler. Crow'un iki satırını
+  istemci gibi Core'un replik motoruyla seçer ve kanon metniyle karşılaştırır. Öğretici seferin günlük bütçeden
+  düşmediğini, eritmenin defterin ilk sayfasını ve bir Paid satırını yazdığını denetler. Sonra (`--no-return` yoksa)
+  girişi izleyen ilk dönüşü oynar: kadro kapıdan temel sayıya dolar, hikâye anı sürer.
+- **Giriş açık sunucuda** (`Intro:Enabled`, varsayılan açık; staging) yeni hesap girişle başlar ve avlunun eylemleri
+  giriş bitene kadar 409 `intro_in_progress` döner. `play-floor1` ve `forge-boss` bu durumda önce girişi kısa yoldan,
+  denetimsiz oynar (öğretici sefer 60 sn bekler). Kadroda yalnızca girişin kahramanı kalır; kalanı ilk dönüşte kapıdan
+  gelir ve senaryonun kapı adımı onları alır.
+
+CI'da bu üç senaryo süreç içi sunucuya karşı kapı testi olarak koşar (`tools/ErlikCli.Tests`, `Category=Gate`).
+Orada sahte saat kullanılır ve kol_seed sabittir. `play-floor1` ve `forge-boss` girişi kapalı sunucuya karşı koşar
+(F3-04'ten önceki hesaplar gibi: tam kadro); `play-intro` girişi açık sunucuya.
 
 ## Zaman
 
@@ -118,11 +131,17 @@ Sunucu kendi saatini kullanır ve istemci bu saati ileri alamaz. Saati değişti
 ```bash
 export ERLIK_STAGING_URL=https://<staging adresi>        # adres depoda yok
 erlik guest --server staging --heir Er
-erlik door accept 1 --server staging                     # ilk sync'te gelen günlük kahraman
+erlik intro witness_death --server staging               # F3-04: yeni hesap girişle başlar
+erlik intro accept_name --server staging
+erlik door accept 1 --server staging                     # girişin hikâyeli kahramanı
+erlik intro start_tutorial --server staging              # 60 sn sonra:
+erlik intro collect_tutorial --server staging
+erlik inventory melt 1 --server staging                  # ilk eritme: defterin ilk sayfası, giriş biter
 erlik expedition start --server staging --minutes 120    # 120 dk sonra Kat 1 derinliği %100
 # ... 120 dakika sonra:
 erlik expedition collect --server staging
 erlik inventory list --server staging
+erlik door accept 1 --server staging                     # ilk dönüşte kadro eksiği kapıya gelir
 erlik inventory equip 1 Maren --server staging
 erlik boss start --server staging
 erlik boss submit --server staging --claim victory --hash 00   # sahte sonuç: rejected, ödül yok (yenilgi sayılır)

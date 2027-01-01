@@ -44,6 +44,13 @@ internal static class GameModel
                 t.HasCheckConstraint("ck_generations_expeditions_started", "expeditions_started >= 0");
                 t.HasCheckConstraint("ck_generations_deep_expeditions_started", "deep_expeditions_started >= 0");
                 t.HasCheckConstraint("ck_generations_anvil_heat_layers", "anvil_heat_layers BETWEEN 0 AND 9");
+                // F3-04: giriş. Yalnızca ilk kuşak sürümü açık (0); kısa giriş F6'da.
+                t.HasCheckConstraint("ck_generations_intro_step", "intro_step BETWEEN 0 AND 5");
+                t.HasCheckConstraint("ck_generations_intro_variant", "intro_variant = 0");
+                t.HasCheckConstraint("ck_generations_intro_hero", "intro_step < 3 OR intro_step = 5 OR intro_hero_id IS NOT NULL");
+                t.HasCheckConstraint("ck_generations_tutorial", "tutorial_started_at IS NULL OR intro_hero_id IS NOT NULL");
+                t.HasCheckConstraint("ck_generations_intro_completed", "intro_completed_at IS NULL OR intro_step = 5");
+                t.HasCheckConstraint("ck_generations_intro_returns", "(intro_completed_at IS NULL) = (intro_returns_at_done IS NULL)");
             });
             e.HasKey(g => g.Id);
             e.Property(g => g.Id).ValueGeneratedNever();
@@ -331,7 +338,8 @@ internal static class GameModel
         {
             e.ToTable("door_heroes", t =>
             {
-                t.HasCheckConstraint("ck_door_heroes_kind", "kind BETWEEN 0 AND 1");
+                t.HasCheckConstraint("ck_door_heroes_kind", "kind BETWEEN 0 AND 2");
+                t.HasCheckConstraint("ck_door_heroes_return_order", "return_order >= 0 AND (kind = 1 OR return_order = 0)");
                 t.HasCheckConstraint("ck_door_heroes_status", "status BETWEEN 0 AND 3");
                 t.HasCheckConstraint("ck_door_heroes_class", "class BETWEEN 0 AND 3");
                 t.HasCheckConstraint("ck_door_heroes_number", "number >= 1");
@@ -350,8 +358,43 @@ internal static class GameModel
             e.Ignore(x => x.ContentId);
             e.HasIndex(x => new { x.AccountId, x.Number }).IsUnique().HasDatabaseName("ux_door_heroes_account_id_number");
             e.HasIndex(x => new { x.AccountId, x.GameDay }).IsUnique().HasFilter("kind = 0").HasDatabaseName("ux_door_heroes_daily");
-            e.HasIndex(x => new { x.AccountId, x.ReturnNumber }).IsUnique().HasFilter("kind = 1").HasDatabaseName("ux_door_heroes_floor");
+            // Dönüş başına bir alt sınır kahramanı; girişten sonraki ilk dönüşte temel kadronun kalanı sırayla (F3-04).
+            e.HasIndex(x => new { x.AccountId, x.ReturnNumber, x.ReturnOrder }).IsUnique().HasFilter("kind = 1")
+                .HasDatabaseName("ux_door_heroes_floor");
+            // Girişin hikâyeli kahramanı kuşak başına bir kez gelir.
+            e.HasIndex(x => x.GenerationId).IsUnique().HasFilter("kind = 2").HasDatabaseName("ux_door_heroes_intro");
             e.HasOne<Hero>().WithMany().HasForeignKey(x => x.HeroId).OnDelete(DeleteBehavior.NoAction);
+            OwnedByGeneration(e);
+        });
+
+        // F3-04: Ledger of Debt. Defter kola aittir (kuşaklar boyunca); sayfa ve Paid satırı yazıldığı kuşağa da bağlıdır.
+        model.Entity<LedgerPage>(e =>
+        {
+            e.ToTable("ledger_pages", t =>
+            {
+                t.HasCheckConstraint("ck_ledger_pages_number", "number >= 1");
+                t.HasCheckConstraint("ck_ledger_pages_text", "text <> ''");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Ancestor).HasMaxLength(64);
+            e.Property(x => x.Text).HasMaxLength(4096);
+            e.HasIndex(x => new { x.AccountId, x.Number }).IsUnique().HasDatabaseName("ux_ledger_pages_account_id_number");
+            OwnedByGeneration(e);
+        });
+
+        model.Entity<LedgerPaidRow>(e =>
+        {
+            e.ToTable("ledger_paid", t =>
+            {
+                t.HasCheckConstraint("ck_ledger_paid_number", "number >= 1");
+                t.HasCheckConstraint("ck_ledger_paid_source", "source BETWEEN 0 AND 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => new { x.AccountId, x.Number }).IsUnique().HasDatabaseName("ux_ledger_paid_account_id_number");
+            // Girişin ilk eritmesi kuşak başına bir satır yazar.
+            e.HasIndex(x => x.GenerationId).IsUnique().HasFilter("source = 0").HasDatabaseName("ux_ledger_paid_first_melt");
             OwnedByGeneration(e);
         });
 

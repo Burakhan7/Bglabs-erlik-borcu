@@ -281,6 +281,29 @@ public class RuleTests
         Assert.DoesNotContain(content.Validate(), e => e.Rule == Rules.MissingAddress);
     }
 
+    // ---- Hikâye anı tetikleyicileri (F3-04) ----
+
+    [Fact]
+    public void StoryTrigger_OneCrowLineForEr_IsExemptFromLineCountAndAddresses()
+    {
+        // Girişin kanon satırı: tetikleyici başına tek satır, tek hitap. replik-sayisi ve eksik-hitap uygulanmaz.
+        using var content = new TestContent();
+        AppendCrow(content, "on_intro_name", "hitap==er");
+
+        Assert.Empty(content.Validate());
+    }
+
+    [Fact]
+    public void StoryTriggerPrefix_IsNotAWayAroundTheRulesForOtherTriggers()
+    {
+        using var content = new TestContent();
+        AppendCrow(content, "on_introduction", "hitap==er");
+
+        var rules = content.Validate().Select(e => e.Rule).ToArray();
+        Assert.Contains(Rules.LinesPerTrigger, rules);
+        Assert.Contains(Rules.MissingAddress, rules);
+    }
+
     private static void AppendCrow(TestContent content, string trigger, params string[] conditions)
     {
         for (var i = 0; i < conditions.Length; i++)

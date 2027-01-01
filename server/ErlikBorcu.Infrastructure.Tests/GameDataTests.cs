@@ -189,8 +189,8 @@ public class GameDataTests : DatabaseTest
 
         var error = await Assert.ThrowsAsync<PostgresException>(() => Database.ExecuteAsync($"""
             INSERT INTO generations (id, account_id, number, heir_name, starting_blackening, started_at, embers, soul_essence,
-                ysolde_arrived, ysolde_trust, ysolde_answers, ysolde_floor7_decided, ysolde_burials_since_arrival)
-            VALUES ('{Guid.NewGuid()}', '{w.Account.Id}', 2, 'İkinci', 30, now(), 0, 0, false, 0, 0, false, 0)
+                ysolde_arrived, ysolde_trust, ysolde_answers, ysolde_floor7_decided, ysolde_burials_since_arrival, intro_step, intro_variant)
+            VALUES ('{Guid.NewGuid()}', '{w.Account.Id}', 2, 'İkinci', 30, now(), 0, 0, false, 0, 0, false, 0, 5, 0)
             """));
 
         Assert.Equal((PostgresErrorCodes.UniqueViolation, "ux_generations_open"), (error.SqlState, error.ConstraintName));

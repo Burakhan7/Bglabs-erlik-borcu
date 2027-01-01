@@ -218,13 +218,16 @@ Authorization: Bearer <JWT>
 - **`graveyard[]`** (F3-02): gömülen kahramanların taşları, gömülme sırasıyla: `hero`, `name`, `class`,
   `generation` (kuşak numarası), `death_layer` (düştüğü katın sırası), `buried_at`. Eritilen ve ayrılan kahraman
   burada yoktur.
+- **`intro`** ve **`ledger`** (F3-04): girişin adımı, hikâye anı ve öğretici sefer; defterin Paid satırları ve
+  sayfaları (aşağıda, Giriş).
 
 - **İlk sync** oyunu açar: ilk kuşak, karalik satırı, ilk sıradan kuyruk ve temel kadro. Mirasçı adı bu istekte
   gelir (`heir_name`); sonraki sync'lerde okunmaz. Kural (`Domain/Game/HeirName.cs`): NFC'ye çevrilir, 2-20 harf
   (metin öğesi); harf ve birleşik işaret, iki harfin arasında tek boşluk, kesme işareti (`'`, `’`) ya da tire.
-  Rakam, simge, baştaki ya da sondaki boşluk reddedilir. Night of Inheritance ekranı F3'te.
-- **Temel kadro (yer tutucu):** ilk kuşak paketin bütün kahramanlarıyla, kimlik sırasıyla açılır. Kahraman gelişi
-  F2-08/F4-01'de.
+  Rakam, simge, baştaki ya da sondaki boşluk reddedilir. Giriş açıksa (`Intro:Enabled`) ilk kuşak girişin ilk
+  adımıyla ve boş kadroyla açılır (aşağıda, Giriş).
+- **Temel kadro (yer tutucu):** giriş kapalıysa ilk kuşak paketin bütün kahramanlarıyla, kimlik sırasıyla açılır.
+  Girişte kadro kapıdan dolar (F3-04). Kahraman gelişi F2-08/F4-01'de.
 - **kol_seed** `accounts.kol_seed`'dedir. Hesap açılırken Domain'de CSPRNG ile üretilir. Var olan hesapları
   migration PostgreSQL'in `gen_random_uuid()`'iyle doldurur. Seed ağacının köküdür ve hiçbir yanıtta yoktur.
   Seed yaprakları ve RNG'den doğrudan gelen değerler de yanıtta yoktur (eşya `instance_id`). Dönüşte doğan her
@@ -473,7 +476,7 @@ Kapıya şablon kahramanlar gelir. Kaynak zamanlanmış bir iş değil, tembel h
     `hero_on_deep_expedition`, boss oturumundaysa `hero_in_boss_battle`, karar bekliyorsa `hero_awaiting_death_decision`.
 - **Kadrodan ayrılma ölüm değildir.** `replace` ile çıkan kahramanın durumu `departed` (5) olur. Karalık olayı ve mezar
   yoktur; gömme ya da eritme de sayılmaz. Kuşandıkları envantere döner.
-- **Yanıt:** `lodge` (`roster`, `base_roster`, `slots`, `door[]`: `id`, `kind` daily/floor, `name`, `class`,
+- **Yanıt:** `lodge` (`roster`, `base_roster`, `slots`, `door[]`: `id`, `kind` daily/floor/intro, `name`, `class`,
   `profession`, `wish`, `origin`, `arrived_at`) ve kapı eyleminde `door_result` (`door_hero`, `status`, `hero`,
   `departed`) taşır.
 - **Günlük sayaçlar:**
@@ -494,6 +497,59 @@ Kapıya şablon kahramanlar gelir. Kaynak zamanlanmış bir iş değil, tembel h
   - `Infrastructure.Tests/Sync/DoorActionsTests.cs` (Domain, sahte saat);
   - `Api.Tests/Sync/DoorApiTests.cs` ve `CleanupJobsTests.cs` (PostgreSQL): 00:59/01:00 sınırı, üç günlük ara, eşzamanlı
     sync, kilitli kahraman, elle tetiklenen işler.
+
+## Giriş: Night of Inheritance (server/, F3-04)
+
+Oyunun ilk on dakikası. Sunucu karar verir: adım sunucuda (`generations.intro_step`) tutulur, istemci yalnızca niyet
+gönderir. Uygulama yeniden açılınca giriş kaldığı adımdan sürer. Atlama, geri alma ve tekrar 409 ile reddedilir.
+Kurallar `Domain/Game/Rules/IntroRules.cs` (korunan alanları yalnızca o yazar) ve `GameState.Intro.cs`'tedir.
+
+| Adım | Ne olur | Sonraki adıma geçiren |
+|---|---|---|
+| `death` (0) | Silent Erlik örsün başında ölü; mektup | `POST /intro/advance` `witness_death` |
+| `name` (1) | Crow ilk kez konuşur (`on_intro_name`); defterin Paid sütunu | `POST /intro/advance` `accept_name` |
+| `first_hero` (2) | Kapı çalınır: paketin ilk hikâyeli kahramanı dileğiyle (`kind: intro`) | `POST /door/accept` (o kahraman) |
+| `tutorial_expedition` (3) | Öğretici sefer: kahraman kuyuya iner | `start_tutorial`, süre dolunca `collect_tutorial` |
+| `first_melt` (4) | Seferin eşyası örste eritilir | `POST /inventory/melt` |
+| `done` (5) | Defterin ilk sayfası ve bir Paid satırı yazıldı; Crow `on_intro_first_melt` | — |
+
+```http
+POST /intro/advance
+Authorization: Bearer <JWT>
+{ "state_version": 7, "request_id": "…", "intent": "witness_death" }
+```
+
+- **Niyetler:** `witness_death`, `accept_name`, `start_tutorial`, `collect_tutorial`. Kapı ve eritme kendi uçlarından
+  gider (`/door/accept`, `/inventory/melt`); ayrı bir giriş ucu yoktur. Uç sayısı bu yüzden bir tane.
+- **Hata kodları:**
+  - 400 `intent_required`, `invalid_intent`;
+  - 409 `intro_step_mismatch` (niyet bu adımın değil: atlama ya da geri alma), `intro_done` (giriş bitti),
+    `tutorial_already_started`, `not_finished` (öğretici sefer sürüyor), `nothing_to_collect`;
+  - giriş sürerken avlunun bütün eylemleri (sefer, derin sefer, ölüm kararı, kuşanma, reroll, boss, kapının diğer
+    işleri) 409 `intro_in_progress` döner. O adımın kendi eylemi (`first_hero`'da kapı, `first_melt`'te eritme) açıktır.
+- **Öğretici sefer:** bir kez, 60 saniye (yer tutucu), bir kormos, garanti bir Common eşya (`ItemGenerator.GenerateCommon`).
+  Günlük yol bütçesinden düşmez, tütsü harcamaz, yeniden çalışmaz. Kor `EmberSource.Tutorial` ile yazılır. Loot Core'da,
+  kuşağın giriş dalından türer (`kol.Gen(n).Intro()`, `TutorialExpedition.Run`).
+- **Ledger of Debt:** ilk eritme `ledger_pages`'e defterin ilk sayfasını (Goldblack'in anısı; metin `[PH]`, F3-11) ve
+  `ledger_paid`'e bir Paid satırını (`source: first_melt`) yazar. İkisi de kalıcıdır ve kol boyunca sayılır.
+- **Kadro:** giriş boş kadroyla ve boş kapıyla başlar. Girişin kahramanı kadroya girer; temel kadronun kalanı girişi
+  izleyen ilk Ata Yurdu dönüşünde kapıya gelir (F2-08 alt sınır kuralı, aynı dönüşün yaprağından sırayla:
+  `kol.Door(gün).Roster(dönüş_no)`, `door_heroes.return_order`). Giriş bitene kadar günlük kahraman gelmez; gün
+  işlenmez, giriş bitince işlenir.
+- **Hikâye anı (`intro.story_moment`):** giriş boyunca ve girişi izleyen ilk dönüşte açık; ikinci dönüşte kapanır.
+  İstemci bu sırada hiçbir satış yüzeyi, rozet, reklam ya da bildirim göstermez (aşağıda, Giriş katmanı).
+- **Sürüm (`intro.variant`):** şimdilik yalnızca `first_generation` (ilk kuşak, 20 Blackening, hitap Er). Yeni kuşak
+  (`LineageRules.Succeed`) girişi atlar; kısa giriş F6'da.
+- **Var olan hesaplar:** migration `IntroAndLedger` var olan kuşakları `done` işaretler. Kadroları, kapıları ve
+  sürümleri değişmez; hikâye anı kapalıdır.
+- **`Intro:Enabled`** (varsayılan `true`): kapalı sunucuda yeni hesap F3-04'ten önceki gibi açılır (giriş `done`,
+  kadro içerikten). Testlerin çoğu bunu kapatır (`TestApi`); giriş testleri açar.
+- **Yanıt:** `intro` (`step`, `variant`, `story_moment`, `tutorial`: `hero`, `layer`, `duration_seconds`,
+  `started_at`, `ends_at`, `finished`; yalnızca `tutorial_expedition` adımında) ve `ledger` (`paid[]`: `number`,
+  `source`, `written_at`; `pages[]`: `number`, `ancestor`, `text`, `written_at`).
+- Testler: `Infrastructure.Tests/IntroRulesTests.cs`, `MigrationTests` (var olan hesaplar), `Api.Tests/Sync/IntroApiTests.cs`
+  (adım sırası, yeniden başlatma, bütçe, ilk dönüş), F2-07 gizlilik taraması (`PrivacyRuns`, giriş açık ikinci sunucu),
+  `tools/ErlikCli.Tests/IntroGateTests` (`play-intro`, kapı adımı).
 
 ## İçerik paketi
 
@@ -715,7 +771,8 @@ Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve be�
   renginde kutu görünür. F3-09'da sprite'lar aynı adlı nesnelerin **Sprite** alanına atanır; koddan görsel yolu yoktur.
 - **Çevrimdışı ve önbellek:** durum salt okunur görünür, eylem düğmeleri kapalıdır ve panelin başında nedeni yazar.
 - **Geçici:** Kuyu'daki **Sefer başlat** düğmesi 120 dakikalık geliştirici seferidir (boştaki en çok dört kahraman,
-  üst bardaki kat). Sefer ekranı F3-05'te. Üst bardaki Paid sayacı F3-07'ye kadar `—`.
+  üst bardaki kat). Sefer ekranı F3-05'te. Üst bardaki Paid sayacı defterin Paid satır sayısıdır (F3-04); defter
+  ekranı F3-07'de.
 - **Crow'un balonu (F3-03):** `Screens/CrowVoice` avluya girişte (`on_hub_enter`, ilk durumda bir kez) ve seferden
   dönüşte (`on_expedition_return`, her yeni toplama yanıtında bir kez) Core'un replik motoruna satır seçtirir. Satır
   yoksa (hitap ya da `bark_seed` okunamadı, aday yok) balon hiç görünmez. Alçak tonda (`master_low_voice`) balon
@@ -728,6 +785,32 @@ Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve be�
 - **Ekran görüntüsü:** CI'daki Linux oyuncusu `-yardShots <klasör>` ile örnek durumu (`YardDemo`) açar, iki düzenin
   PNG'lerini yazar ve çıkar (`yard-screenshots` artifact'ı). Sunucuya bağlanmaz. `portrait-alcak-ses` dördüncü kademenin
   sönük balonunu gösterir.
+
+### Giriş katmanı (F3-04)
+
+Giriş ayrı bir sahne değildir: F3-02 avlusunun üstünde bir katmandır (`Yard/IntroStage`). Sunucu giriş sürüyor
+dedikçe avlu gece karanlığına gömülür, tek ışık örsün kızıllığıdır (yer tutucu kutu). Metin kutusu dikeyde altta,
+yatayda sağdadır.
+
+- **Beş sahne:** Ölüm, Ad, İlk kahraman, Öğretici sefer, İlk eritme (`Screens/IntroScript`). Anlatı cümleleri
+  kanondan birebirdir; bir sahnenin sayfaları birleşince kanon metnini verir (`IntroTests.Narration_IsTheCanonWordForWord`).
+  Crow'un sözleri replik motorundandır (`CrowVoice.Speak`, `on_intro_name`, `on_intro_first_melt`).
+- **Dokunarak ilerleme:** ekrana dokunmak sayfayı çevirir; sayfa değişince metin kısa bir geçişle (0,25 sn) belirir.
+  Son sayfada sahnenin düğmesi niyeti gönderir (`IntroCommand`: niyet, kapıdan alma ya da eritme). Geri dönüş yoktur.
+  Okunan sayfa istemcidedir (`IntroFlow`); adım sunucudadır, yeniden açılışta sahne ilk sayfasından başlar.
+- **Avlunun eylemleri** giriş sürerken kapalıdır (`Giriş sürüyor: önce hikâye.`); Crow'un avlu balonu susar. Giriş
+  bitince (eritme ve son iki sayfa) katman kapanır ve avlu açılır.
+- **Hikâye anı kilidi:** `Screens/StoryMomentLock.IsHeld(durum)` sunucunun `intro.story_moment`'ını okur; durum ya
+  da giriş bilgisi yoksa kilitli sayar. F8'in vitrini ve bütün bildirim yüzeyleri göstermeden önce buna bakar
+  (`YardModel.StoryMoment`).
+- **Sürüm:** `IntroScript.For(variant)`; yalnızca `first_generation` açık. Bilinmeyen sürümde katman açılmaz, avlunun
+  eylemleri yine sunucu bitirene dek kapalıdır.
+- **Yer tutucular:** görseller (renkli kutular, F3-09), Paid sütununun satırları (`[PH]`, F3-11), kahramanın dileği
+  (`[PH]`, F4-02).
+- **Testler:** `Tests/EditMode/Screens/IntroTests` (kanon metni, sahne ve niyet, öğretici seferin beklemesi, yeniden
+  açılış, eritmeden sonrası, kilit, satış metni yok), `Tests/PlayMode/IntroHubTests` (iki düzende uçtan uca, geçiş,
+  yön değişimi, kilit), `tools/ErlikBorcu.ClientNet.Tests/IntroScreenTests` (gerçek sunucuya, yeniden açılış dahil).
+  Ekran görüntüleri `portrait-giris-*` ve `landscape-giris-*`.
 
 ## CI ve Unity lisansı
 
@@ -796,8 +879,9 @@ KolSeed (kök, yalnızca sunucu)
 │  │  │  └─ Minute(dakika_no)          MinuteSeed      loot
 │  │  ├─ Boss(kat_no, oturum_no)       BossSeed        savaş; istemciye gider (F2-06)
 │  │  └─ BossLoot(kat_no, oturum_no)   BossLootSeed    zafer ganimeti; yalnızca sunucu
-│  └─ Bark(gün_no)                     BarkSeed        replik seçimi; istemciye gider (/sync bark_seed, F3-03)
-│     └─ H(bark, PICK, tetikleyici_anahtarı, tetiklenme_no)  tek seçimin çekişi (BarkEngine)
+│  ├─ Bark(gün_no)                     BarkSeed        replik seçimi; istemciye gider (/sync bark_seed, F3-03)
+│  │  └─ H(bark, PICK, tetikleyici_anahtarı, tetiklenme_no)  tek seçimin çekişi (BarkEngine)
+│  └─ Intro()                          IntroSeed       öğretici seferin eşyası (F3-04); yalnızca sunucu
 ├─ Reroll(item_id, reroll_sayısı)      RerollSeed
 └─ Door(gün_no)                        DoorSeed        o günün şablon kahramanı (F2-08)
    └─ Roster(dönüş_no)                 RosterSeed      kadro alt sınırı kahramanı (F2-08)
@@ -1111,6 +1195,8 @@ dotnet run --project tools/ErlikCli -- play-floor1 --server local    # gerçek z
 
 - `play-floor1` misafir hesaptan Goldblack zaferine kadar oynar.
 - `forge-boss` üç sahte deneme yapar. Üçü de `rejected` dönmeli; kor, ganimet ve kat ilerlemesi değişmemeli.
+- `play-intro` (F3-04) girişin beş adımını ve girişi izleyen ilk dönüşü oynar: "İlk 10 dakika oynanıyor; metinler
+  kanondaki gibi." Atlama, geri alma ve tekrar 409 dönmeli; Crow'un iki satırı kanon metni olmalı.
 
 İkisi süreç içi sunucuya karşı koşar. Sunucu gerçek PostgreSQL kullanır. Saat sahtedir ve CLI'nin beklemesi bu saati
 ilerletir. Kol_seed test host'unda sabitlenir. Bu yüzden her koşu aynı seferleri ve aynı savaşı oynar. Sunucuda saati

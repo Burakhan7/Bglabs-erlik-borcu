@@ -93,7 +93,8 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Geliştirici eylemi: F3-05'e kadar sefer başlatma süresi ve takımı sabit.</summary>
         public const int DebugExpeditionMinutes = 120;
 
-        public static YardModel Build(YardInput input, YardNavigation navigation)
+        /// <param name="intro">Girişin okuma durumu (F3-04); null ise giriş katmanı her çizimde sahnesinin ilk sayfasından başlar.</param>
+        public static YardModel Build(YardInput input, YardNavigation navigation, IntroFlow intro = null)
         {
             if (input == null)
             {
@@ -102,11 +103,14 @@ namespace ErlikBorcu.Client.Screens
 
             navigation = navigation ?? new YardNavigation();
             var state = input.State;
-            var gate = Gate(input);
+            var connection = Connection(input);
+            var gate = connection.Enabled && IntroModels.InProgress(state) ? ActionGate.Closed(IntroClosed) : connection;
             var model = new YardModel
             {
                 HasState = state != null,
                 Actions = gate,
+                Intro = IntroModels.Build(input, intro ?? new IntroFlow(), connection),
+                StoryMoment = StoryMomentLock.IsHeld(state),
                 Status = StatusLine(input),
                 Top = Top(state, input.Content),
                 Strip = Strip(state, input.Content),
@@ -126,7 +130,11 @@ namespace ErlikBorcu.Client.Screens
 
         // ---- Bağlantı ----
 
-        private static ActionGate Gate(YardInput input)
+        /// <summary>Giriş sürerken avlunun eylemlerinin kapalı olma nedeni (giriş katmanının düğmesi açıktır).</summary>
+        public const string IntroClosed = "Giriş sürüyor: önce hikâye.";
+
+        /// <summary>Bağlantının izin verdiği eylemler (hesap, güncel durum, istek sürmüyor).</summary>
+        private static ActionGate Connection(YardInput input)
         {
             if (!input.HasAccount)
             {
@@ -180,7 +188,7 @@ namespace ErlikBorcu.Client.Screens
             {
                 Floor = layer?.Title ?? "Kat —",
                 Embers = "Kor " + (state?.Generation != null ? Group(state.Generation.Embers) : "—"),
-                Ledger = "Paid —",
+                Ledger = "Paid " + (state?.Ledger?.Paid != null ? Group(state.Ledger.Paid.Count) : "—"),
             };
         }
 
@@ -560,6 +568,8 @@ namespace ErlikBorcu.Client.Screens
                     return "günün gelen kahramanı";
                 case "floor":
                     return "kadro eksik diye geldi";
+                case "intro":
+                    return "ilk gece kapıyı çalan";
                 default:
                     return kind ?? "—";
             }
@@ -583,14 +593,14 @@ namespace ErlikBorcu.Client.Screens
         private static string RarityName(string rarity) =>
             string.IsNullOrEmpty(rarity) ? "—" : char.ToUpperInvariant(rarity[0]) + rarity.Substring(1);
 
-        private static string ItemName(YardContent content, ItemView item)
+        internal static string ItemName(YardContent content, ItemView item)
         {
             var name = item.Item != null && content.ItemNames.TryGetValue(item.Item, out var named) ? named : RarityName(item.Rarity) + " " + SlotName(item.Slot).ToLowerInvariant();
             var affixes = item.Affixes?.Count ?? 0;
             return name + (affixes > 0 ? " · " + affixes + " affix" : "");
         }
 
-        private static string LayerTitle(YardContent content, string layerId) => content.Layer(layerId)?.Title ?? layerId ?? "—";
+        internal static string LayerTitle(YardContent content, string layerId) => content.Layer(layerId)?.Title ?? layerId ?? "—";
 
         private static string HeroName(SyncResponse state, Guid id) => (state.Heroes ?? new List<HeroView>()).FirstOrDefault(h => h.Id == id)?.Name ?? "?";
 

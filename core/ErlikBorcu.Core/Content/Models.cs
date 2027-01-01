@@ -290,6 +290,17 @@ namespace ErlikBorcu.Core.Content
         /// <summary>Satış içeren satırın kanon etiketi (kural 16). Böyle bir satır hiçbir hikâye karakterine verilmez.</summary>
         public const string SalesTag = "satis";
 
+        /// <summary>
+        /// Hikâye anı tetikleyicilerinin ön eki (F3-04, giriş: <c>on_intro_name</c>, <c>on_intro_first_melt</c>). Bunlar
+        /// kanondaki sabit satırlardır: tetikleyici başına tek satır, tek hitap (giriş Er'e söylenir). Çeşitleme ve hitap
+        /// kuralları (replik-sayisi, eksik-hitap) bunlara uygulanmaz.
+        /// </summary>
+        public const string StoryTriggerPrefix = "on_intro_";
+
+        /// <summary>Tetikleyici bir hikâye anının mı (<see cref="StoryTriggerPrefix"/>).</summary>
+        public static bool IsStoryTrigger(string trigger) =>
+            trigger != null && trigger.StartsWith(StoryTriggerPrefix, System.StringComparison.Ordinal);
+
         internal Bark(BarkId id, GlossaryEntry speaker, string trigger, string? condition, BarkCondition conditions, int weight,
             int cooldownSeconds, int cooldownTriggers, string text, IReadOnlyList<string> canonTags)
         {

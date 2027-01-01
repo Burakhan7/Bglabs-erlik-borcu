@@ -148,6 +148,12 @@ Blackening sayısı koşullarda kullanılmaz ve motora girmez; istemciye yalnız
 için her hitapta en az bir satır olmalı (`eksik-hitap`, hata); yazım bütçesi hitap başına 5 satırdır. `[PH]` ile
 başlayan satırlar yer tutucudur (`ph` etiketi); gerçek metinler F3-11’de gelir.
 
+**Hikâye anının satırları** (F3-04): `on_intro_` ile başlayan tetikleyiciler (`on_intro_name`, `on_intro_first_melt`)
+girişin tek seferlik sahnelerinde söylenir. Metni kanondan birebirdir ve yalnızca girişin hitabı için yazılır
+(`hitap==er`). Bu tetikleyiciler replik sayısı uyarısından (`replik-sayisi`) ve her hitapta bir satır kuralından
+(`eksik-hitap`) muaftır. Önek başka bir tetikleyiciye kapı açmaz: `on_introduction` gibi bir ad yine iki kurala da
+tabidir. 90 karakteri aşan kanon cümlesi satırın içinde satır sonuyla bölünür (ekran satırı aynen gösterir).
+
 **Satış (kanon kuralı 16).** Satış içeren satır `kanon_etiketleri`’nde `satis` taşır. Motor bu satırı hiçbir
 zaman vermez. Konuşanı hikâye karakteri (`karakter` ya da `ata`) olan satırda `satis` etiketi doğrulamada
 hatadır (`satis`).

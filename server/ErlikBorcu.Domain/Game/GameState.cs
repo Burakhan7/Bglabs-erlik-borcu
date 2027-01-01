@@ -62,12 +62,21 @@ public enum GameActionError
     UnknownDoorHero,
     DoorHeroNotWaiting,
     LodgeFull,
+
+    // ---- Giriş (F3-04) ----
+    IntroInProgress,
+    IntroStepMismatch,
+    IntroDone,
+    TutorialAlreadyStarted,
 }
 
 public enum CollectKind
 {
     Ordinary = 0,
     Deep = 1,
+
+    /// <summary>Girişin öğretici seferi (F3-04).</summary>
+    Tutorial = 2,
 }
 
 public enum DeathDecision
@@ -149,6 +158,12 @@ public sealed class GameRecords
 
     /// <summary>Mezarlıktaki taşların kahramanlarının adı ve sınıfı.</summary>
     public IEnumerable<GraveName> GraveNames { get; init; } = Array.Empty<GraveName>();
+
+    /// <summary>Defterin sayfaları (hesabın bütün kuşakları; defter kola aittir, F3-04).</summary>
+    public IEnumerable<LedgerPage> LedgerPages { get; init; } = Array.Empty<LedgerPage>();
+
+    /// <summary>Defterin Paid sütunu (hesabın bütün kuşakları).</summary>
+    public IEnumerable<LedgerPaidRow> LedgerPaid { get; init; } = Array.Empty<LedgerPaidRow>();
 }
 
 /// <summary>
@@ -196,6 +211,7 @@ public sealed partial class GameState
         Boss = records.BossSession is { IsOpen: true } open ? open : null;
         _lastClosed = records.BossSession is { IsOpen: false } closed ? closed : null;
         LoadDoor(records);
+        LoadLedger(records);
     }
 
     public Account Account { get; }
@@ -273,14 +289,15 @@ public sealed partial class GameState
     /// Geçen süreyi işler: her kuyruk Core'un <see cref="ExpeditionQueue.Visit"/>'iyle son işlenen andan sunucunun
     /// şimdiki zamanına kadar ilerler (çevrimdışı sınır, günlük bütçe, 04:00 TR gün dönümü, sefer süresi Core'da).
     /// Derin sefer gerçek zamanla yürür, işlenecek bir şeyi yoktur. Oyun açılmadıysa <paramref name="heir"/> ile ilk
-    /// kuşak açılır.
+    /// kuşak açılır: <paramref name="intro"/> verilirse o sürümün girişiyle (boş kadro, adım death; F3-04), verilmezse girişsiz
+    /// (giriş bitmiş sayılır, temel kadro içerikten; F3-04'ten önceki hesaplar gibi).
     /// </summary>
-    public SyncOutcome Sync(ContentPack pack, DateTimeOffset now, HeirName? heir = null)
+    public SyncOutcome Sync(ContentPack pack, DateTimeOffset now, HeirName? heir = null, IntroVariant? intro = null)
     {
         var started = false;
         if (Generation == null)
         {
-            Open(pack, heir ?? throw new InvalidOperationException("İlk kuşağı açmak için mirasçının adı gerekli."), now);
+            Open(pack, heir ?? throw new InvalidOperationException("İlk kuşağı açmak için mirasçının adı gerekli."), intro, now);
             started = true;
         }
 
@@ -339,6 +356,11 @@ public sealed partial class GameState
         if (!IsStarted)
         {
             return new StartOutcome(GameActionError.NotStarted);
+        }
+
+        if (IntroBlocks() is { } intro)
+        {
+            return new StartOutcome(intro);
         }
 
         Sync(pack, now);
@@ -408,6 +430,11 @@ public sealed partial class GameState
             return new StartOutcome(GameActionError.NotStarted);
         }
 
+        if (IntroBlocks() is { } intro)
+        {
+            return new StartOutcome(intro);
+        }
+
         Sync(pack, now);
         var generation = Generation!;
         if (!LayerExists(pack, layerId))
@@ -470,6 +497,11 @@ public sealed partial class GameState
         if (!IsStarted)
         {
             return CollectOutcome.Rejected(GameActionError.NotStarted, kind, queueIndex);
+        }
+
+        if (IntroBlocks() is { } intro)
+        {
+            return CollectOutcome.Rejected(intro, kind, queueIndex);
         }
 
         Sync(pack, now);
@@ -546,6 +578,11 @@ public sealed partial class GameState
         if (!IsStarted)
         {
             return new StartOutcome(GameActionError.NotStarted);
+        }
+
+        if (IntroBlocks() is { } intro)
+        {
+            return new StartOutcome(intro);
         }
 
         Sync(pack, now);
@@ -730,12 +767,22 @@ public sealed partial class GameState
     }
 
     /// <summary>
-    /// İlk kuşak: mirasçı, Karalık satırı, kaynaklar, ilk sıradan kuyruk ve temel kadro. Temel kadro içerik paketindeki
-    /// kahramanlardır (yer tutucu: kahraman gelişi ve kadro alt sınırı F2-08 / F4-01'de).
+    /// İlk kuşak: mirasçı, Karalık satırı, kaynaklar ve ilk sıradan kuyruk. Girişle açılırsa (F3-04) kadro boştur: ilk
+    /// hikâyeli kahraman girişte kapıdan gelir, temel kadronun kalanı girişten sonraki ilk dönüşte alt sınır kuralıyla.
+    /// Girişsiz açılışta temel kadro içerik paketindeki kahramanlardır (F3-04'ten önceki hesaplar böyle açıldı).
     /// </summary>
-    private void Open(ContentPack pack, HeirName heir, DateTimeOffset now)
+    private void Open(ContentPack pack, HeirName heir, IntroVariant? intro, DateTimeOffset now)
     {
         var start = LineageRules.StartFirst(Account.Id, heir.Value, now);
+        if (intro is { } variant)
+        {
+            IntroRules.Begin(start.Generation, variant);
+        }
+        else
+        {
+            IntroRules.Skip(start.Generation);
+        }
+
         Generation = start.Generation;
         Karalik = start.Karalik;
         Stats = start.Stats;
@@ -756,6 +803,11 @@ public sealed partial class GameState
             var queue = new DailyBudget(Account.Id, 0, GameDay.FromUtcSeconds(now.ToUnixTimeSeconds()).Number, minute);
             Queues.Add(queue);
             _added.Add(queue);
+        }
+
+        if (intro != null)
+        {
+            return;
         }
 
         // Kadro kimlik sırasıyla doğar; depo da bu sırayla okur (GameStore), yanıt sırası her okumada aynı.

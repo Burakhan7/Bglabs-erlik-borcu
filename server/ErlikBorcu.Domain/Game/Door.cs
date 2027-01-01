@@ -12,6 +12,9 @@ public enum DoorHeroKind
 
     /// <summary>Kadro temel sayının altındayken bir Ata Yurdu dönüşünde gelen (kanon: kadro alt sınırı).</summary>
     Floor = 1,
+
+    /// <summary>Girişte kapıyı çalan hikâyeli kahraman (F3-04); kuşak başına bir kez, first_hero adımında.</summary>
+    Intro = 2,
 }
 
 public enum DoorHeroStatus
@@ -46,7 +49,7 @@ public sealed class DoorHero
     }
 
     internal DoorHero(Guid accountId, Guid generationId, DoorHeroKind kind, long gameDay, long? returnNumber, int number,
-        TemplateHero hero, DateTimeOffset now)
+        TemplateHero hero, DateTimeOffset now, int returnOrder = 0)
     {
         Id = Guid.NewGuid();
         AccountId = accountId;
@@ -54,6 +57,7 @@ public sealed class DoorHero
         Kind = kind;
         GameDay = gameDay;
         ReturnNumber = returnNumber;
+        ReturnOrder = returnOrder;
         Number = number;
         TemplateId = hero.Template.Value;
         Class = hero.Class;
@@ -78,6 +82,12 @@ public sealed class DoorHero
 
     /// <summary>Alt sınır kahramanının geldiği dönüşün numarası (seed: kol.Door(gün).Roster(dönüş)); günlükte null.</summary>
     public long? ReturnNumber { get; private set; }
+
+    /// <summary>
+    /// Alt sınır kahramanının o dönüşteki sırası (0'dan). Dönüş başına bir kahraman gelir (0); girişten sonraki ilk dönüşte
+    /// temel kadronun kalanı birden gelir (0, 1, 2…; F3-04).
+    /// </summary>
+    public int ReturnOrder { get; private set; }
 
     /// <summary>Hesabın kapı sırası; kabul edilen kahramanın içerik kimliği buradan gelir (<see cref="ContentId"/>).</summary>
     public int Number { get; private set; }
@@ -110,9 +120,10 @@ public sealed class DoorHero
 
     /// <summary>
     /// Kadrodaki kimliği: Core kahramanı içerik kimliğiyle tanır ve bir takımda aynı kimlik iki kez olamaz; aynı
-    /// şablondan gelen kahramanlar bu yüzden kapı sırasıyla ayrışır (hero_0003_004).
+    /// şablondan gelen kahramanlar bu yüzden kapı sırasıyla ayrışır (hero_0003_004). Girişin hikâyeli kahramanı tektir,
+    /// içerikteki kimliğiyle gelir (hero_0001).
     /// </summary>
-    public string ContentId => $"{TemplateId}_{Number:D3}";
+    public string ContentId => Kind == DoorHeroKind.Intro ? TemplateId : $"{TemplateId}_{Number:D3}";
 
     internal void Accept(Guid heroId, Guid? replaced, DateTimeOffset now)
     {

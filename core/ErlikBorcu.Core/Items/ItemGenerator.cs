@@ -55,21 +55,7 @@ namespace ErlikBorcu.Core.Items
         /// <summary><paramref name="layer"/>'da düşen bir eşya üretir; <paramref name="rng"/> ilerler.</summary>
         public ItemInstance Generate(Layer layer, XorShift128Plus rng)
         {
-            if (layer == null)
-            {
-                throw new ArgumentNullException(nameof(layer));
-            }
-
-            if (rng == null)
-            {
-                throw new ArgumentNullException(nameof(rng));
-            }
-
-            if (!_pack.TryGetLayer(layer.Id, out var own) || !ReferenceEquals(own, layer))
-            {
-                throw new ArgumentException($"{layer.Id} bu içerik paketinin katı değil.", nameof(layer));
-            }
-
+            Check(layer, rng);
             var id = new ItemInstanceId(rng.NextULong());
             var rarity = PickRarity(layer.Order, rng);
             var ancestor = layer.Boss.Glossary;
@@ -97,6 +83,38 @@ namespace ErlikBorcu.Core.Items
             var affixes = _affixes.Roll(slot, ItemBalance.AffixCount(rarity), rng);
 
             return ItemInstance.Create(id, layer.Id, baseItem, slot, rarity, affixes, ItemTrace.FromAncestor(ancestor.Id), baseItem?.SetId);
+        }
+
+        /// <summary>
+        /// Garanti Common eşya (F3-04, girişin öğretici seferi). Çekiş sırası <see cref="Generate"/>'inkidir, nadirlik çekişi
+        /// yoktur: kimlik = NextULong(), yuva = NextInt(3); Common'da affix yok (<see cref="ItemBalance.AffixCount"/>),
+        /// taban eşya ve set yok.
+        /// </summary>
+        public ItemInstance GenerateCommon(Layer layer, XorShift128Plus rng)
+        {
+            Check(layer, rng);
+            var id = new ItemInstanceId(rng.NextULong());
+            var slot = Slots[rng.NextInt(Slots.Length)];
+            var affixes = _affixes.Roll(slot, ItemBalance.AffixCount(Rarity.Common), rng);
+            return ItemInstance.Create(id, layer.Id, null, slot, Rarity.Common, affixes, ItemTrace.FromAncestor(layer.Boss.Glossary.Id), null);
+        }
+
+        private void Check(Layer layer, XorShift128Plus rng)
+        {
+            if (layer == null)
+            {
+                throw new ArgumentNullException(nameof(layer));
+            }
+
+            if (rng == null)
+            {
+                throw new ArgumentNullException(nameof(rng));
+            }
+
+            if (!_pack.TryGetLayer(layer.Id, out var own) || !ReferenceEquals(own, layer))
+            {
+                throw new ArgumentException($"{layer.Id} bu içerik paketinin katı değil.", nameof(layer));
+            }
         }
 
         private static Rarity PickRarity(int layerOrder, XorShift128Plus rng)
