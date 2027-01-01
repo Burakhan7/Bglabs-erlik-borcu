@@ -30,13 +30,24 @@ internal sealed class ClockWindowLimiter : RateLimiter
         _lastUsedTicks = time.GetUtcNow().UtcTicks;
     }
 
-    /// <summary>Son izinden beri geçen süre; bölümlü sınırlayıcı boştaki bölümleri bununla temizler.</summary>
+    /// <summary>
+    /// Bölümlü sınırlayıcı, boşta kalma süresi 10 saniyeyi geçen bölümü siler ve yerine boş pencereli yeni bir sınırlayıcı
+    /// koyar (ASP.NET Core; gerçek zamanlı temizleyici). Bu yüzden içinde kullanılmış izin olan pencere boşta sayılmaz
+    /// (<c>null</c>): sayılsaydı sınıra takılan IP 10 saniye bekleyip yeni pencere alırdı. Pencere bitince (izinler sıfırlanınca)
+    /// süre son izinden sayılır ve bölüm silinebilir; yenisi aynı durumdan başlar.
+    /// </summary>
     public override TimeSpan? IdleDuration
     {
         get
         {
             lock (_gate)
             {
+                Roll();
+                if (_used > 0)
+                {
+                    return null;
+                }
+
                 return TimeSpan.FromTicks(Math.Max(0, _time.GetUtcNow().UtcTicks - _lastUsedTicks));
             }
         }

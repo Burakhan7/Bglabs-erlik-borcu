@@ -64,9 +64,33 @@ jobs:
           # PostgreSQL'li kimlik testleri her test için bu sunucuda boş bir veritabanı açıp siler.
           ERLIK_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=erlik_ci;Username=erlik
         # Asılan test 5 dakikada kesilir ve döküm bırakır (TestResults altında); döküm aşağıda artifact olarak yüklenir.
+        # Faz 2 kapısı (Category=Gate) aşağıda ayrı adımda koşar.
         run: >-
-          dotnet test --no-build --configuration Release --verbosity normal
+          dotnet test --no-build --configuration Release --verbosity normal --filter "Category!=Gate"
           --blame-hang-timeout 5m --blame-hang-dump-type mini --results-directory TestResults
+      - name: "Faz 2 kapısı: play-floor1 ve forge-boss (ErlikCli, süreç içi sunucu)"
+        # F2-09: CLI misafir hesaptan Goldblack zaferine kadar oynar; üç sahte boss denemesi reddedilmeli, ödül
+        # yazılmamalı. Sunucu süreç içinde (gerçek PostgreSQL, sahte saat, sabit kol_seed); senaryo çıktısı günlükte.
+        if: success() || failure()
+        env:
+          ERLIK_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=erlik_ci;Username=erlik
+        run: >-
+          dotnet test tools/ErlikCli.Tests --no-build --configuration Release --filter "Category=Gate"
+          --logger "console;verbosity=detailed" --blame-hang-timeout 5m --blame-hang-dump-type mini --results-directory TestResults
+      - name: "ErlikCli: çalışan API'ye gerçek HTTP ile"
+        # Süreç dışı, gerçek ağ ve gerçek saat: hesap açılır, sefer başlar (süresi gerçek zamanda geçer, burada beklenmez).
+        if: success() || failure()
+        env:
+          ERLIK_CLI_HOME: ${{ runner.temp }}/erlikcli
+        run: |
+          cli="dotnet tools/ErlikCli/bin/Release/net8.0/ErlikCli.dll"
+          $cli guest --server http://127.0.0.1:8080 --heir Er
+          $cli door accept 1 --server http://127.0.0.1:8080
+          $cli expedition start --minutes 30 --server http://127.0.0.1:8080
+          $cli sync --json --server http://127.0.0.1:8080 > /dev/null
+          $cli inventory list --server http://127.0.0.1:8080
+          # Sürenin dolmadığı sefer toplanamaz (409): istemci saati ileri alamaz.
+          if $cli expedition collect --server http://127.0.0.1:8080; then exit 1; fi
       - name: Asılan testin dökümü
         if: failure()
         uses: actions/upload-artifact@v7.0.2
