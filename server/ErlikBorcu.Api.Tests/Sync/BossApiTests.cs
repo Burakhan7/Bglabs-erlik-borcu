@@ -267,7 +267,7 @@ public sealed class BossApiTests : PostgresApiTest
         Assert.Equal(new[]
             {
                 "boss_session", "boss_session.boss", "boss_session.boss_max_hp", "boss_session.boss_name", "boss_session.boss_seed",
-                "boss_session.difficulty", "boss_session.expires_at", "boss_session.id", "boss_session.layer", "boss_session.opened_at",
+                "boss_session.difficulty", "boss_session.expires_at", "boss_session.id", "boss_session.incense_closed", "boss_session.layer", "boss_session.opened_at",
                 "boss_session.team", "boss_session.team[]", "boss_session.team[].class", "boss_session.team[].combat_id",
                 "boss_session.team[].damage", "boss_session.team[].equipment", "boss_session.team[].hero", "boss_session.team[].injured",
                 "boss_session.team[].max_hp", "boss_session.team[].speed", "boss_session.team[].toughness", "boss_session.team[].trust",
@@ -279,7 +279,8 @@ public sealed class BossApiTests : PostgresApiTest
                 "boss_result", "boss_result.embers", "boss_result.error", "boss_result.error_index", "boss_result.floor_cleared",
                 "boss_result.hash", "boss_result.items", "boss_result.items[]", "boss_result.items[].affixes", "boss_result.items[].equipped_hero",
                 "boss_result.items[].heirloom", "boss_result.items[].id", "boss_result.items[].item", "boss_result.items[].rarity",
-                "boss_result.items[].set", "boss_result.items[].slot", "boss_result.returned", "boss_result.returned[]",
+                "boss_result.items[].set", "boss_result.items[].slot",
+                "boss_result.items[].trace", "boss_result.items[].trace.ancestor", "boss_result.items[].trace.erlik_generation", "boss_result.items[].trace.hero", "boss_result.items[].trace.kind", "boss_result.items[].trace.read", "boss_result.returned", "boss_result.returned[]",
                 "boss_result.returned[].hero", "boss_result.returned[].status", "boss_result.session", "boss_result.status",
             },
             Paths(submit).Where(p => p.StartsWith("boss_result", StringComparison.Ordinal) &&

@@ -18,6 +18,9 @@ public sealed record DeepStartRequest(long? StateVersion, Guid? RequestId, IRead
 /// <summary>Dönüşü topla: "ordinary" (kuyrukla) ya da "deep".</summary>
 public sealed record CollectRequest(long? StateVersion, Guid? RequestId, string? Kind, int? QueueIndex);
 
+/// <summary>Yol Tütsüsü (F3-05): kuyruktaki süren sıradan sefere eldeki bir tütsü.</summary>
+public sealed record IncenseRequest(long? StateVersion, Guid? RequestId, int? QueueIndex);
+
 /// <summary>Ölüm kararı: "bury" ya da "melt".</summary>
 public sealed record DeathDecisionRequest(long? StateVersion, Guid? RequestId, Guid? HeroId, string? Decision);
 
@@ -84,7 +87,18 @@ public sealed record SyncResponse(
     IReadOnlyList<GraveView> Graveyard,
     string BarkSeed,
     IntroView Intro,
-    LedgerView Ledger);
+    LedgerView Ledger,
+    IncenseView Incense,
+    IncenseUsedView? IncenseUsed);
+
+/// <summary>
+/// Yol Tütsüsü (F3-05): elde bekleyen tütsü ve bir tütsünün tamamladığı süre (kanon: 120 dk). Tütsü satın alınır (F8); bu
+/// yanıtta satış bilgisi yoktur. Eldeki yoksa istemci tütsü düğmesini göstermez.
+/// </summary>
+public sealed record IncenseView(int Held, int Minutes);
+
+/// <summary>Yalnızca tütsü yanıtında: kuyruk, anında tamamlanan dakika, <c>completed</c> (120) ya da <c>partial</c> (kalanın tamamı).</summary>
+public sealed record IncenseUsedView(int QueueIndex, int Minutes, string Status);
 
 /// <summary>
 /// Giriş (F3-04). <c>step</c>: death, name, first_hero, tutorial_expedition, first_melt ya da done; <c>variant</c>:
@@ -138,9 +152,20 @@ public sealed record HeroView(Guid Id, string Name, string Class, string Status,
 
 /// <summary>Envanterdeki eşya; <c>id</c> sunucunun verdiği opak kimlik.</summary>
 public sealed record ItemView(Guid Id, string? Item, string Slot, string Rarity, IReadOnlyList<AffixView> Affixes, string? Set,
-    Guid? EquippedHero, bool Heirloom);
+    Guid? EquippedHero, bool Heirloom, ItemTraceView? Trace);
 
-public sealed record QueueView(int Index, long BudgetRemainingMinutes, long MinutesProcessed, ExpeditionView? Expedition);
+/// <summary>
+/// Eşyanın izi (F3-05, eşya kartı): <c>kind</c> ancestor (Tamu'daki bir ata: <c>ancestor</c> sözlük kimliği; ya da soyun
+/// önceki bir Erlik'i: <c>erlik_generation</c>) ya da hero (kahraman: <c>hero</c> adı). <c>read</c>: iz okundu mu.
+/// </summary>
+public sealed record ItemTraceView(string Kind, string? Ancestor, int? ErlikGeneration, string? Hero, bool Read);
+
+/// <summary>
+/// Sıradan kuyruk. <c>incense_minutes</c>: bir tütsünün şimdi tamamlayacağı dakika (Core: 120, kalan bütçe ya da seferin
+/// kalanı daha azsa o kadar); <c>incense_closed</c>: kapalıysa gerekçe (<c>no_running_expedition</c>, <c>budget_exhausted</c>).
+/// </summary>
+public sealed record QueueView(int Index, long BudgetRemainingMinutes, long MinutesProcessed, ExpeditionView? Expedition, int IncenseMinutes,
+    string? IncenseClosed);
 
 public sealed record ExpeditionView(
     string Layer,
@@ -166,7 +191,8 @@ public sealed record DeepView(
     int Depth,
     long Kills,
     long Embers,
-    IReadOnlyList<LootView> Loot);
+    IReadOnlyList<LootView> Loot,
+    string IncenseClosed);
 
 /// <summary>Seferde biriken ganimetin önizlemesi; kimliği yok (eşya toplanınca doğar).</summary>
 public sealed record LootView(string? Item, string Slot, string Rarity, IReadOnlyList<AffixView> Affixes, string? Set);
@@ -201,7 +227,7 @@ public sealed record FloorView(string Layer, int Depth, bool BossGateOpen, bool 
 /// oturum açılırken dondurulan haldir (stat, yaralılık, kuşam, güven); savaş yalnızca bu takımla doğrulanır.
 /// </summary>
 public sealed record BossSessionView(Guid Id, string Layer, string Boss, string BossName, string BossSeed, long Difficulty, long BossMaxHp,
-    DateTimeOffset OpenedAt, DateTimeOffset ExpiresAt, IReadOnlyList<CombatantView> Team);
+    DateTimeOffset OpenedAt, DateTimeOffset ExpiresAt, IReadOnlyList<CombatantView> Team, string IncenseClosed);
 
 /// <summary>
 /// Dondurulan takımın bir üyesi. <c>combat_id</c> girdi kaydında kahramanın adıdır (içerik kimliği). Statlar Core'un

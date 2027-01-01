@@ -372,7 +372,8 @@ public sealed class ExpeditionApiTests : PostgresApiTest
         "collected", "collected.defeated", "collected.embers", "collected.fallen", "collected.items", "collected.items[]",
         "collected.items[].affixes", "collected.items[].affixes[]", "collected.items[].affixes[].affix", "collected.items[].affixes[].value",
         "collected.items[].equipped_hero", "collected.items[].heirloom", "collected.items[].id", "collected.items[].item",
-        "collected.items[].rarity", "collected.items[].set", "collected.items[].slot", "collected.kind", "collected.queue_index",
+        "collected.items[].rarity", "collected.items[].set", "collected.items[].slot",
+        "collected.items[].trace", "collected.items[].trace.ancestor", "collected.items[].trace.erlik_generation", "collected.items[].trace.hero", "collected.items[].trace.kind", "collected.items[].trace.read", "collected.kind", "collected.queue_index",
         "collected.returned", "collected.returned[]", "collected.returned[].hero", "collected.returned[].status",
     }.Order(StringComparer.Ordinal).ToArray();
 

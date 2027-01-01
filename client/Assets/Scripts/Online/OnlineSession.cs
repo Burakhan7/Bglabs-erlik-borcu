@@ -82,7 +82,8 @@ namespace ErlikBorcu.Client.Online
             var auth = new AuthSession(transport, SecretStores.For(environment), environment.Name, clock);
             var cache = new GameCache(Path.Combine(Application.persistentDataPath, "cache"), environment.Name);
             Barks = new BarkCache(Path.Combine(Application.persistentDataPath, "cache"), environment.Name);
-            Client = new GameClient(new ApiClient(transport, auth, clock), cache, clock, new TaskDelay());
+            Client = new GameClient(new ApiClient(transport, auth, clock), cache, clock, new TaskDelay(),
+                new ReportStore(Path.Combine(Application.persistentDataPath, "cache"), environment.Name));
             Client.Notice += message => Debug.Log("[Erlik] " + message);
             if (ServerEnvironments.IsDevelopmentBuild)
             {

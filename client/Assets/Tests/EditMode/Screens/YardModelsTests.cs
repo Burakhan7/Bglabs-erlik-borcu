@@ -228,13 +228,14 @@ namespace ErlikBorcu.Client.Tests.Screens
             Assert.IsTrue(model.Actions.Enabled);
             Assert.IsNull(model.Status);
             var busyQueue = model.Well.Queues[0];
-            Assert.IsNull(busyQueue.Start);
             Assert.IsFalse(busyQueue.Collect.Enabled);
             Assert.AreEqual("Sefer bitmedi.", busyQueue.Collect.Reason);
-            var freeQueue = model.Well.Queues[1];
-            Assert.IsTrue(freeQueue.Start.Enabled);
-            CollectionAssert.AreEqual(new[] { YardDemo.Kaan, YardDemo.Bori }, freeQueue.StartTeam);
-            Assert.AreEqual("kat_0001", freeQueue.StartLayer);
+            Assert.IsNull(model.Well.Queues[1].Collect);
+            // F3-05: geliştirici başlatması yok; takım formda seçilir, boş takım düz metinle söylenir.
+            var form = model.Well.StartForm;
+            Assert.IsFalse(form.Start.Enabled);
+            Assert.AreEqual(ExpeditionScreens.TeamEmpty, form.Start.Reason);
+            Assert.AreEqual("kat_0001", form.Layers.Single(l => l.Selected).Id);
         }
 
         [Test]
@@ -250,9 +251,16 @@ namespace ErlikBorcu.Client.Tests.Screens
             var death = model.Well.PendingDeaths.Single();
             Assert.AreEqual("Kaan", death.Name);
             Assert.IsTrue(death.Bury.Enabled && death.Melt.Enabled);
-            Assert.IsFalse(model.Well.Queues[1].Start.Enabled);
-            StringAssert.Contains("göm ya da erit", model.Well.Queues[1].Start.Reason);
             Assert.IsTrue(model.Place(YardPlace.Well).HasWork);
+            // Sunucunun kilidi derin seferdedir (locked_actions: start_deep); düşen kahraman takıma seçilemez.
+            var navigation = new YardNavigation();
+            navigation.SelectKind(StartKind.Deep);
+            navigation.ToggleHero(YardDemo.Bori);
+            navigation.SelectTelling(true);
+            var form = Build(input, navigation).Well.StartForm;
+            Assert.IsFalse(form.Start.Enabled);
+            Assert.AreEqual(ExpeditionScreens.DeathPending, form.Start.Reason);
+            Assert.IsFalse(form.Team.Single(t => t.Id == YardDemo.Kaan.ToString()).Enabled);
         }
 
         // ---- Kuyu: kalan süre sunucu saatiyle ----
@@ -264,10 +272,10 @@ namespace ErlikBorcu.Client.Tests.Screens
             var later = Online();
             later.ServerNow = YardDemo.Now.AddMinutes(30);
             var done = Online();
-            done.ServerNow = YardDemo.Now.AddHours(5);
+            done.ServerNow = YardDemo.Now.AddHours(24);
 
-            Assert.AreEqual("Kalan ≈ 1 sa 15 dk", Build(atSync).Well.Queues[0].Remaining);
-            Assert.AreEqual("Kalan ≈ 45 dk", Build(later).Well.Queues[0].Remaining);
+            Assert.AreEqual("Kalan ≈ 23 sa 15 dk", Build(atSync).Well.Queues[0].Remaining);
+            Assert.AreEqual("Kalan ≈ 22 sa 45 dk", Build(later).Well.Queues[0].Remaining);
             Assert.AreEqual("Kalan ≈ 0 sn", Build(done).Well.Queues[0].Remaining, "bitti bilgisi yalnızca sunucudan gelir");
         }
 
@@ -326,7 +334,7 @@ namespace ErlikBorcu.Client.Tests.Screens
         [Test]
         public void Strip_DescribesTheRunningExpedition()
         {
-            Assert.AreEqual("Kat 1 · Golden Pit — Aybike, Tolun · derinlik %37 · 18 kormos", Build(Online()).Strip);
+            Assert.AreEqual("Kat 1 · Golden Pit — Aybike, Tolun · boss kapısına %63 · kalan ≈ 23 sa 15 dk", Build(Online()).Strip);
 
             var idle = Online();
             idle.State.Queues[0].Expedition = null;
@@ -520,15 +528,30 @@ namespace ErlikBorcu.Client.Tests.Screens
             var crow = Online();
             crow.Crow = new CrowLine("Kuyu bekliyor.", true);
             yield return Build(crow);
+            // F3-05: başlatma formu (derin, onaylı), tütsü ve dönüş raporu.
+            var deep = new YardNavigation();
+            deep.SelectKind(StartKind.Deep);
+            deep.ToggleHero(YardDemo.Kaan);
+            deep.SelectTelling(false);
+            deep.SetRisk(new CrowLine("Derin yol uzun.", false));
+            yield return Build(Online(), deep);
+            yield return Build(YardDemo.ReportInput(Content, online: true));
+            var seen = YardDemo.ReportInput(Content, online: true);
+            seen.Reports.MarkSeen(YardDemo.ReportId);
+            var opened = new YardNavigation();
+            opened.OpenReport(YardDemo.ReportId);
+            yield return Build(seen, opened);
         }
 
         private static IEnumerable<ButtonModel> Buttons(YardModel model)
         {
             foreach (var q in model.Well.Queues)
             {
-                if (q.Start != null) yield return q.Start;
                 if (q.Collect != null) yield return q.Collect;
+                if (q.Incense != null) yield return q.Incense.Use;
             }
+
+            if (model.Well.StartForm != null) yield return model.Well.StartForm.Start;
 
             if (model.Well.Deep.Collect != null) yield return model.Well.Deep.Collect;
             foreach (var d in model.Well.PendingDeaths)

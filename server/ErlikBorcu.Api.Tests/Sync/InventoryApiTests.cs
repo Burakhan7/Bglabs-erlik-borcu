@@ -293,7 +293,7 @@ public sealed class InventoryApiTests : PostgresApiTest
         Assert.Equal(new[] { "anvil", "anvil.action", "anvil.embers_gained", "anvil.embers_spent", "anvil.item", "anvil.result",
                 "anvil.result.affixes", "anvil.result.affixes[]", "anvil.result.affixes[].affix", "anvil.result.affixes[].value",
                 "anvil.result.equipped_hero", "anvil.result.heirloom", "anvil.result.id", "anvil.result.item", "anvil.result.rarity",
-                "anvil.result.set", "anvil.result.slot" },
+                "anvil.result.set", "anvil.result.slot", "anvil.result.trace", "anvil.result.trace.ancestor", "anvil.result.trace.erlik_generation", "anvil.result.trace.hero", "anvil.result.trace.kind", "anvil.result.trace.read" },
             Paths(responses[1]).Where(p => p.StartsWith("anvil", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
     }
 

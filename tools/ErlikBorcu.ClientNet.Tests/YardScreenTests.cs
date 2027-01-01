@@ -63,18 +63,17 @@ namespace ErlikBorcu.ClientNet.Tests
             Assert.False(model.Place(YardPlace.Door).HasWork);
             Assert.Equal(Game.State.Heroes.Count, model.Lodge.Roster.Count);
 
-            // Kuyu: boş kuyruğun geliştirici düğmesi, modelin verdiği takım ve katla sefer başlatır.
-            var queue = model.Well.Queues[0];
-            Assert.True(queue.Start.Enabled, queue.Start.Reason);
-            Assert.Equal(first.Id.Value, queue.StartLayer);
-            var team = queue.StartTeam.ToList();
+            // Kuyu (F3-05): başlatma formu; takım kadrodan seçilir, sefer 24 saat.
+            Assert.Equal(ExpeditionScreens.TeamEmpty, model.Well.StartForm.Start.Reason);
+            Assert.Equal(first.Id.Value, model.Well.StartForm.Layers.Single(l => l.Selected).Id);
+            Ok(await StartFromFormAsync(_content, _navigation), "sefer başlat");
+            var team = Game.State.Queues[0].Expedition.Team.ToList();
             Assert.NotEmpty(team);
-            Ok(await Game.StartOrdinaryAsync(queue.Index, queue.StartTeam, queue.StartLayer, YardModels.DebugExpeditionMinutes, _ct), "sefer başlat");
 
             model = Model();
-            queue = model.Well.Queues[0];
+            var queue = model.Well.Queues[0];
             Assert.True(queue.HasExpedition);
-            Assert.Equal("Kalan ≈ 2 sa 0 dk", queue.Remaining);
+            Assert.Equal("Kalan ≈ 24 sa", queue.Remaining);
             Assert.False(queue.Collect.Enabled);
             StringAssert(model.Strip, first.Name);
             Assert.Equal(team.Count, model.Lodge.Roster.Count(r => r.Activity == "seferde"));
@@ -82,8 +81,10 @@ namespace ErlikBorcu.ClientNet.Tests
 
             // Kalan süre sunucu saatiyle azalır (yeni istek olmadan); bitti bilgisi sunucudan gelir.
             AdvanceBoth(TimeSpan.FromMinutes(30));
-            Assert.Equal("Kalan ≈ 1 sa 30 dk", Model().Well.Queues[0].Remaining);
-            AdvanceBoth(TimeSpan.FromMinutes(91));
+            Assert.Equal("Kalan ≈ 23 sa 30 dk", Model().Well.Queues[0].Remaining);
+            AdvanceBoth(TimeSpan.FromHours(12));
+            Ok(await Game.SyncAsync(null, _ct), "sync");
+            AdvanceBoth(TimeSpan.FromHours(12));
             Ok(await Game.SyncAsync(null, _ct), "sync");
             model = Model();
             Assert.Equal("Bitti: dönüş bekliyor.", model.Well.Queues[0].Remaining);

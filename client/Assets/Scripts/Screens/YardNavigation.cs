@@ -154,6 +154,12 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Kapı'da "değiştir" açılmış kapı kahramanı (kadrodan kimin yerine alınacağı seçiliyor).</summary>
         public Guid? ReplaceFor { get; private set; }
 
+        /// <summary>Sefer sekmesindeki başlatma formunun seçimleri (F3-05).</summary>
+        public ExpeditionDraft Draft { get; } = new ExpeditionDraft();
+
+        /// <summary>Defter ya da Kuşam'dan yeniden açılan dönüş raporu; null ise görülmemiş rapor (varsa) gösterilir.</summary>
+        public Guid? Report { get; private set; }
+
         /// <summary>Gezinme değişti (ekran yeniden çizilir).</summary>
         public event Action Changed;
 
@@ -198,6 +204,63 @@ namespace ErlikBorcu.Client.Screens
         public void CancelReplace()
         {
             ReplaceFor = null;
+            Changed?.Invoke();
+        }
+
+        // ---- Sefer formu (F3-05) ----
+
+        public void SelectKind(StartKind kind)
+        {
+            Draft.Kind = kind;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Kahramanı takıma ekler ya da çıkarır.</summary>
+        public void ToggleHero(Guid hero)
+        {
+            Draft.Toggle(hero);
+            Changed?.Invoke();
+        }
+
+        public void SelectLayer(string layer)
+        {
+            Draft.Layer = layer;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Derin seferde takıma söylenecek: gerçek ya da yalan (açık onayın ilk adımı).</summary>
+        public void SelectTelling(bool truth)
+        {
+            Draft.Truth = truth;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Crow'un risk satırı (derin seçilince bir kez sorulur; satır yoksa null).</summary>
+        public void SetRisk(CrowLine line)
+        {
+            Draft.Risk = line;
+            Draft.RiskAsked = true;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Sefer başladı: form boşalır.</summary>
+        public void ResetDraft()
+        {
+            Draft.Reset();
+            Changed?.Invoke();
+        }
+
+        // ---- Dönüş raporu (F3-05) ----
+
+        public void OpenReport(Guid report)
+        {
+            Report = report;
+            Changed?.Invoke();
+        }
+
+        public void CloseReport()
+        {
+            Report = null;
             Changed?.Invoke();
         }
     }

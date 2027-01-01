@@ -82,6 +82,10 @@ namespace ErlikBorcu.Client.Yard
             });
             yield return Shot(hub, YardHub.Layout.Portrait, "portrait-alcak-ses", () => navigation.Select(YardTab.Expedition));
 
+            // Sefer ekranları (F3-05): başlatma formu, derin seferin riski ve onayı, tütsü, dönüş raporu (iki düzende).
+            yield return ExpeditionShots(hub, content, YardHub.Layout.Portrait, "portrait");
+            yield return ExpeditionShots(hub, content, YardHub.Layout.Landscape, "landscape");
+
             // Giriş (F3-04): avlunun üstünde beş sahne, örnek adımlarla (IntroDemo). Sayfa, sahnenin ilk sayfasından dokunarak.
             yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-olum", IntroScript.StepDeath, 0);
             yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-mektup", IntroScript.StepDeath, 3);
@@ -102,6 +106,48 @@ namespace ErlikBorcu.Client.Yard
             Application.Quit(exitCode);
         }
 
+        /// <summary>
+        /// Sefer ekranlarının dört görüntüsü: sıradan sefer formu (iki kahraman seçili, form panelin altında), derin seferin riski ve
+        /// onayı, tütsülü kuyruk ve Crow satırlı dönüş raporu (derin: ganimet kartları, yaralı, ölüm kararı).
+        /// </summary>
+        private IEnumerator ExpeditionShots(YardHub hub, YardContent content, YardHub.Layout layout, string prefix)
+        {
+            var navigation = hub.Navigation;
+            IYardActions actions = hub;
+            hub.UseSource(() => YardDemo.Input(content, online: true));
+            yield return Shot(hub, layout, prefix + "-sefer-formu", () =>
+            {
+                navigation.ResetDraft();
+                navigation.Select(YardTab.Expedition);
+                navigation.ToggleHero(YardDemo.Kaan);
+                navigation.ToggleHero(YardDemo.Bori);
+            }, after: () => hub.ScrollPanelTo(0));
+            yield return Shot(hub, layout, prefix + "-sefer-derin", () =>
+            {
+                navigation.ResetDraft();
+                navigation.Select(YardTab.Expedition);
+                actions.SelectKind(StartKind.Deep);
+                navigation.ToggleHero(YardDemo.Kaan);
+                navigation.SelectTelling(true);
+            }, after: () => hub.ScrollPanelTo(0));
+            yield return Shot(hub, layout, prefix + "-sefer-tutsu", () =>
+            {
+                navigation.ResetDraft();
+                navigation.Select(YardTab.Expedition);
+            });
+
+            // Rapor: aynı rapor nesnesi her çizimde (Crow satırı bir kez seçilir ve raporda kalır).
+            var report = YardDemo.ReportInput(content, online: true);
+            hub.UseSource(() =>
+            {
+                var input = YardDemo.ReportInput(content, online: true);
+                input.Reports = report.Reports;
+                return input;
+            });
+            yield return Shot(hub, layout, prefix + "-donus-raporu", () => navigation.Select(YardTab.Expedition));
+            navigation.ResetDraft();
+        }
+
         /// <summary>Girişin bir sayfası: adımın örnek durumu, sahnenin ilk sayfasından <paramref name="page"/> kez dokunulmuş.</summary>
         private IEnumerator IntroShot(YardHub hub, YardContent content, YardHub.Layout layout, string name, string step, int page,
             int? tutorialSeconds = null)
@@ -119,7 +165,7 @@ namespace ErlikBorcu.Client.Yard
             }, YardHub.IntroFadeSeconds + 0.1f);
         }
 
-        private IEnumerator Shot(YardHub hub, YardHub.Layout layout, string name, Action navigate, float settle = 0)
+        private IEnumerator Shot(YardHub hub, YardHub.Layout layout, string name, Action navigate, float settle = 0, Action after = null)
         {
             var size = layout == YardHub.Layout.Portrait ? new Vector2Int(720, 1280) : new Vector2Int(1280, 720);
             Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
@@ -137,6 +183,12 @@ namespace ErlikBorcu.Client.Yard
             hub.Refresh();
             for (var i = 0; i < 3; i++)
             {
+                yield return null;
+            }
+
+            if (after != null)
+            {
+                after();
                 yield return null;
             }
 

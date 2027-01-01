@@ -123,6 +123,8 @@ Sunucu kendi saatini kullanır ve istemci bu saati ileri alamaz. Saati değişti
 - 24 saatlik bir sefer 24 saat sürer.
 - `play-floor1` iki 60 dakikalık seferle boss kapısını açtığı için staging'de yaklaşık iki saat çalışır. Süreç bu
   arada uyur; kapatılırsa senaryo yarıda kalır. Hesap profilde kalır ve tek tek komutlarla sürdürülebilir.
+- `--minutes 60` bir test kısaltmasıdır (F3-05): içerikte sıradan sefer süresi yoktur, süre istemciden gelir ve sunucu
+  30-1.440 dakikayı kabul eder. Kanonda sıradan sefer 24 saattir; oyun ekranı her zaman 1.440 dakika gönderir.
 - Derin sefer 120 dakikadır.
 - JWT 15 dakikada dolar. CLI refresh jetonuyla, o da geçmezse kurulum sırrıyla yeniden girer.
 

@@ -20,7 +20,7 @@ public static class GameSummary
     public static readonly IReadOnlyList<string> DeathDecisionLocks = new[] { "start_deep" };
 
     public static SyncResponse Build(GameState state, ContentPack pack, DateTimeOffset now, CollectOutcome? collected = null,
-        AnvilOutcome? anvil = null, BossResult? boss = null, DoorOutcome? door = null)
+        AnvilOutcome? anvil = null, BossResult? boss = null, DoorOutcome? door = null, IncenseOutcome? incense = null)
     {
         var generation = state.Generation!;
         var tier = state.Tier ?? BlackeningTier.Er;
@@ -46,10 +46,7 @@ public static class GameSummary
             RosterOrder(state.Heroes.Where(h => !h.IsGone)).Select(h => new HeroView(h.Id, h.Name, Snake(h.Class), Snake(h.Status), h.Trust, h.IsStory))
                 .ToArray(),
             InventoryOrder(state.Items).Select(Item).ToArray(),
-            state.Queues.Select(q => new QueueView(q.QueueIndex,
-                ExpeditionQueue.DailyBudgetMinutes - (q.GameDay == day.Number ? q.UsedMinutes : 0),
-                processed.GetValueOrDefault(q.QueueIndex),
-                Expedition(state.ExpeditionIn(q.QueueIndex)))).ToArray(),
+            state.Queues.Select(q => Queue(state, pack, now, q, day, processed)).ToArray(),
             Deep(state, pack, now),
             new LocksView(pending.Length > 0, pending, pending.Length > 0 ? DeathDecisionLocks : Array.Empty<string>()),
             collected == null
@@ -71,7 +68,22 @@ public static class GameSummary
             state.BarkSeedOf(day).Value.ToString("x16", CultureInfo.InvariantCulture),
             Intro(state, pack, now),
             new LedgerView(state.LedgerPaid.Select(r => new LedgerPaidView(r.Number, Snake(r.Source), r.WrittenAt)).ToArray(),
-                state.LedgerPages.Select(p => new LedgerPageView(p.Number, p.Ancestor, p.Text, p.WrittenAt)).ToArray()));
+                state.LedgerPages.Select(p => new LedgerPageView(p.Number, p.Ancestor, p.Text, p.WrittenAt)).ToArray()),
+            new IncenseView(state.IncenseHeld, RoadIncense.Minutes),
+            incense == null ? null : new IncenseUsedView(incense.QueueIndex, incense.Minutes, Snake(incense.Status)));
+    }
+
+    /// <summary>Kuyruk: bugün kalan bütçe, son işlenen dakika, sefer ve bir tütsünün şimdi tamamlayacağı (Core'un önizlemesi).</summary>
+    private static QueueView Queue(GameState state, ContentPack pack, DateTimeOffset now, Domain.Game.DailyBudget q, GameDay day,
+        IReadOnlyDictionary<int, long> processed)
+    {
+        var incense = state.PreviewIncense(pack, q.QueueIndex, now);
+        return new QueueView(q.QueueIndex,
+            ExpeditionQueue.DailyBudgetMinutes - (q.GameDay == day.Number ? q.UsedMinutes : 0),
+            processed.GetValueOrDefault(q.QueueIndex),
+            Expedition(state.ExpeditionIn(q.QueueIndex)),
+            incense.Minutes,
+            incense.Closed == IncenseClosedReason.None ? null : Snake(incense.Closed));
     }
 
     private static IntroView Intro(GameState state, ContentPack pack, DateTimeOffset now)
@@ -105,7 +117,11 @@ public static class GameSummary
 
     private static ItemView Item(InventoryItem i) =>
         new(i.Id, i.BaseItemId, Snake(i.Slot), Snake(i.Rarity), i.Affixes.Select(a => new AffixView(a.AffixId, a.ValueRaw)).ToArray(), i.SetId,
-            i.EquippedHeroId, i.IsHeirloom);
+            i.EquippedHeroId, i.IsHeirloom, Trace(i));
+
+    private static ItemTraceView? Trace(InventoryItem i) => i.TraceKind is not { } kind
+        ? null
+        : new ItemTraceView(Snake(kind), i.TraceAncestor, i.TraceErlikGeneration, i.TraceHero, i.TraceRead);
 
     private static LootView Loot(ItemSnapshot i) =>
         new(i.BaseItemId, Snake(i.Slot), Snake(i.Rarity), i.Affixes.Select(a => new AffixView(a.AffixId, a.ValueRaw)).ToArray(), i.SetId);
@@ -136,7 +152,7 @@ public static class GameSummary
         }).ToArray();
         return new BossSessionView(session.Id, session.LayerId, session.BossId, battle.Boss.Definition.Name,
             state.SeedOf(session).Value.ToString("x16", System.Globalization.CultureInfo.InvariantCulture), session.DifficultyRaw, battle.Boss.MaxHp,
-            session.OpenedAt, session.ExpiresAt, team);
+            session.OpenedAt, session.ExpiresAt, team, Snake(battle.IncenseClosedReason));
     }
 
     private static BossResultView BossResult(BossResult r) =>
@@ -161,6 +177,6 @@ public static class GameSummary
         return new DeepView(deep.LayerId, deep.Team.Select(m => m.HeroId).ToArray(), Snake(deep.Telling), DeepRules.DurationMinutes,
             progress!.MinutesElapsed, slot.IsFinished(Math.Max(now.ToUnixTimeSeconds(), slot.StartMinute * 60)),
             DateTimeOffset.FromUnixTimeSeconds((deep.StartMinute + DeepRules.DurationMinutes) * 60), progress.Depth.BasisPoints, progress.Kills,
-            progress.Embers, progress.Loot.Select(i => Loot(ItemSnapshot.From(i))).ToArray());
+            progress.Embers, progress.Loot.Select(i => Loot(ItemSnapshot.From(i))).ToArray(), Snake(RoadIncense.ClosedReasonFor(ExpeditionKind.Deep)));
     }
 }

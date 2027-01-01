@@ -9,7 +9,7 @@ public sealed record ActionResult(ActionStatus Status, string Body);
 
 /// <summary>Domain eyleminin sonucu: hata (ya da None), çakışan kahraman ve yanıta eklenecek dönüş ya da örs özeti.</summary>
 public sealed record ActionOutcome(GameActionError Error, Guid? Hero = null, CollectOutcome? Collected = null, AnvilOutcome? Anvil = null,
-    BossResult? Boss = null, DoorOutcome? Door = null);
+    BossResult? Boss = null, DoorOutcome? Door = null, IncenseOutcome? Incense = null);
 
 /// <summary>
 /// Oyun eylemlerinin ortak akışı (sefer F2-04, envanter F2-05, boss F2-06). Her eylem /sync'teki gibi satır kilidiyle ve
@@ -77,7 +77,7 @@ public sealed class GameActionRunner
         }
 
         state.Account.BumpStateVersion();
-        var body = JsonSerializer.Serialize(GameSummary.Build(state, _pack, now, outcome.Collected, outcome.Anvil, outcome.Boss, outcome.Door), GameSummary.Json);
+        var body = JsonSerializer.Serialize(GameSummary.Build(state, _pack, now, outcome.Collected, outcome.Anvil, outcome.Boss, outcome.Door, outcome.Incense), GameSummary.Json);
         var current = await session.CommitAsync(new StoredAction(requestId, action, ActionStatus.Ok, body, now), ct);
         return current != null ? Error(ActionStatus.Stale, "stale_state_version", current.Value) : new ActionResult(ActionStatus.Ok, body);
     }

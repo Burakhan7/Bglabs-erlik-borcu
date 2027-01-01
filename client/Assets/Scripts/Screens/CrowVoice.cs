@@ -32,7 +32,8 @@ namespace ErlikBorcu.Client.Screens
     /// sayısı buraya hiç girmez: motor yalnızca <c>crow_address</c>'i görür.
     /// <list type="bullet">
     ///   <item><c>on_hub_enter</c>: avlu açılıp ilk durum geldiğinde (önbellekteki durum dahil), bir kez.</item>
-    ///   <item><c>on_expedition_return</c>: toplama yanıtı (<c>collected</c>) her yeni state_version'da bir kez ("sen yokken").</item>
+    ///   <item><c>on_expedition_return</c>: dönüş raporu ilk gösterildiğinde, rapor başına bir kez ("sen yokken", F3-05). Satır
+    ///   raporun başında görünür, avlunun balonunda değil (<see cref="SpeakReturn"/>).</item>
     /// </list>
     /// Hitap ya da bark_seed okunamazsa tetiklenme olmaz ve balon görünmez. Aday yoksa da balon görünmez (motor uydurmaz).
     /// </summary>
@@ -48,7 +49,6 @@ namespace ErlikBorcu.Client.Screens
         private BarkHistory _history;
         private Guid? _historyOf;
         private bool _entered;
-        private long? _lastReturn;
 
         /// <param name="pack">İçerik (ContentPack); null ise Crow hiç konuşmaz.</param>
         /// <param name="cache">Geçmişin cihazdaki yeri; null ise geçmiş yalnızca bellekte (testler).</param>
@@ -86,15 +86,27 @@ namespace ErlikBorcu.Client.Screens
             {
                 // Önbellekteki eski durumda bark_seed yoksa avlu girişi güncel durum gelince tetiklenir.
                 _entered = Fire(HubEnter, input, Facts(state, input.Content, null));
-                _lastReturn = state.Collected != null ? state.StateVersion : (long?)null;
-            }
-            else if (state.Collected != null && _lastReturn != state.StateVersion)
-            {
-                _lastReturn = state.StateVersion;
-                Fire(ExpeditionReturn, input, Facts(state, input.Content, state.Collected));
             }
 
             return Current;
+        }
+
+        /// <summary>
+        /// Dönüş raporunun "sen yokken" satırı (F3-05, <c>on_expedition_return</c>): olgular raporun <c>collected</c>'ından. Balon
+        /// değişmez; satır rapora yazılır ve rapor yeniden açılınca aynı satır görünür. Motor çağrılamazsa ya da satır yoksa null.
+        /// </summary>
+        public CrowLine SpeakReturn(ReturnReport report, YardInput input)
+        {
+            var state = input?.State;
+            if (state == null || report?.Collected == null)
+            {
+                return null;
+            }
+
+            var current = Current;
+            var line = Fire(ExpeditionReturn, input, Facts(state, input.Content, report.Collected)) ? Current : null;
+            Current = current;
+            return line;
         }
 
         /// <summary>

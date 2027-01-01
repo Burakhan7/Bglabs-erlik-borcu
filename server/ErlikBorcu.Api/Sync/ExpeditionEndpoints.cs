@@ -73,6 +73,22 @@ public static class ExpeditionEndpoints
             return ActionHttp.Send(await service.CollectAsync(account, r.RequestId!.Value, r.StateVersion!.Value, kind.Value, r.QueueIndex, ct));
         });
 
+        // F3-05: Yol Tütsüsü. Eldeki tütsüyü kullanır; satın alma yok (F8).
+        group.MapPost("/incense", async (IncenseRequest? r, HttpContext context, ExpeditionService service, CancellationToken ct) =>
+        {
+            if (ActionHttp.Common(context, r?.StateVersion, r?.RequestId, out var account) is { } error)
+            {
+                return error;
+            }
+
+            if (r!.QueueIndex is not { } queue)
+            {
+                return ActionHttp.Invalid("queue_index_required");
+            }
+
+            return ActionHttp.Send(await service.UseIncenseAsync(account, r.RequestId!.Value, r.StateVersion!.Value, queue, ct));
+        });
+
         group.MapPost("/death-decision", async (DeathDecisionRequest? r, HttpContext context, ExpeditionService service, CancellationToken ct) =>
         {
             if (ActionHttp.Common(context, r?.StateVersion, r?.RequestId, out var account) is { } error)
