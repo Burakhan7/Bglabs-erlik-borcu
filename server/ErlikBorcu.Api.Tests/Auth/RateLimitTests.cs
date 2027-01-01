@@ -61,6 +61,27 @@ public class RateLimitTests
     }
 
     [Fact]
+    public async Task FullWindow_IsNotForgotten_WhenThePartitionSitsIdle()
+    {
+        // ASP.NET Core'un bölümlü sınırlayıcısı (gerçek zamanlı, ~100 ms'de bir) IdleDuration'ı 10 saniyeyi geçen bölümü
+        // atar; yerine gelen yeni sınırlayıcının penceresi boştur. Pencere doluyken bölüm boşta sayılmamalı: yoksa sınıra
+        // takılan IP 10 saniye bekleyip yeni pencere alır (10 dakikada 1 yerine 10 saniyede 1).
+        using var api = Api("Guest", 1);
+        using var client = api.CreateClient();
+        var windowStart = (api.Time.GetUtcNow().ToUnixTimeSeconds() / 600 + 1) * 600;
+        api.Time.SetUtcNow(DateTimeOffset.FromUnixTimeSeconds(windowStart + 10));
+
+        using var first = await client.PostJson("/auth/guest", new { install_secret = TestApi.NewInstallSecret() });
+        api.Time.Advance(TimeSpan.FromSeconds(60));
+        // Temizleyicinin en az bir kez çalışması için gerçek zaman geçer.
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+        using var second = await client.PostJson("/auth/guest", new { install_secret = TestApi.NewInstallSecret() });
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+    }
+
+    [Fact]
     public async Task Window_ResetsAfterItEnds()
     {
         // Sınırlayıcı sunucunun saatiyle (TimeProvider) işler: test gerçek süre beklemez, sahte saati ilerletir.
