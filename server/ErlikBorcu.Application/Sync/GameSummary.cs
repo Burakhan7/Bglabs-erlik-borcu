@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ErlikBorcu.Core.Barks;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Expeditions;
 using ErlikBorcu.Core.Expeditions.DailyBudget;
@@ -29,6 +30,8 @@ public static class GameSummary
         var lamp = state.WellLampAt(now);
         var processed = state.LastSync?.Queues.ToDictionary(q => q.QueueIndex, q => q.MinutesProcessed) ?? new Dictionary<int, long>();
         var pending = state.PendingDeaths.Select(h => h.Id).ToArray();
+        var prices = new AnvilPricing(pack);
+        ItemView Item(InventoryItem i) => GameSummary.Item(i, prices);
 
         return new SyncResponse(
             state.Account.StateVersion,
@@ -57,10 +60,10 @@ public static class GameSummary
             anvil == null
                 ? null
                 : new AnvilView(Snake(anvil.Action), anvil.ItemId, anvil.EmbersGained, anvil.EmbersSpent,
-                    anvil.Result == null ? null : Item(anvil.Result)),
+                    anvil.Result == null ? null : Item(anvil.Result), anvil.Tone is { } tone ? RerollTones.Name(tone) : null, anvil.PageWritten),
             pack.Layers.Select(l => Floor(state, l.Id.Value)).ToArray(),
             BossSession(state, pack),
-            boss == null ? null : BossResult(boss),
+            boss == null ? null : BossResult(boss, Item),
             new LodgeView(state.RosterCount, state.BaseRoster, state.LodgeSlots, state.Door.Select(d => new DoorHeroView(d.Id, Snake(d.Kind), d.Name,
                 Snake(d.Class), d.Profession, d.Wish, d.Origin, d.ArrivedAt)).ToArray()),
             door?.DoorHero == null ? null : new DoorResultView(door.DoorHero.Id, Snake(door.DoorHero.Status), door.Hero?.Id, door.Departed),
@@ -115,9 +118,12 @@ public static class GameSummary
     public static string Snake<T>(T value)
         where T : struct, Enum => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
 
-    private static ItemView Item(InventoryItem i) =>
-        new(i.Id, i.BaseItemId, Snake(i.Slot), Snake(i.Rarity), i.Affixes.Select(a => new AffixView(a.AffixId, a.ValueRaw)).ToArray(), i.SetId,
-            i.EquippedHeroId, i.IsHeirloom, Trace(i));
+    private static ItemView Item(InventoryItem i, AnvilPricing prices)
+    {
+        var price = prices.Of(i);
+        return new(i.Id, i.BaseItemId, Snake(i.Slot), Snake(i.Rarity), i.Affixes.Select(a => new AffixView(a.AffixId, a.ValueRaw)).ToArray(), i.SetId,
+            i.EquippedHeroId, i.IsHeirloom, Trace(i), price.MeltEmbers, price.RerollCost);
+    }
 
     private static ItemTraceView? Trace(InventoryItem i) => i.TraceKind is not { } kind
         ? null
@@ -155,7 +161,7 @@ public static class GameSummary
             session.OpenedAt, session.ExpiresAt, team, Snake(battle.IncenseClosedReason));
     }
 
-    private static BossResultView BossResult(BossResult r) =>
+    private static BossResultView BossResult(BossResult r, Func<InventoryItem, ItemView> Item) =>
         new(r.SessionId, Snake(r.Status), r.Error, r.ErrorIndex,
             r.Status is BossSessionStatus.Won or BossSessionStatus.Lost ? r.Hash : null, r.Embers, InventoryOrder(r.Items).Select(Item).ToArray(),
             r.Returned.Select(h => new HeroReturnView(h.HeroId, Snake(h.Status))).ToArray(), r.FloorCleared);

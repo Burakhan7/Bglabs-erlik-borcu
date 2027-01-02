@@ -60,7 +60,10 @@ public sealed class Printer
         if (b["anvil"] is JsonObject a)
         {
             var result = a["result"] is JsonObject item ? " → " + ItemText(item) : "";
-            _out.WriteLine($"Kara Örs: {Str(a, "action")} {Refs.Short(GameView.Id(a, "item"))}: +{a["embers_gained"]} kor, −{a["embers_spent"]} kor{result}");
+            // F3-06: Crow'un tepkisinin bandı (sayaç değil) ve Ledger'a yazılan sayfa.
+            var tone = a["crow_tone"] is JsonValue t ? " · Crow: " + t : "";
+            var page = a["page_written"] is JsonValue pg ? " · Ledger'a sayfa " + pg : "";
+            _out.WriteLine($"Kara Örs: {Str(a, "action")} {Refs.Short(GameView.Id(a, "item"))}: +{a["embers_gained"]} kor, −{a["embers_spent"]} kor{result}{tone}{page}");
         }
 
         if (b["boss_result"] is JsonObject r)

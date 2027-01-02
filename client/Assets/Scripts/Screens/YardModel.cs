@@ -47,7 +47,8 @@ namespace ErlikBorcu.Client.Screens
 
         public LodgeModel Lodge { get; set; }
 
-        public PlaceholderModel Anvil { get; set; }
+        /// <summary>Black Anvil (F3-06).</summary>
+        public AnvilModel Anvil { get; set; }
 
         public PlaceholderModel Ledger { get; set; }
 
@@ -152,6 +153,9 @@ namespace ErlikBorcu.Client.Screens
 
         /// <summary>Başlatma formu (F3-05); durum yoksa null.</summary>
         public StartFormModel StartForm { get; set; }
+
+        /// <summary>Ölüm kararında kahraman eritildiyse sonucu (örs parlar); yoksa null.</summary>
+        public MeltResultModel Melted { get; set; }
     }
 
     public sealed class QueueModel
@@ -198,6 +202,9 @@ namespace ErlikBorcu.Client.Screens
         public ButtonModel Bury { get; set; }
 
         public ButtonModel Melt { get; set; }
+
+        /// <summary>"Erit"e basıldıysa sert onay (F3-06, örsün onay kutusu); yoksa null.</summary>
+        public ConfirmModel Confirm { get; set; }
     }
 
     public sealed class LodgeModel

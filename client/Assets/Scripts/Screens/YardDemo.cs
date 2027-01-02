@@ -23,6 +23,11 @@ namespace ErlikBorcu.Client.Screens
         public static readonly Guid Staff = new Guid("d0000000-0000-0000-0000-0000000000a3");
         public static readonly Guid ReportId = new Guid("d0000000-0000-0000-0000-0000000000e1");
 
+        /// <summary>Örs (F3-06): Rare zırh (dövülebilir), Heirloom yüzük, Common yüzük (dövülecek affix yok).</summary>
+        public static readonly Guid Mail = new Guid("d0000000-0000-0000-0000-0000000000a4");
+        public static readonly Guid Heirloom = new Guid("d0000000-0000-0000-0000-0000000000a5");
+        public static readonly Guid Trinket = new Guid("d0000000-0000-0000-0000-0000000000a6");
+
         /// <summary>Konak dolu (4/4), Aybike ile Tolun Golden Pit'te, kapıda biri bekliyor, mezarlıkta bir taş.</summary>
         public static SyncResponse State() => new SyncResponse
         {
@@ -48,8 +53,19 @@ namespace ErlikBorcu.Client.Screens
                 new ItemView
                 {
                     Id = Sword, Item = "item_0002", Slot = "weapon", Rarity = "wrought", EquippedHero = Aybike,
-                    Affixes = new List<AffixView> { new AffixView { Affix = "affix_0001", Value = 12 } },
+                    Affixes = new List<AffixView> { new AffixView { Affix = "affix_0001", Value = 12 } }, MeltEmbers = 5, RerollCost = 4,
                 },
+                MailItem(),
+                new ItemView
+                {
+                    Id = Heirloom, Slot = "ring", Rarity = "epic", Heirloom = true, MeltEmbers = 30, RerollCost = 25,
+                    Affixes = new List<AffixView>
+                    {
+                        new AffixView { Affix = "affix_0001", Value = 7000000 }, new AffixView { Affix = "affix_0003", Value = 3000000 },
+                    },
+                    Trace = new ItemTraceView { Kind = "ancestor", ErlikGeneration = 1, Read = true },
+                },
+                new ItemView { Id = Trinket, Slot = "ring", Rarity = "common", Affixes = new List<AffixView>(), MeltEmbers = 2 },
             },
             Queues = new List<QueueView>
             {
@@ -86,6 +102,37 @@ namespace ErlikBorcu.Client.Screens
                 new GraveView { Hero = new Guid("d0000000-0000-0000-0000-0000000000f1"), Name = "Ulaş", Class = "vanguard", Generation = 1, DeathLayer = 1, BuriedAt = Now.AddDays(-3) },
             },
         };
+
+        /// <summary>Rare zırh: iki affix, okunmamış ata izi.</summary>
+        public static ItemView MailItem() => new ItemView
+        {
+            Id = Mail, Slot = "armor", Rarity = "rare", MeltEmbers = 12, RerollCost = 10,
+            Affixes = new List<AffixView>
+            {
+                new AffixView { Affix = "affix_0002", Value = 6000000 }, new AffixView { Affix = "affix_0003", Value = 2000000 },
+            },
+            Trace = new ItemTraceView { Kind = "ancestor", Ancestor = "soz_0012" },
+        };
+
+        /// <summary>
+        /// Örnek örs yanıtı (ekran görüntüsü, sunucu yok): reroll'da zırhın yeni affix'leri ve <paramref name="tone"/>; eritmede eşyanın
+        /// eritme koru. Sunucu yanıtının biçimindedir; sonuç sabittir, seed yok.
+        /// </summary>
+        public static AnvilView AnvilReply(bool reroll, Guid item, string tone = "mocking")
+        {
+            if (!reroll)
+            {
+                var melted = State().Inventory.Find(i => i.Id == item);
+                return new AnvilView { Action = "melt", Item = item, EmbersGained = melted?.MeltEmbers ?? 0 };
+            }
+
+            var after = MailItem();
+            after.Affixes = new List<AffixView>
+            {
+                new AffixView { Affix = "affix_0003", Value = 4000000 }, new AffixView { Affix = "affix_0002", Value = 9000000 },
+            };
+            return new AnvilView { Action = "reroll", Item = item, EmbersSpent = after.RerollCost ?? 0, Result = after, CrowTone = tone };
+        }
 
         /// <summary>
         /// Örnek dönüş raporu (F3-05): derin sefer, iki eşya (biri ata izli, biri kahraman izli), Tolun yaralı, Kaan dönmedi.

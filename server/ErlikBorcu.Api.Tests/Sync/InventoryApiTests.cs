@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using ErlikBorcu.Core.Anvil;
+using ErlikBorcu.Core.Barks;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Random;
@@ -162,8 +163,11 @@ public sealed class InventoryApiTests : PostgresApiTest
         var id = await GiveAsync(player, Rare());
         for (var n = 1; n <= 23; n++)
         {
-            await player.PostOkAsync(Reroll, ItemBody(player, id));
+            var body = await player.PostOkAsync(Reroll, ItemBody(player, id));
             Assert.Equal(new[] { n <= 20 ? "20" : "21" }, await QueryAsync($"SELECT value FROM karalik WHERE account_id = '{player.AccountId}'"));
+            // Crow'un tepkisi (F3-06): 9'a kadar alay, 10-20 alay azalır, 21 ve üstü tedirginlik. Yanıtta sayaç ve Karalık yok.
+            Assert.Equal(n <= 9 ? "mocking" : n <= 20 ? "waning" : "uneasy", body["anvil"]!["crow_tone"]!.GetValue<string>());
+            Assert.DoesNotContain(Paths(body), p => p.Contains("reroll_count", StringComparison.Ordinal) || p.Contains("kara", StringComparison.Ordinal));
         }
 
         Assert.Equal(new[] { "1" }, await QueryAsync($"SELECT count(*) FROM karalik_log WHERE account_id = '{player.AccountId}' AND event = 3"));
@@ -249,10 +253,20 @@ public sealed class InventoryApiTests : PostgresApiTest
         var player = await StartedAsync();
         var core = Rare();
         var id = await GiveAsync(player, core);
+        var common = await GiveAsync(player, Generate(i => i.Rarity == Rarity.Common));
+
+        // Fiyatlar yanıtta (F3-06): ekran eritme korunu ve reroll bedelini hesaplamaz. Common dövülemez: bedel yok.
+        var listed = await player.SyncAsync(player.Version);
+        var anvil = new BlackAnvil(Pack);
+        Assert.Equal((anvil.MeltValue(core), (long?)anvil.RerollCost(core)),
+            (ItemIn(listed, id)["melt_embers"]!.GetValue<long>(), ItemIn(listed, id)["reroll_cost"]?.GetValue<long>()));
+        Assert.Null(ItemIn(listed, common)["reroll_cost"]);
 
         var body = await player.PostOkAsync(Melt, ItemBody(player, id));
+        Assert.Null(body["anvil"]!["page_written"]);
+        Assert.Null(body["anvil"]!["crow_tone"]);
 
-        var expected = new BlackAnvil(Pack).MeltValue(core);
+        var expected = anvil.MeltValue(core);
         Assert.Equal(("melt", id, expected), (body["anvil"]!["action"]!.GetValue<string>(), body["anvil"]!["item"]!.GetValue<Guid>(),
             body["anvil"]!["embers_gained"]!.GetValue<long>()));
         Assert.Equal(expected, body["generation"]!["embers"]!.GetValue<long>());
@@ -290,9 +304,9 @@ public sealed class InventoryApiTests : PostgresApiTest
             _ = Standing(body);
         }
 
-        Assert.Equal(new[] { "anvil", "anvil.action", "anvil.embers_gained", "anvil.embers_spent", "anvil.item", "anvil.result",
+        Assert.Equal(new[] { "anvil", "anvil.action", "anvil.crow_tone", "anvil.embers_gained", "anvil.embers_spent", "anvil.item", "anvil.page_written", "anvil.result",
                 "anvil.result.affixes", "anvil.result.affixes[]", "anvil.result.affixes[].affix", "anvil.result.affixes[].value",
-                "anvil.result.equipped_hero", "anvil.result.heirloom", "anvil.result.id", "anvil.result.item", "anvil.result.rarity",
+                "anvil.result.equipped_hero", "anvil.result.heirloom", "anvil.result.id", "anvil.result.item", "anvil.result.melt_embers", "anvil.result.rarity", "anvil.result.reroll_cost",
                 "anvil.result.set", "anvil.result.slot", "anvil.result.trace", "anvil.result.trace.ancestor", "anvil.result.trace.erlik_generation", "anvil.result.trace.hero", "anvil.result.trace.kind", "anvil.result.trace.read" },
             Paths(responses[1]).Where(p => p.StartsWith("anvil", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
     }

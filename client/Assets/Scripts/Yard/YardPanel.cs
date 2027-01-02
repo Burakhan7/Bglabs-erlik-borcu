@@ -26,6 +26,15 @@ namespace ErlikBorcu.Client.Yard
 
         void DecideDeath(Guid hero, bool bury);
 
+        /// <summary>Örs (F3-06): onaydan sonra eritme; Heirloom'da ikinci onaydan sonra.</summary>
+        void Melt(Guid item);
+
+        /// <summary>Örs: reroll (ilk seferde onaydan sonra; sonuç ekranında "Bir daha döv" tek dokunuş).</summary>
+        void Reroll(Guid item);
+
+        /// <summary>Kuşanılmış eşyayı eritmeden önceki adım: kuşamdan çıkar.</summary>
+        void Unequip(Guid item);
+
         void AcceptDoor(Guid doorHero);
 
         void ReplaceWithDoor(Guid doorHero, Guid hero);
@@ -43,6 +52,11 @@ namespace ErlikBorcu.Client.Yard
 
         private YardModel _model;
 
+        /// <summary>Son çizimdeki örs parlaması kutusu ve eritmenin kimliği (hub canlandırır); yoksa null.</summary>
+        public Image Glow { get; private set; }
+
+        public Guid? GlowId { get; private set; }
+
         public YardPanel(RectTransform content, YardNavigation navigation, IYardActions actions, Func<MirrorFaceTier?, RectTransform> mirrorFace)
         {
             _content = content;
@@ -54,6 +68,8 @@ namespace ErlikBorcu.Client.Yard
         public void Draw(YardModel model, YardPlace? place)
         {
             _model = model;
+            Glow = null;
+            GlowId = null;
             if (!model.Actions.Enabled)
             {
                 Line(model.Actions.Reason, 12, Palette.Sand);
@@ -81,7 +97,7 @@ namespace ErlikBorcu.Client.Yard
                     Reports(model.Reports);
                     break;
                 case YardPlace.Anvil:
-                    Line(model.Anvil.Text, 14, Palette.Mist);
+                    Anvil(model.Anvil);
                     break;
                 case YardPlace.Ledger:
                     Line(model.Ledger.Text, 14, Palette.Mist);
@@ -109,10 +125,11 @@ namespace ErlikBorcu.Client.Yard
 
         private void Well(WellModel well)
         {
+            MeltResult(well.Melted);
             foreach (var death in well.PendingDeaths)
             {
                 Line(death.Name + " düştü: göm ya da erit.", 14, Palette.Bone, FontStyle.Bold);
-                Row(death.Bury, () => _actions.DecideDeath(death.Hero, true), death.Melt, () => _actions.DecideDeath(death.Hero, false));
+                Death(death);
             }
 
             foreach (var queue in well.Queues)
@@ -244,21 +261,7 @@ namespace ErlikBorcu.Client.Yard
             Line(report.LootEmpty, 12, Palette.Mist);
             foreach (var card in report.Loot)
             {
-                var box = Ui.Box("Card", _content, Palette.Steel);
-                var layout = box.gameObject.AddComponent<VerticalLayoutGroup>();
-                layout.padding = new RectOffset(8, 8, 4, 4);
-                layout.spacing = 2;
-                layout.childControlWidth = true;
-                layout.childControlHeight = true;
-                layout.childForceExpandWidth = true;
-                layout.childForceExpandHeight = false;
-                box.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-                Ui.Text("Name", box, card.Name, 13, Palette.Bone, TextAnchor.UpperLeft, FontStyle.Bold);
-                Ui.Text("Rarity", box, card.Rarity, 11, Palette.Silver);
-                if (!string.IsNullOrEmpty(card.Detail))
-                {
-                    Ui.Text("Detail", box, card.Detail, 11, Palette.Mist);
-                }
+                Card(_content, card, null);
             }
 
             Line("Yaralılar", 13, Palette.Bone, FontStyle.Bold);
@@ -274,12 +277,183 @@ namespace ErlikBorcu.Client.Yard
 
             if (report.Death != null)
             {
-                var death = report.Death;
-                Row(death.Bury, () => _actions.DecideDeath(death.Hero, true), death.Melt, () => _actions.DecideDeath(death.Hero, false));
+                Death(report.Death);
             }
+
+            MeltResult(report.Melted);
 
             var close = Ui.Button("Report close", _content, report.Close.Label, true, () => _actions.CloseReport(report), Palette.Dusk);
             Ui.Height(close, 32);
+        }
+
+        // ---- Örs (F3-06) ----
+
+        /// <summary>
+        /// Black Anvil: elde kor, seçili eşyanın kartı ve Erit/Döv; onay ya da sonuç açıksa onlar. Altta envanter listesi. Sonuçta Crow
+        /// satırı; eritmede örs bir an parlar (kutu, hub canlandırır).
+        /// </summary>
+        private void Anvil(AnvilModel anvil)
+        {
+            Line(anvil.Embers, 13, Palette.Gold, FontStyle.Bold);
+            MeltResult(anvil.MeltResult);
+            if (anvil.Selected is Guid item)
+            {
+                Card(_content, anvil.Card, null);
+                Line(anvil.Worn, 12, Palette.Mist);
+                if (anvil.RerollResult != null)
+                {
+                    RerollResult(anvil.RerollResult, item);
+                }
+                else if (anvil.Confirm != null)
+                {
+                    var step = anvil.Confirm.Step;
+                    Confirm(anvil.Confirm, step == AnvilStep.HeirloomWarning ? (Action)_navigation.PassHeirloomWarning
+                        : step == AnvilStep.RerollConfirm ? () => _actions.Reroll(item) : () => _actions.Melt(item));
+                }
+                else
+                {
+                    Line(anvil.RerollNote, 12, Palette.Mist);
+                    var heirloom = anvil.Heirloom;
+                    Row("Anvil melt", anvil.Melt, () => _navigation.AskMelt(heirloom), "Anvil reroll", anvil.Reroll, _navigation.AskReroll);
+                    if (anvil.Unequip != null)
+                    {
+                        Button(anvil.Unequip, () => _actions.Unequip(item), Palette.Steel, "Anvil unequip");
+                    }
+                }
+            }
+
+            Line("Envanter", 13, Palette.Bone, FontStyle.Bold);
+            Line(anvil.Empty, 12, Palette.Mist);
+            Line(anvil.Hint, 12, Palette.Mist);
+            foreach (var row in anvil.Items)
+            {
+                var id = row.Id;
+                var button = Ui.Button("Item " + id, _content, (row.Selected ? "• " : "") + row.Label, true, () => _navigation.SelectAnvilItem(id),
+                    row.Selected ? Palette.Moss : Palette.Steel, 12);
+                button.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                Ui.Height(button, 28);
+            }
+        }
+
+        /// <summary>Onay kutusu (eşya, Heirloom, reroll, ölüm kararında kahraman). Sert onayda kutu pas rengi, başlık kalın.</summary>
+        private void Confirm(ConfirmModel confirm, Action onYes)
+        {
+            var box = Stack("Confirm", confirm.Hard ? Palette.Rust : Palette.Steel);
+            Ui.Text("Title", box, confirm.Title, 14, Palette.Bone, TextAnchor.UpperLeft, FontStyle.Bold);
+            foreach (var line in confirm.Lines)
+            {
+                Ui.Text("Line", box, line, 12, confirm.Hard ? Palette.Bone : Palette.Silver);
+            }
+
+            Row("Confirm yes", confirm.Yes, onYes, "Confirm no", confirm.No, _navigation.CancelAnvil, confirm.Hard ? Palette.Leather : Palette.Deep);
+        }
+
+        /// <summary>Reroll sonucu: önce ve sonra yan yana, bedel, Crow satırı; "Bir daha döv" tek dokunuşla yeni istek.</summary>
+        private void RerollResult(RerollResultModel result, Guid item)
+        {
+            Line(result.Title, 14, Palette.Bone, FontStyle.Bold);
+            var pair = Ui.Rect("Before After", _content);
+            var layout = pair.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 6;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = true;
+            pair.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            if (result.Before != null)
+            {
+                Card(pair, result.Before, "Önce");
+            }
+
+            Card(pair, result.After, "Sonra");
+            Line(result.Spent, 12, Palette.Gold);
+            if (result.Crow != null)
+            {
+                Line(result.Crow, result.CrowLow ? 11 : 13, result.CrowLow ? Palette.Mist : Palette.Bone, FontStyle.Italic);
+            }
+
+            Row("Reroll again", result.Again, () => _actions.Reroll(item), "Anvil done", result.Done, _navigation.ClearAnvilResult);
+        }
+
+        /// <summary>Eritmenin sonucu: örs bir an parlar (kutu), kor, "sayfa yazıldı" işareti ve Crow satırı.</summary>
+        private void MeltResult(MeltResultModel result)
+        {
+            if (result == null)
+            {
+                return;
+            }
+
+            var glow = Ui.Box("Anvil Glow", _content, AnvilGlow);
+            Ui.Height(glow, 30);
+            var text = Ui.Text("Text", glow, result.Glow, 13, Palette.Bone, TextAnchor.MiddleCenter, FontStyle.Italic);
+            Ui.Fill((RectTransform)text.transform);
+            Glow = glow.GetComponent<Image>();
+            GlowId = result.Id;
+            Line(result.Text, 13, Palette.Bone);
+            Line(result.Embers, 14, Palette.Gold, FontStyle.Bold);
+            Line(result.Page, 12, Palette.Sand);
+            if (result.Crow != null)
+            {
+                Line(result.Crow, result.CrowLow ? 11 : 13, result.CrowLow ? Palette.Mist : Palette.Bone, FontStyle.Italic);
+            }
+
+            Button(result.Done, _navigation.ClearAnvilResult, Palette.Dusk, "Anvil done");
+        }
+
+        /// <summary>Örsün kızıllığı (girişteki ışıkla aynı renk).</summary>
+        internal static readonly Color AnvilGlow = new Color(0.78f, 0.22f, 0.16f, 0.95f);
+
+        /// <summary>Ölüm kararı: Göm hemen gider; Erit önce sert onayı açar (örsün onay kutusu), onaylanınca karar gider.</summary>
+        private void Death(DeathModel death)
+        {
+            var hero = death.Hero;
+            Row("Bury " + death.Name, death.Bury, () => _actions.DecideDeath(hero, true), "Melt " + death.Name, death.Melt, () => _navigation.AskHeroMelt(hero));
+            if (death.Confirm != null)
+            {
+                Confirm(death.Confirm, () => _actions.DecideDeath(hero, false));
+            }
+        }
+
+        /// <summary>Eşya kartı (dönüş raporu ve örs): ad, nadirlik, affix'ler ve iz; başlık varsa üstte.</summary>
+        private static RectTransform Card(Transform parent, ItemCard card, string caption)
+        {
+            var box = Ui.Box("Card", parent, Palette.Steel);
+            var layout = box.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(8, 8, 4, 4);
+            layout.spacing = 2;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            box.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            if (caption != null)
+            {
+                Ui.Text("Caption", box, caption, 11, Palette.Sand, TextAnchor.UpperLeft, FontStyle.Bold);
+            }
+
+            Ui.Text("Name", box, card.Name, 13, Palette.Bone, TextAnchor.UpperLeft, FontStyle.Bold);
+            Ui.Text("Rarity", box, card.Rarity, 11, Palette.Silver);
+            if (!string.IsNullOrEmpty(card.Detail))
+            {
+                Ui.Text("Detail", box, card.Detail, 11, Palette.Mist);
+            }
+
+            return box;
+        }
+
+        /// <summary>İçeriğine göre uzayan dikey kutu (onay kutusu).</summary>
+        private RectTransform Stack(string name, Color color)
+        {
+            var box = Ui.Box(name, _content, color);
+            var layout = box.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(8, 8, 6, 6);
+            layout.spacing = 3;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            box.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            return box;
         }
 
         /// <summary>Defter ve Kuşam'daki son dönüşler: her biri raporu yeniden açar.</summary>
@@ -427,15 +601,18 @@ namespace ErlikBorcu.Client.Yard
             Ui.Text("Line", _content, text, size, color, TextAnchor.UpperLeft, style);
         }
 
-        private void Button(ButtonModel model, Action onClick, Color? color = null)
+        private void Button(ButtonModel model, Action onClick, Color? color = null, string name = null)
         {
-            var button = Ui.Button(model.Label, _content, model.Label, model.Enabled, () => onClick(), color ?? Palette.Deep);
+            var button = Ui.Button(name ?? model.Label, _content, model.Label, model.Enabled, () => onClick(), color ?? Palette.Deep);
             Ui.Height(button, 32);
             Reason(model);
         }
 
         /// <summary>İki düğme yan yana (göm/erit, değiştir/geri çevir).</summary>
-        private void Row(ButtonModel left, Action onLeft, ButtonModel right, Action onRight)
+        private void Row(ButtonModel left, Action onLeft, ButtonModel right, Action onRight) => Row(left.Label, left, onLeft, right.Label, right, onRight);
+
+        /// <summary>İki düğme yan yana, adlarıyla (testler düğmeyi adıyla bulur).</summary>
+        private void Row(string leftName, ButtonModel left, Action onLeft, string rightName, ButtonModel right, Action onRight, Color? leftColor = null)
         {
             var row = Ui.Rect("Row", _content);
             Ui.Height(row, 32);
@@ -445,8 +622,8 @@ namespace ErlikBorcu.Client.Yard
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = true;
-            Ui.Button(left.Label, row, left.Label, left.Enabled, () => onLeft(), Palette.Deep);
-            Ui.Button(right.Label, row, right.Label, right.Enabled, () => onRight(), Palette.Dusk);
+            Ui.Button(leftName, row, left.Label, left.Enabled, () => onLeft(), leftColor ?? Palette.Deep);
+            Ui.Button(rightName, row, right.Label, right.Enabled, () => onRight(), Palette.Dusk);
             Reason(left);
             if (right.Reason != left.Reason)
             {

@@ -86,6 +86,11 @@ namespace ErlikBorcu.Client.Yard
             yield return ExpeditionShots(hub, content, YardHub.Layout.Portrait, "portrait");
             yield return ExpeditionShots(hub, content, YardHub.Layout.Landscape, "landscape");
 
+            // Örs (F3-06): seçim ve kart, reroll onayı ve sonucu (eski/yeni yan yana, Crow), Heirloom uyarısı, eritme (örs parlar),
+            // dönüş raporunda kahramanı eritme onayı (iki düzende).
+            yield return AnvilShots(hub, content, YardHub.Layout.Portrait, "portrait");
+            yield return AnvilShots(hub, content, YardHub.Layout.Landscape, "landscape");
+
             // Giriş (F3-04): avlunun üstünde beş sahne, örnek adımlarla (IntroDemo). Sayfa, sahnenin ilk sayfasından dokunarak.
             yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-olum", IntroScript.StepDeath, 0);
             yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-mektup", IntroScript.StepDeath, 3);
@@ -146,6 +151,65 @@ namespace ErlikBorcu.Client.Yard
             });
             yield return Shot(hub, layout, prefix + "-donus-raporu", () => navigation.Select(YardTab.Expedition));
             navigation.ResetDraft();
+        }
+
+        /// <summary>
+        /// Örsün altı görüntüsü. Eylemler sunucuya gitmez: hub'ın test dikişi (<see cref="YardHub.Intercept"/>) örnek yanıtı verir
+        /// (<see cref="YardDemo.AnvilReply"/>); Crow'un satırı gerçek replik motorundan.
+        /// </summary>
+        private IEnumerator AnvilShots(YardHub hub, YardContent content, YardHub.Layout layout, string prefix)
+        {
+            var navigation = hub.Navigation;
+            IYardActions actions = hub;
+            hub.UseSource(() => YardDemo.Input(content, online: true));
+            hub.Intercept = action =>
+            {
+                action.Anvil = YardDemo.AnvilReply(action.Kind == YardActionKind.Reroll, action.Item);
+                return true;
+            };
+            yield return Shot(hub, layout, prefix + "-ors-secim", () =>
+            {
+                navigation.Select(YardTab.Anvil);
+                navigation.SelectAnvilItem(YardDemo.Mail);
+            });
+            yield return Shot(hub, layout, prefix + "-ors-dov-onay", () =>
+            {
+                navigation.SelectAnvilItem(YardDemo.Mail);
+                navigation.AskReroll();
+            });
+            yield return Shot(hub, layout, prefix + "-ors-dov-sonuc", () =>
+            {
+                navigation.SelectAnvilItem(YardDemo.Mail);
+                hub.Refresh();
+                actions.Reroll(YardDemo.Mail);
+            });
+            yield return Shot(hub, layout, prefix + "-ors-heirloom", () =>
+            {
+                navigation.SelectAnvilItem(YardDemo.Heirloom);
+                navigation.AskMelt(true);
+            });
+            yield return Shot(hub, layout, prefix + "-ors-eritme", () =>
+            {
+                navigation.SelectAnvilItem(YardDemo.Trinket);
+                hub.Refresh();
+                actions.Melt(YardDemo.Trinket);
+            }, 0.3f);
+            navigation.ClearAnvilResult();
+
+            var report = YardDemo.ReportInput(content, online: true);
+            hub.UseSource(() =>
+            {
+                var input = YardDemo.ReportInput(content, online: true);
+                input.Reports = report.Reports;
+                return input;
+            });
+            yield return Shot(hub, layout, prefix + "-olum-erit", () =>
+            {
+                navigation.Select(YardTab.Expedition);
+                navigation.AskHeroMelt(YardDemo.Kaan);
+            }, after: () => hub.ScrollPanelTo(0));
+            navigation.CancelAnvil();
+            hub.Intercept = null;
         }
 
         /// <summary>Girişin bir sayfası: adımın örnek durumu, sahnenin ilk sayfasından <paramref name="page"/> kez dokunulmuş.</summary>

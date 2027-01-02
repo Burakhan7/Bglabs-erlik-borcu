@@ -150,9 +150,12 @@ public sealed record WellLampView(bool Active, bool Permanent, DateTimeOffset? U
 /// <summary>Kadrodaki kahraman: durum alive, wounded (sonraki seferinde %20 zayıf) ya da fallen (karar bekliyor).</summary>
 public sealed record HeroView(Guid Id, string Name, string Class, string Status, int Trust, bool Story);
 
-/// <summary>Envanterdeki eşya; <c>id</c> sunucunun verdiği opak kimlik.</summary>
+/// <summary>
+/// Envanterdeki eşya; <c>id</c> sunucunun verdiği opak kimlik. <c>melt_embers</c>: eritmenin vereceği kor; <c>reroll_cost</c>:
+/// bir sonraki reroll'un bedeli, dövülemiyorsa null (F3-06, Core'un <c>AnvilBalance</c>'ı; ekran hesaplamaz).
+/// </summary>
 public sealed record ItemView(Guid Id, string? Item, string Slot, string Rarity, IReadOnlyList<AffixView> Affixes, string? Set,
-    Guid? EquippedHero, bool Heirloom, ItemTraceView? Trace);
+    Guid? EquippedHero, bool Heirloom, ItemTraceView? Trace, long MeltEmbers, long? RerollCost);
 
 /// <summary>
 /// Eşyanın izi (F3-05, eşya kartı): <c>kind</c> ancestor (Tamu'daki bir ata: <c>ancestor</c> sözlük kimliği; ya da soyun
@@ -214,9 +217,11 @@ public sealed record ActionError(string Error, long StateVersion, Guid? Hero = n
 
 /// <summary>
 /// Kara Örs'ün sonucu (yalnızca erit ve reroll yanıtında): <c>action</c> "melt" ya da "reroll", eşyanın opak kimliği,
-/// kazanılan kor (eritme), ödenen bedel (reroll) ve reroll'da eşyanın yeni hali.
+/// kazanılan kor (eritme), ödenen bedel (reroll) ve reroll'da eşyanın yeni hali. <c>crow_tone</c> (reroll): Crow'un tepkisinin
+/// bandı, mocking | waning | uneasy; sayaç gitmez (F3-06). <c>page_written</c> (eritme): Ledger'a yazılan sayfanın numarası.
 /// </summary>
-public sealed record AnvilView(string Action, Guid Item, long EmbersGained, long EmbersSpent, ItemView? Result);
+public sealed record AnvilView(string Action, Guid Item, long EmbersGained, long EmbersSpent, ItemView? Result, string? CrowTone,
+    int? PageWritten);
 
 /// <summary>Bir katın bu inişteki ilerlemesi: derinlik onbinde bir (10000 = %100), boss kapısı açık mı, boss yenildi mi.</summary>
 public sealed record FloorView(string Layer, int Depth, bool BossGateOpen, bool BossDefeated);

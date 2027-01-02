@@ -210,7 +210,7 @@ Authorization: Bearer <JWT>
 - **`heroes[]`:** `id`, `name`, `class`, `status`, `trust`, `story` (gömülen ve eritilen listede yok).
 - **`inventory[]`:** `id` (opak), `item`, `slot`, `rarity`, `affixes[]`, `set`, `equipped_hero`, `heirloom`, `trace`
   (F3-05, eşya kartı: `kind` `ancestor`|`hero`, `ancestor` sözlük kimliği, `erlik_generation`, `hero`, `read`; izsiz
-  eşyada boş).
+  eşyada boş), `melt_embers` ve `reroll_cost` (F3-06, örsün fiyatları; dövülemeyen eşyada bedel boş).
 - **`deep`:** süren derin sefer ya da boş: `layer`, `team`, `telling`, `duration_minutes`, `minutes_elapsed`,
   `finished`, `ends_at`, `depth`, `kills`, `embers`, `loot[]`, `incense_closed` (`deep_expedition`). Ölüm zarı dönüşe
   kadar görünmez.
@@ -332,7 +332,11 @@ kimlikle (`item_id` = envanterdeki `id`) başvurulur. Akış: `GameState.Equip/U
 | `POST /inventory/reroll` | `state_version`, `request_id`, `item_id` |
 
 - **200:** oyun özeti; erit ve reroll'da ayrıca `anvil`: `action` (`melt` \| `reroll`), `item`, `embers_gained`,
-  `embers_spent`, `result` (reroll'da eşyanın yeni hali).
+  `embers_spent`, `result` (reroll'da eşyanın yeni hali), `crow_tone` (reroll'da Crow'un tepkisinin bandı:
+  `mocking` 1-9, `waning` 10-20, `uneasy` 21 ve üstü; sayaç gitmez, F3-06) ve `page_written` (eritme Ledger'a sayfa
+  yazdıysa numarası; şimdilik yalnızca girişin ilk eritmesi).
+- **Fiyatlar (F3-06):** `inventory[]`'deki her eşyada `melt_embers` (eritmenin vereceği kor) ve `reroll_cost` (bir sonraki
+  reroll'un bedeli; dövülecek affix yoksa null). İkisi de Core'un `AnvilBalance`'ından; ekran hesaplamaz.
 - **400:** `item_id_required`, `item_id_and_hero_id_required`, `slot_must_be_weapon_armor_or_ring`; kurala göre
   geçersiz: `unknown_item`, `unknown_hero`, `wrong_slot`.
 - **409:** `hero_on_ordinary_expedition`, `hero_on_deep_expedition` (`hero` alanında kahraman),
@@ -660,8 +664,12 @@ UnityEngine, kayan nokta ve cihaz saati yok; Unity yalnızca çağırır ve gös
   satırı verir.
 - **Geçmiş:** `BarkHistory` değişmezdir: tetikleyici başına tetiklenme sayısı ve satır başına son gösteriliş. Her seçim
   yeni geçmiş döner (sessiz kalınsa da tetiklenme sayılır); istemci önbelleğinde saklanır.
+- **Reroll tonu (F3-06, `RerollTones`):** istemci eşyanın reroll sayacını görmez. Sunucu yalnızca bandı verir (`mocking`
+  1-9, `waning` 10-20, `uneasy` 21 ve üstü; 21 = kanondaki "20'den fazla"); istemci motora bandın ilk değerini (1, 10, 21)
+  `reroll_sayisi` olarak geçer. Core testi gerçek paketle 1-60 arası her sayıda aynı satırların seçildiğini denetler;
+  tablonun eşikleri değişirse test kırılır.
 - **Testler:** `core/ErlikBorcu.Core.Tests/BarkEngineTests.cs` (kademe → hitap ve ton, hitapsız satır, koşullar,
-  bekleme, sessizlik, belirlenimcilik, 10 000 seçimde ağırlık dağılımı, satış satırı, gerçek paket).
+  bekleme, sessizlik, belirlenimcilik, 10 000 seçimde ağırlık dağılımı, satış satırı, gerçek paket, reroll tonu).
 
 ## Unity istemcisi (client/)
 
@@ -769,7 +777,7 @@ Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve be�
 |---|---|
 | **Sefer** (açılışta seçili) | Kuyu: kuyruklar, derin yuva, kalan süre, bekleyen ölüm kararı, başlatma formu (F3-05) |
 | **Kuşam** | Konak: kadro (ad, sınıf, yaşıyor/yaralı); kahraman seçilince kuşamı |
-| **Örs** | Black Anvil (yer tutucu, F3-06) |
+| **Örs** | Black Anvil: eritme, reroll, kor (F3-06) |
 | **Kuyu** | Avlunun kendisi: yedi yer buradan açılır. Ayna, Mezarlık ve Kapı yalnızca buradan. |
 | **Defter** | Ledger of Debt (yer tutucu, F3-07) |
 
@@ -864,6 +872,38 @@ Model `Screens/ExpeditionModels.cs`'te (`ExpeditionScreens`), çizim `Yard/YardP
   → dönüş raporu, sahne yeniden açılınca rapor), `tools/ErlikBorcu.ClientNet.Tests/ExpeditionScreenTests` (gerçek
   sunucuya: sıradan ve derin sefer, tütsü, bütçe bitince ret). Sunucu: `Api.Tests/Sync/IncenseApiTests`.
   Ekran görüntüleri `*-sefer-formu`, `*-sefer-derin`, `*-sefer-tutsu`, `*-donus-raporu`.
+
+### Örs ekranı (F3-06)
+
+Örs sekmesi ve avludaki Black Anvil aynı paneli açar. Model `Screens/AnvilModels.cs`'te (`AnvilScreens`), gezinme durumu
+`YardNavigation.Anvil`'de (düzen değişince korunur), çizim `Yard/YardPanel.cs`'te. Fiyatlar ve reroll sonucu sunucudan;
+ekranda kural hesaplanmaz.
+
+- **Ekran:** elde kor, envanter listesi, seçili eşyanın kartı (ad, nadirlik, Heirloom, affix'ler, iz), **Erit · +X kor** ve
+  **Döv · X kor**. Dövmenin önünde ne değişeceği (kilit yok: bütün affix'ler) ve bedel yazar.
+- **Reroll:** onay kutusu (değişecek affix'ler, bedel, elde kor) → sonuç: önce ve sonra yan yana, ödenen kor, Crow'un
+  `on_item_reroll` satırı. **Bir daha döv** tek dokunuştur; her dokunuş istemci katmanında yeni bir `request_id`'dir.
+  Sonuç sunucu seed'inden gelir, uygulamayı kapatıp açmak değiştirmez.
+- **Crow'un tepkisi:** sunucunun `crow_tone` bandıyla (9'a kadar alay, 10-20 alay azalır, 21 ve üstü tedirginlik). Satır
+  örsün sonucunda görünür; o sırada avlunun balonu susar. Sayaç ve Karalık hiçbir metinde yok.
+- **Eritme:** onay (eşya yok olur, +X kor; izi okunmamışsa söyler). **Heirloom** önce uyarı ("soyun yadigârı"), sonra ayrı
+  bir son onay ister; ikisi de pas renkli sert kutudur. Kabul edilince örs bir an parlar (paneldeki kızıl kutu ve avludaki
+  Black Anvil, `YardHub.GlowSeconds`), kor ve Crow'un `on_item_melt` satırı görünür. Sunucu sayfa yazdıysa
+  (`page_written`) küçük bir "Ledger'a bir sayfa yazıldı" işareti çıkar; sayfanın kendisi F3-07'de.
+- **Kuşanılmış eşya:** Erit kapalı, önce **kuşamdan çıkar** adımı var; kuşanan seferde ya da boss savaşındaysa o da
+  kapalı ve nedeni yazar. Kuşanılmış eşya dövülebilir (kuşanan boştaysa).
+- **Ölüm kararı (F3-05'in Erit'i):** Kuyu'da ve dönüş raporunda "Erit" aynı sert onay kutusunu açar; onaylanınca karar
+  gider ve örs parlar. Göm onaysızdır.
+- **Kapalı durumlar:** kor yetmiyor ("dövmek X kor ister, elde Y"), dövülecek affix yok (Common), kuşanılmış, kuşanan
+  seferde, bağlantı/giriş kapısı. Kor satın alma, teklif ya da "kor bitti" ekranı yok.
+- **Yer tutucular:** görseller (renkli kutular, F3-09), Crow'un satırları (`[PH]`, F3-11), reroll bedeli ve eritme koru
+  (`AnvilBalance`, F1-12).
+- **Testler:** `Tests/EditMode/Screens/AnvilScreensTests` (Crow eşikleri 9/10/20/21, kor yetmezken kapalı düğme, Heirloom
+  onayı, kuşanılmış eşya, ölüm kararının aynı onayı, 25 reroll'da hiçbir metinde sayaç/Karalık yok),
+  `Tests/PlayMode/AnvilHubTests` (iki düzende reroll ve Heirloom eritme, art arda 25 reroll'da alaydan tedirginliğe, rapordan
+  erit), `tools/ErlikBorcu.ClientNet.Tests/AnvilScreenTests` (gerçek sunucuya: kapat-aç sonrası aynı sonuç, yeni istek
+  kimliği, kaybolan yanıtta aynı kimlik, 25 reroll'da ton ve gizli alan yok, eritme koru). Ekran görüntüleri
+  `*-ors-secim`, `*-ors-dov-onay`, `*-ors-dov-sonuc`, `*-ors-heirloom`, `*-ors-eritme`, `*-olum-erit`.
 
 ## CI ve Unity lisansı
 

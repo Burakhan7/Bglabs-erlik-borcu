@@ -96,6 +96,8 @@ public class IntroApiTests : PostgresApiTest
         Assert.Null(melted["intro"]!["tutorial"]);
         Assert.Empty(melted["inventory"]!.AsArray());
         var page = Assert.Single(melted["ledger"]!["pages"]!.AsArray())!;
+        // Sayfa yazan eritme: örs yanıtı sayfanın numarasını taşır (F3-06, ekrandaki küçük işaret).
+        Assert.Equal(1, melted["anvil"]!["page_written"]!.GetValue<int>());
         Assert.Equal((1, layer.Boss.Glossary.Id.Value), (page["number"]!.GetValue<int>(), page["ancestor"]!.GetValue<string>()));
         Assert.StartsWith("[PH]", page["text"]!.GetValue<string>(), StringComparison.Ordinal);
         var paid = Assert.Single(melted["ledger"]!["paid"]!.AsArray())!;
