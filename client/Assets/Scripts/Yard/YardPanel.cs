@@ -57,6 +57,9 @@ namespace ErlikBorcu.Client.Yard
 
         public Guid? GlowId { get; private set; }
 
+        /// <summary>Yatay düzen (defter iki sütun: solda Paid, sağda sayfalar); dikeyde alt alta. Hub çizimden önce verir.</summary>
+        public bool Landscape { get; set; }
+
         public YardPanel(RectTransform content, YardNavigation navigation, IYardActions actions, Func<MirrorFaceTier?, RectTransform> mirrorFace)
         {
             _content = content;
@@ -100,7 +103,7 @@ namespace ErlikBorcu.Client.Yard
                     Anvil(model.Anvil);
                     break;
                 case YardPlace.Ledger:
-                    Line(model.Ledger.Text, 14, Palette.Mist);
+                    Ledger(model.Ledger);
                     Reports(model.Reports);
                     break;
                 case YardPlace.Mirror:
@@ -402,8 +405,104 @@ namespace ErlikBorcu.Client.Yard
                 Line(result.Crow, result.CrowLow ? 11 : 13, result.CrowLow ? Palette.Mist : Palette.Bone, FontStyle.Italic);
             }
 
+            if (result.Ledger != null && result.PageNumber is int page)
+            {
+                Button(result.Ledger, () => _navigation.OpenLedgerPage(page), Palette.Leather, "Anvil ledger");
+            }
+
             Button(result.Done, _navigation.ClearAnvilResult, Palette.Dusk, "Anvil done");
         }
+
+        // ---- Defter (F3-07) ----
+
+        /// <summary>Paid sütununun kaydırılan alanının yüksekliği (yatayda sütun boyu, dikeyde sayfaların üstünde).</summary>
+        internal const float PaidHeightLandscape = 230;
+        internal const float PaidHeightPortrait = 150;
+
+        /// <summary>
+        /// Ledger of Debt: Crow'un Paid sütunu (kaydırmalı, her satırda tik) ve sayfalar (liste + açık sayfa). Yatayda yan yana,
+        /// dikeyde Paid üstte. Yalnızca Paid vardır; öteki sütun için yer, sekme ya da başlık ayrılmaz.
+        /// </summary>
+        private void Ledger(LedgerModel ledger)
+        {
+            var body = Ui.Rect("Ledger", _content);
+            HorizontalOrVerticalLayoutGroup group = Landscape
+                ? (HorizontalOrVerticalLayoutGroup)body.gameObject.AddComponent<HorizontalLayoutGroup>()
+                : body.gameObject.AddComponent<VerticalLayoutGroup>();
+            group.spacing = 8;
+            group.childControlWidth = true;
+            group.childControlHeight = true;
+            group.childForceExpandWidth = true;
+            group.childForceExpandHeight = false;
+            body.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var paid = Column(body, "Ledger Paid", Palette.Slate, 2);
+            Say(paid, ledger.PaidTitle, 14, Palette.Gold, FontStyle.Bold);
+            Say(paid, ledger.PaidNote, 11, Palette.Mist, FontStyle.Italic);
+            var list = Ui.ScrollList("Paid List", paid, out _);
+            Ui.Height((RectTransform)list.parent.parent, Landscape ? PaidHeightLandscape : PaidHeightPortrait);
+            Say(list, ledger.PaidEmpty, 11, Palette.Mist);
+            foreach (var row in ledger.Paid)
+            {
+                if (row.Page is int page)
+                {
+                    // Sayfa yazan satıra dokununca o sayfa açılır.
+                    var button = Ui.Button("Paid " + row.Number, list, row.Text, true, () => _navigation.SelectLedgerPage(page), Palette.Steel, 12);
+                    var label = button.GetComponentInChildren<Text>();
+                    label.alignment = TextAnchor.MiddleLeft;
+                    Ui.Height(button, 24);
+                }
+                else
+                {
+                    Ui.Text("Paid " + row.Number, list, row.Text, 12, Palette.Bone);
+                }
+
+                Say(list, row.Meta, 10, Palette.Mist);
+            }
+
+            var pages = Column(body, "Ledger Pages", Palette.Soot, 3);
+            Say(pages, ledger.PagesTitle, 14, Palette.Bone, FontStyle.Bold);
+            Say(pages, ledger.PagesEmpty, 11, Palette.Mist);
+            foreach (var line in ledger.Pages)
+            {
+                var number = line.Number;
+                var button = Ui.Button("Page " + number, pages, (line.Selected ? "• " : "") + line.Label, true,
+                    () => _navigation.SelectLedgerPage(number), line.Selected ? Palette.Leather : Palette.Steel, 12);
+                button.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                Ui.Height(button, 26);
+            }
+
+            if (ledger.Open != null)
+            {
+                var sheet = Column(pages, "Ledger Sheet", Palette.Bone, 0);
+                Say(sheet, ledger.Open.Title, 13, Palette.Soot, FontStyle.Bold);
+                Say(sheet, ledger.Open.Kind, 11, Palette.Rust);
+                Say(sheet, ledger.Open.Name, 11, Palette.Rust, FontStyle.Italic);
+                Say(sheet, ledger.Open.Text, 12, Palette.Night);
+                Say(sheet, ledger.Open.Meta, 10, Palette.Rust);
+            }
+        }
+
+        /// <summary>Defterin bir sütunu: renkli kutu, dikey yerleşim; yatayda genişlik payı <paramref name="flexible"/>.</summary>
+        private static RectTransform Column(Transform parent, string name, Color color, float flexible)
+        {
+            var box = Ui.Box(name, parent, color);
+            var layout = box.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(8, 8, 6, 8);
+            layout.spacing = 3;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            var element = Ui.Ensure<LayoutElement>(box.gameObject);
+            element.flexibleWidth = flexible;
+            element.minWidth = 0;
+            return box;
+        }
+
+        /// <summary>Sütuna bir satır yazar; metin boşsa hiçbir şey eklemez (null döner).</summary>
+        private static Text Say(Transform parent, string text, int size, Color color, FontStyle style = FontStyle.Normal) =>
+            string.IsNullOrEmpty(text) ? null : Ui.Text("Line", parent, text, size, color, TextAnchor.UpperLeft, style);
 
         /// <summary>Örsün kızıllığı (girişteki ışıkla aynı renk).</summary>
         internal static readonly Color AnvilGlow = new Color(0.78f, 0.22f, 0.16f, 0.95f);

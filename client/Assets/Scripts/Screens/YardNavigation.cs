@@ -11,7 +11,7 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Black Anvil: eritme, reroll, kor.</summary>
         Anvil = 1,
 
-        /// <summary>Ledger of Debt: ata anıları, son sözler, Paid/Owed.</summary>
+        /// <summary>Ledger of Debt: Paid sütunu ve ata anıları (F3-07).</summary>
         Ledger = 2,
 
         /// <summary>Ayna: Erlik'in yüzü Blackening'e göre değişir; sayı hiç görünmez.</summary>
@@ -159,6 +159,9 @@ namespace ErlikBorcu.Client.Screens
 
         /// <summary>Örs ekranı (F3-06): seçili eşya, bekleyen onay, son sonuç.</summary>
         public AnvilSession Anvil { get; } = new AnvilSession();
+
+        /// <summary>Defterde açık sayfa (F3-07); null ise son yazılan sayfa açılır.</summary>
+        public int? LedgerPage { get; private set; }
 
         /// <summary>Defter ya da Kuşam'dan yeniden açılan dönüş raporu; null ise görülmemiş rapor (varsa) gösterilir.</summary>
         public Guid? Report { get; private set; }
@@ -346,6 +349,23 @@ namespace ErlikBorcu.Client.Screens
             Anvil.Reroll = null;
             Anvil.Melt = null;
             Changed?.Invoke();
+        }
+
+        // ---- Defter (F3-07) ----
+
+        public void SelectLedgerPage(int page)
+        {
+            LedgerPage = page;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Eritmenin "sayfa yazıldı" işaretinden deftere geçiş: örsün sonucu kapanır, defter o sayfada açılır.</summary>
+        public void OpenLedgerPage(int page)
+        {
+            Anvil.Reroll = null;
+            Anvil.Melt = null;
+            LedgerPage = page;
+            Open(YardPlace.Ledger);
         }
     }
 }

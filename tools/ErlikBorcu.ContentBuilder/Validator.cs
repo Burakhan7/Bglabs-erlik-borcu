@@ -184,6 +184,19 @@ public static class Validator
             ValidateBarks(barks, byName.TryGetValue("sozluk", out var terms) ? terms : null, errors);
         }
 
+        if (byName.TryGetValue("anilar", out var memories))
+        {
+            ValidateMemories(memories, byName.TryGetValue("bosslar", out var lords) ? lords : null, errors);
+        }
+
+        if (byName.TryGetValue("bosslar", out var bosses))
+        {
+            foreach (var row in bosses.Rows.Where(r => r["ad_uydurma"] is not ("" or "evet")))
+            {
+                errors.Add(new ValidationError(bosses.Path, row.Line, Rules.Memory, $"ad_uydurma = \"{row["ad_uydurma"]}\": boş ya da evet olmalı"));
+            }
+        }
+
         if (byName.TryGetValue("sozluk", out var glossary))
         {
             var scanner = new ProperNounScanner(glossary.Rows.Select(r => r["terim"]), exemptions);
@@ -269,6 +282,51 @@ public static class Validator
                 {
                     errors.Add(new ValidationError(barks.Path, trigger.First().Row.Line, Rules.MissingAddress,
                         $"\"{trigger.Key}\" için Crow'un \"{address}\" hitabında satır yok"));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ata anıları: anısı olan ata bir katın efendisidir (bosslar.sozluk_id); her atanın sırası 1'den boşluksuz artar.
+    /// Sıra, izli eritmenin hangi anıyı açtığını belirler (Core: LedgerMemories).
+    /// </summary>
+    private static void ValidateMemories(Table memories, Table? bosses, List<ValidationError> errors)
+    {
+        var lords = (bosses?.Rows ?? new List<Row>()).Select(r => r["sozluk_id"]).ToHashSet(StringComparer.Ordinal);
+        var orders = new List<(Row Row, string Ancestor, int Order)>();
+        foreach (var row in memories.Rows)
+        {
+            var ancestor = row["ata"];
+            if (ancestor.Length > 0 && bosses != null && !lords.Contains(ancestor))
+            {
+                errors.Add(new ValidationError(memories.Path, row.Line, Rules.Memory, $"ata = \"{ancestor}\" hiçbir boss'un sözlük kaydı değil"));
+            }
+
+            if (!int.TryParse(row["sira"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var order)
+                || order < 1)
+            {
+                if (row["sira"].Length > 0)
+                {
+                    errors.Add(new ValidationError(memories.Path, row.Line, Rules.Memory, $"sira = \"{row["sira"]}\": 1 ya da büyük tamsayı olmalı"));
+                }
+
+                continue;
+            }
+
+            orders.Add((row, ancestor, order));
+        }
+
+        foreach (var group in orders.GroupBy(o => o.Ancestor, StringComparer.Ordinal))
+        {
+            var sorted = group.OrderBy(o => o.Order).ThenBy(o => o.Row.Line).ToList();
+            for (var i = 0; i < sorted.Count; i++)
+            {
+                if (sorted[i].Order != i + 1)
+                {
+                    errors.Add(new ValidationError(memories.Path, sorted[i].Row.Line, Rules.Memory,
+                        $"{group.Key} anılarının sırası 1'den boşluksuz artmalı: {i + 1} beklenirken {sorted[i].Order}"));
+                    break;
                 }
             }
         }

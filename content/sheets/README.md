@@ -86,6 +86,20 @@ Eşyalara rastgele gelen özellikler. Reroll ("kaderi dövmek") bunları yeniden
 | `set_id` | Düşürdüğü ata seti |
 | `mekanik_notu` | Boss mekaniğinin tasarım notu (atanın günahını oyuna çevirir) |
 | `ganimet_havuzu` | Ganimet havuzunun id'si (`ghv_…`) |
+| `gercek_ad` | Atanın Earth'teki gerçek adı; defterin anı sayfasında görünür (F3-07). Boş olabilir |
+| `ad_uydurma` | `evet`: gerçek ad oyun için uydurulmuş; defter onu "Blackblood'un kayıtlarından" diye yazar. Boş: gerçek kişi |
+
+### anilar.csv — ata anıları (Ledger of Debt)
+
+İzi bir ataya çıkan eşya eritilince defter o atanın sıradaki anısını yazar (F3-07). Anılar bitince eritme yalnızca
+Paid satırı yazar. Hangi anının açılacağına sunucu karar verir (Core, `LedgerMemories`); istemci metni buradan okur.
+
+| Sütun | Anlamı |
+|---|---|
+| `id` | `ani_0001` |
+| `ata` | Anının sahibi (`soz_…`); bir boss'un `sozluk_id`'si olmalı |
+| `sira` | Atanın anıları içindeki sıra: 1'den başlar, boşluksuz artar |
+| `metin` | Sayfanın metni |
 
 ### kahramanlar.csv — kahramanlar
 
@@ -177,7 +191,7 @@ tablolardan fazladır.
 ## Google Sheets'ten dışa aktarma
 
 1. Google Sheets'te **Erlik Borcu — İçerik** dosyasını aç. Sekme adları CSV adlarıyla aynıdır:
-   `esyalar`, `affixler`, `katlar`, `bosslar`, `kahramanlar`, `replikler`, `sozluk`.
+   `esyalar`, `affixler`, `katlar`, `bosslar`, `kahramanlar`, `replikler`, `sozluk`, `anilar`.
 2. Dışa aktaracağın sekmeyi seç → **Dosya › İndir › Virgülle ayrılmış değerler (.csv)**.
    Sheets yalnızca açık sekmeyi indirir; her sekme için tekrarla.
 3. İnen dosyanın adını `<sekme>.csv` yap (Sheets `Erlik Borcu — İçerik - esyalar.csv` gibi adlandırır)

@@ -10,6 +10,7 @@ using ErlikBorcu.Client.Screens;
 using ErlikBorcu.Core.Anvil;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Items;
+using ErlikBorcu.Core.Ledger;
 using ErlikBorcu.Core.Random;
 using ErlikBorcu.Domain.Game;
 using ErlikBorcu.Infrastructure.Persistence;
@@ -114,10 +115,11 @@ namespace ErlikBorcu.ClientNet.Tests
         }
 
         [Fact]
-        public async Task Melt_GivesWhatTheScreenSaid_AndReportsNoPage()
+        public async Task Melt_GivesWhatTheScreenSaid_AndReportsThePageItWrote()
         {
             Ok(await Game.CreateGuestAsync(Heir, false, _ct), "misafir");
-            var id = await GiveAsync(Rare());
+            var core = Rare();
+            var id = await GiveAsync(core);
             Ok(await Game.SyncAsync(null, _ct), "sync");
             _navigation.SelectAnvilItem(id);
             var promised = Game.State.Inventory.Single(i => i.Id == id).MeltEmbers;
@@ -128,7 +130,11 @@ namespace ErlikBorcu.ClientNet.Tests
 
             Assert.Equal(promised, Game.State.Anvil.EmbersGained);
             Assert.Equal(embers + promised, Game.State.Generation.Embers);
-            Assert.Null(Game.State.Anvil.PageWritten);
+            // Sayfa, eşyanın izindeki atanın sıradaki anısı varsa (F3-07; kuralı Core tutar).
+            var memory = LedgerMemories.OnMelt(Pack, core, Array.Empty<MemoryId>());
+            Assert.Equal(memory == null ? (int?)null : 1, Game.State.Anvil.PageWritten);
+            Assert.Equal(memory?.Id.Value, Game.State.Ledger.Pages.SingleOrDefault()?.Memory);
+            Assert.Equal(Game.State.Anvil.PageWritten, Game.State.Ledger.Paid.Single().Page);
             Assert.Null(Game.State.Anvil.CrowTone);
             Assert.DoesNotContain(Game.State.Inventory, i => i.Id == id);
             Assert.Null(Model().Anvil.Selected);

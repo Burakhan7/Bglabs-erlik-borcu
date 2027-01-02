@@ -368,18 +368,21 @@ internal static class GameModel
         });
 
         // F3-04: Ledger of Debt. Defter kola aittir (kuşaklar boyunca); sayfa ve Paid satırı yazıldığı kuşağa da bağlıdır.
+        // F3-07: sayfa metni sunucuda tutulmaz; ata anısı sayfası anının içerik kimliğini taşır, anı kol boyunca bir kez yazılır.
         model.Entity<LedgerPage>(e =>
         {
             e.ToTable("ledger_pages", t =>
             {
                 t.HasCheckConstraint("ck_ledger_pages_number", "number >= 1");
-                t.HasCheckConstraint("ck_ledger_pages_text", "text <> ''");
+                t.HasCheckConstraint("ck_ledger_pages_kind", "kind BETWEEN 0 AND 0");
+                t.HasCheckConstraint("ck_ledger_pages_memory", "kind <> 0 OR (memory_id IS NOT NULL AND ancestor IS NOT NULL)");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Ancestor).HasMaxLength(64);
-            e.Property(x => x.Text).HasMaxLength(4096);
+            e.Property(x => x.MemoryId).HasMaxLength(64);
             e.HasIndex(x => new { x.AccountId, x.Number }).IsUnique().HasDatabaseName("ux_ledger_pages_account_id_number");
+            e.HasIndex(x => new { x.AccountId, x.MemoryId }).IsUnique().HasFilter("memory_id IS NOT NULL").HasDatabaseName("ux_ledger_pages_memory");
             OwnedByGeneration(e);
         });
 
@@ -388,10 +391,19 @@ internal static class GameModel
             e.ToTable("ledger_paid", t =>
             {
                 t.HasCheckConstraint("ck_ledger_paid_number", "number >= 1");
-                t.HasCheckConstraint("ck_ledger_paid_source", "source BETWEEN 0 AND 0");
+                t.HasCheckConstraint("ck_ledger_paid_source", "source BETWEEN 0 AND 2");
+                // Elle eritilen eşya yuvası ve nadirliğiyle anılır; eritilen kahraman adıyla. F3-07'den önceki ilk eritme
+                // satırlarında eşya bilgisi yoktur (eşya silinmişti).
+                t.HasCheckConstraint("ck_ledger_paid_item", "source <> 1 OR (slot IS NOT NULL AND rarity IS NOT NULL)");
+                t.HasCheckConstraint("ck_ledger_paid_hero", "(source = 2) = (hero_name IS NOT NULL)");
+                t.HasCheckConstraint("ck_ledger_paid_slot", "slot BETWEEN 0 AND 2");
+                t.HasCheckConstraint("ck_ledger_paid_rarity", "rarity BETWEEN 0 AND 4");
+                t.HasCheckConstraint("ck_ledger_paid_page", "page_number >= 1");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.ItemId).HasMaxLength(64);
+            e.Property(x => x.HeroName).HasMaxLength(64);
             e.HasIndex(x => new { x.AccountId, x.Number }).IsUnique().HasDatabaseName("ux_ledger_paid_account_id_number");
             // Girişin ilk eritmesi kuşak başına bir satır yazar.
             e.HasIndex(x => x.GenerationId).IsUnique().HasFilter("source = 0").HasDatabaseName("ux_ledger_paid_first_melt");

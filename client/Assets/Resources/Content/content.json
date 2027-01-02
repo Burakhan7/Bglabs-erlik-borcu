@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "contentVersion": "6261db941757",
-  "contentHash": "6261db941757835318864616d4062dcf81229fd8a206ddc90b212cb3e842ce44",
+  "contentVersion": "d6d7edd645ea",
+  "contentHash": "d6d7edd645ea6ace42705530edc88f9ab2aca35dced7fa16fb301d24a6ed7485",
   "sources": [
     {
       "file": "esyalar.csv",
@@ -17,7 +17,11 @@
     },
     {
       "file": "bosslar.csv",
-      "sha256": "cceaee7def3e412626e3bca29fee042ee34dcb618cdadcade32ebc49ae4b68a7"
+      "sha256": "ea3695afa7507d1dfd22c854925bef13c548ea7ec801b0d768792fcbfa118de3"
+    },
+    {
+      "file": "anilar.csv",
+      "sha256": "9571728d832ddf4baef2b33eadf0efff689b12e328e7d5972cfd8d7287d7ff21"
     },
     {
       "file": "kahramanlar.csv",
@@ -168,7 +172,9 @@
         "sozluk_id": "soz_0012",
         "set_id": "set_0001",
         "mekanik_notu": "Takımın taşıdığı koru çalar, çaldıkça büyür. Savaştan önce eritip harcayan kolay geçer.",
-        "ganimet_havuzu": "ghv_0001"
+        "ganimet_havuzu": "ghv_0001",
+        "gercek_ad": "[PH] Goldblack · Earth'teki adı",
+        "ad_uydurma": ""
       },
       {
         "id": "boss_0002",
@@ -177,7 +183,9 @@
         "sozluk_id": "soz_0013",
         "set_id": "set_0002",
         "mekanik_notu": "Kahramanlara yalan fısıldar. Güveni düşük kahraman emir dinlemez.",
-        "ganimet_havuzu": "ghv_0002"
+        "ganimet_havuzu": "ghv_0002",
+        "gercek_ad": "[PH] the Lie-Tongued Sage · Earth'teki adı",
+        "ad_uydurma": ""
       },
       {
         "id": "boss_0003",
@@ -186,7 +194,29 @@
         "sozluk_id": "soz_0014",
         "set_id": "set_0003",
         "mekanik_notu": "Kapıyı açmak için takımdan bir kurban ister. Reddedilirse savaş kurbansız ve daha zor oynanır.",
-        "ganimet_havuzu": "ghv_0003"
+        "ganimet_havuzu": "ghv_0003",
+        "gercek_ad": "[PH] the Weeping Lord · Earth'teki adı",
+        "ad_uydurma": ""
+      }
+    ],
+    "anilar": [
+      {
+        "id": "ani_0001",
+        "ata": "soz_0012",
+        "sira": "1",
+        "metin": "[PH] Goldblack · anı 1: atanın bir suçundan kısa bir sahne"
+      },
+      {
+        "id": "ani_0002",
+        "ata": "soz_0012",
+        "sira": "2",
+        "metin": "[PH] Goldblack · anı 2: atanın bir suçundan kısa bir sahne"
+      },
+      {
+        "id": "ani_0003",
+        "ata": "soz_0012",
+        "sira": "3",
+        "metin": "[PH] Goldblack · anı 3: atanın bir suçundan kısa bir sahne"
       }
     ],
     "kahramanlar": [

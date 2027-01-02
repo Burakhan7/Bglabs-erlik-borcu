@@ -173,6 +173,25 @@ namespace ErlikBorcu.Client.Yard
             return null;
         }
 
+        /// <summary>Panelde adıyla bir öğe (testler: defterin sütunlarının yerleşimi); yoksa null.</summary>
+        public RectTransform PanelRect(string name)
+        {
+            if (_panelBody == null)
+            {
+                return null;
+            }
+
+            foreach (var rect in _panelBody.GetComponentsInChildren<RectTransform>(true))
+            {
+                if (rect.name == name)
+                {
+                    return rect;
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>Paneldeki bütün yazılar (testler).</summary>
         public IEnumerable<string> PanelTexts()
         {
@@ -208,6 +227,9 @@ namespace ErlikBorcu.Client.Yard
         public YardModel Model { get; private set; }
 
         public string PanelTitle => _panelTitle != null ? _panelTitle.text : null;
+
+        /// <summary>Üst çubuğun defter sayacı (testler).</summary>
+        public string TopLedgerText => _ledger != null ? _ledger.text : null;
 
         public Button CloseButton => _close;
 
@@ -1038,6 +1060,7 @@ namespace ErlikBorcu.Client.Yard
 
             ParkFaces();
             Ui.Clear(_panelBody);
+            _panelView.Landscape = CurrentLayout == Layout.Landscape;
             _panelView.Draw(model, open);
             StartGlow(_panelView.GlowId);
             _scroll.verticalNormalizedPosition = 1;

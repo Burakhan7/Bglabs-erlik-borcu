@@ -225,8 +225,13 @@ Authorization: Bearer <JWT>
 - **`graveyard[]`** (F3-02): gömülen kahramanların taşları, gömülme sırasıyla: `hero`, `name`, `class`,
   `generation` (kuşak numarası), `death_layer` (düştüğü katın sırası), `buried_at`. Eritilen ve ayrılan kahraman
   burada yoktur.
-- **`intro`** ve **`ledger`** (F3-04): girişin adımı, hikâye anı ve öğretici sefer; defterin Paid satırları ve
-  sayfaları (aşağıda, Giriş).
+- **`intro`** (F3-04): girişin adımı, hikâye anı ve öğretici sefer (aşağıda, Giriş).
+- **`ledger`** (F3-07): Ledger of Debt, kuşaklar boyunca bütün satırlarıyla (Succession ve Redescent silmez).
+  `paid[]`: `number`, `source` (`first_melt`, `melt`, `hero_melt`), `item` (içerik kimliği, varsa), `slot`, `rarity`,
+  `hero` (eritilen kahramanın adı), `page` (bu eritmenin yazdığı sayfa), `generation` (kuşak numarası), `written_at`.
+  `pages[]`: `number`, `kind` (şimdilik yalnızca `ancestor_memory`), `memory` (`ani_…`), `ancestor` (`soz_…`),
+  `generation`, `written_at`. Sayfanın metni yanıtta yok: istemci `memory` ile içerikten okur. Owed sütunu (Kat 6)
+  ve Blackening hiçbir alanda yok.
 
 - **İlk sync** oyunu açar: ilk kuşak, karalik satırı, ilk sıradan kuyruk ve temel kadro. Mirasçı adı bu istekte
   gelir (`heir_name`); sonraki sync'lerde okunmaz. Kural (`Domain/Game/HeirName.cs`): NFC'ye çevrilir, 2-20 harf
@@ -551,7 +556,7 @@ Authorization: Bearer <JWT>
 - **Öğretici sefer:** bir kez, 60 saniye (yer tutucu), bir kormos, garanti bir Common eşya (`ItemGenerator.GenerateCommon`).
   Günlük yol bütçesinden düşmez, tütsü harcamaz, yeniden çalışmaz. Kor `EmberSource.Tutorial` ile yazılır. Loot Core'da,
   kuşağın giriş dalından türer (`kol.Gen(n).Intro()`, `TutorialExpedition.Run`).
-- **Ledger of Debt:** ilk eritme `ledger_pages`'e defterin ilk sayfasını (Goldblack'in anısı; metin `[PH]`, F3-11) ve
+- **Ledger of Debt:** ilk eritme `ledger_pages`'e defterin ilk sayfasını (Goldblack'in sıradaki anısı, F3-07) ve
   `ledger_paid`'e bir Paid satırını (`source: first_melt`) yazar. İkisi de kalıcıdır ve kol boyunca sayılır.
 - **Kadro:** giriş boş kadroyla ve boş kapıyla başlar. Girişin kahramanı kadroya girer; temel kadronun kalanı girişi
   izleyen ilk Ata Yurdu dönüşünde kapıya gelir (F2-08 alt sınır kuralı, aynı dönüşün yaprağından sırayla:
@@ -566,8 +571,7 @@ Authorization: Bearer <JWT>
 - **`Intro:Enabled`** (varsayılan `true`): kapalı sunucuda yeni hesap F3-04'ten önceki gibi açılır (giriş `done`,
   kadro içerikten). Testlerin çoğu bunu kapatır (`TestApi`); giriş testleri açar.
 - **Yanıt:** `intro` (`step`, `variant`, `story_moment`, `tutorial`: `hero`, `layer`, `duration_seconds`,
-  `started_at`, `ends_at`, `finished`; yalnızca `tutorial_expedition` adımında) ve `ledger` (`paid[]`: `number`,
-  `source`, `written_at`; `pages[]`: `number`, `ancestor`, `text`, `written_at`).
+  `started_at`, `ends_at`, `finished`; yalnızca `tutorial_expedition` adımında) ve `ledger` (yukarıda, `/sync`).
 - Testler: `Infrastructure.Tests/IntroRulesTests.cs`, `MigrationTests` (var olan hesaplar), `Api.Tests/Sync/IntroApiTests.cs`
   (adım sırası, yeniden başlatma, bütçe, ilk dönüş), F2-07 gizlilik taraması (`PrivacyRuns`, giriş açık ikinci sunucu),
   `tools/ErlikCli.Tests/IntroGateTests` (`play-intro`, kapı adımı).
@@ -619,7 +623,7 @@ her kuralı `hata` ya da `uyari` yapar (`replik-sayisi = uyari`). Listede olmaya
 ### Paketi okumak (ErlikBorcu.Core.Content)
 
 `ContentPack.Load(json)` paketi tipli, değişmez modellere çevirir: `Item`, `Affix`, `Layer` (kat), `Boss`,
-`Hero`, `Bark` (replik), `GlossaryEntry` (sözlük). Kimlikler tiplidir (`ItemId`, `LayerId`…), CSV'deki
+`Hero`, `Bark` (replik), `GlossaryEntry` (sözlük), `Memory` (ata anısı, `MemoriesOf(ata)` sırayla). Kimlikler tiplidir (`ItemId`, `LayerId`…), CSV'deki
 Türkçe anahtarlar enum'a çevrilir (`ata` → `Rarity.Ancestral`, `hasar` → `StatType.Damage`), affix değer
 aralığı (tam yüzde puanı) `Fixed.FromPercent` ile `Fixed`'e geçer. Tablolar arası başvurular yüklerken
 çözülür; eksik alan, bilinmeyen değer ya da kırık başvuru tabloyu, satırı ve alanı söyleyen bir
@@ -779,7 +783,7 @@ Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve be�
 | **Kuşam** | Konak: kadro (ad, sınıf, yaşıyor/yaralı); kahraman seçilince kuşamı |
 | **Örs** | Black Anvil: eritme, reroll, kor (F3-06) |
 | **Kuyu** | Avlunun kendisi: yedi yer buradan açılır. Ayna, Mezarlık ve Kapı yalnızca buradan. |
-| **Defter** | Ledger of Debt (yer tutucu, F3-07) |
+| **Defter** | Ledger of Debt: Paid sütunu, anı sayfaları (F3-07) |
 
 - **Düzen:** dikeyde (360×640) üst bar, savaş şeridi ve Crow'un satırı üstte; panel altta, sekmeler en altta. Kuyu
   sekmesinde panelin yerini avlu alır. Yatayda (640×360) üst bar ve şerit tam genişlikte, avlu solda, sekmeler ve
@@ -795,7 +799,7 @@ Açılış sahnesi `Assets/Scenes/AncestralYard.unity`. Avlunun yedi yeri ve be�
   Konak, Mezarlık, Kapı); aynanın dört yüzü `Mirror Faces` altında `MirrorFaceArt`. Sprite atanmamışsa Endesga 32
   renginde kutu görünür. F3-09'da sprite'lar aynı adlı nesnelerin **Sprite** alanına atanır; koddan görsel yolu yoktur.
 - **Çevrimdışı ve önbellek:** durum salt okunur görünür, eylem düğmeleri kapalıdır ve panelin başında nedeni yazar.
-- **Paid sayacı:** üst bardaki sayı defterin Paid satır sayısıdır (F3-04); defter ekranı F3-07'de. F3-02'nin 120
+- **Paid sayacı:** üst bardaki "Paid N" defterin Paid satır sayısıdır (F3-04, F3-07). F3-02'nin 120
   dakikalık geliştirici seferi F3-05'te kaldırıldı: sefer Sefer sekmesindeki formdan başlar.
 - **Crow'un balonu (F3-03):** `Screens/CrowVoice` avluya girişte (`on_hub_enter`, ilk durumda bir kez) Core'un replik
   motoruna satır seçtirir. Seferden dönüşün satırı (`on_expedition_return`) F3-05'ten beri balonda değil, dönüş
@@ -889,7 +893,7 @@ ekranda kural hesaplanmaz.
 - **Eritme:** onay (eşya yok olur, +X kor; izi okunmamışsa söyler). **Heirloom** önce uyarı ("soyun yadigârı"), sonra ayrı
   bir son onay ister; ikisi de pas renkli sert kutudur. Kabul edilince örs bir an parlar (paneldeki kızıl kutu ve avludaki
   Black Anvil, `YardHub.GlowSeconds`), kor ve Crow'un `on_item_melt` satırı görünür. Sunucu sayfa yazdıysa
-  (`page_written`) küçük bir "Ledger'a bir sayfa yazıldı" işareti çıkar; sayfanın kendisi F3-07'de.
+  (`page_written`) küçük bir "Ledger'a bir sayfa yazıldı" işareti ve **Deftere geç** çıkar (F3-07).
 - **Kuşanılmış eşya:** Erit kapalı, önce **kuşamdan çıkar** adımı var; kuşanan seferde ya da boss savaşındaysa o da
   kapalı ve nedeni yazar. Kuşanılmış eşya dövülebilir (kuşanan boştaysa).
 - **Ölüm kararı (F3-05'in Erit'i):** Kuyu'da ve dönüş raporunda "Erit" aynı sert onay kutusunu açar; onaylanınca karar
@@ -904,6 +908,40 @@ ekranda kural hesaplanmaz.
   erit), `tools/ErlikBorcu.ClientNet.Tests/AnvilScreenTests` (gerçek sunucuya: kapat-aç sonrası aynı sonuç, yeni istek
   kimliği, kaybolan yanıtta aynı kimlik, 25 reroll'da ton ve gizli alan yok, eritme koru). Ekran görüntüleri
   `*-ors-secim`, `*-ors-dov-onay`, `*-ors-dov-sonuc`, `*-ors-heirloom`, `*-ors-eritme`, `*-olum-erit`.
+
+### Defter ekranı: Ledger of Debt (F3-07)
+
+Defter sekmesi ve avludaki Ledger of Debt (rahle) aynı paneli açar. Defter sunucuda tutulur; hangi eritmenin hangi
+sayfayı yazdığına sunucu karar verir (Core `LedgerMemories`), istemci yalnızca sayfa kimliklerini alır ve metni içerikten
+(`anilar.csv`) okur. Model `Screens/LedgerModels.cs`'te (`LedgerScreens`), açık sayfa `YardNavigation.LedgerPage`'de,
+çizim `Yard/YardPanel.cs`'te.
+
+- **Paid sütunu:** Crow tutar, baştan görünür. Her eritme (ilk eritme, eşya, kahraman) bir satırdır ve her satırın başında
+  tik (`√`) vardır; satır eritileni ve kuşağını söyler. Sayfa yazan satıra dokunmak o sayfayı açar. Hiçbir metin
+  "borç azaldı" demez.
+- **Sayfalar:** şimdilik yalnızca ata anısı. İzi Tamu'daki bir ataya çıkan eşya eritilince o atanın sıradaki anısı
+  yazılır (sıra `anilar.csv`'de, bir anı bir kez). Anılar bitince eritme yalnızca Paid satırı yazar. Kahramanı eritmek
+  sayfa yazmaz. Sayfa atanın Earth'teki gerçek adını gösterir (`bosslar.gercek_ad`); adı oyun için uydurulmuşsa
+  (`ad_uydurma: evet`) "Blackblood'un kayıtlarından" yazar. Kat 1'de yalnızca Goldblack'in üç anısı var.
+- **Düzen:** yatayda (640×360) Paid solda (kayar), sayfa listesi ve açık sayfa sağda; dikeyde (360×640) Paid üstte,
+  sayfalar altta. Açık sayfa seçilen sayfadır, seçilmemişse son sayfa. Düzen değişince korunur.
+- **Eritme anı:** örsün sonucunda "Ledger'a bir sayfa yazıldı" ve **Deftere geç** (o sayfayı açar). Crow'un tepkisi
+  F3-03'ün var olan `on_item_melt` tetikleyicisinden (girişte `on_intro_first_melt`); yeni tetikleyici yok.
+- **Kanon:** Owed (Kat 6) hiçbir ekranda, yanıtta ve istemciye giden içerikte yok: kilitli sekme, boş sütun ya da "?"
+  da yok. Başka sayfa türleri (kahraman son sözü, faiz satırı, Molten Ancestor, Ancestor at Rest, Black Maidens) boş
+  başlık olarak bile yok; model yeni türlere açık (`kind`, F4-04, F4-08), tanınmayan tür gösterilmez. Blackening ve satış
+  yüzeyi (satın alma, rozet, defter kabı seçimi) yok.
+- **Veri:** `ledger_pages` (`kind`, `memory_id`, `ancestor`, `generation_id`; hesap başına bir anı bir kez:
+  `ux_ledger_pages_memory`) ve `ledger_paid` (`source`, `item_id`, `slot`, `rarity`, `hero_name`, `page_number`,
+  `generation_id`). Kuşak değişince hiçbir satır silinmez. Migration `LedgerScreen` var olan hesapların giriş sayfasını
+  Goldblack'in ilk anısına (`ani_0001`) bağlar ve ilk eritme satırını 1. sayfaya bağlar; eski satırlarda eşya bilgisi
+  olmadığı için satır "İlk eritme" yazar.
+- **Yer tutucular:** anı metinleri ve gerçek adlar (`[PH]`, F3-11), defterin görseli (renkli kutular, F3-09).
+- **Testler:** `Api.Tests/Sync/LedgerApiTests` (sırayla anılar, sonra yalnızca Paid; kahraman eritme; Succession; aynı
+  hesap iki cihaz), F2-07 taraması (`NoResponse_AndNoContentPack_MentionsOwed`), `Core.Tests/LedgerMemoriesTests`,
+  `MigrationTests` (var olan hesaplar), `Tests/EditMode/Screens/LedgerScreensTests`, `Tests/PlayMode/LedgerHubTests`
+  (iki düzende rahle ve sekme, sütunların yeri, eritmeden deftere), `tools/ErlikBorcu.ClientNet.Tests/LedgerScreenTests`
+  (gerçek sunucuya). Ekran görüntüleri `*-defter`, `*-defter-sayfa`; `*-ors-eritme` Deftere geç'i gösterir.
 
 ## CI ve Unity lisansı
 

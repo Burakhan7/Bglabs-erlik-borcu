@@ -90,7 +90,7 @@ public sealed partial class Scenarios
             var page = ledger["pages"]!.AsArray().SingleOrDefault() ?? throw new ScenarioFailed("defterin ilk sayfası yazılmadı.");
             var paid = ledger["paid"]!.AsArray().SingleOrDefault() ?? throw new ScenarioFailed("Paid sütununa satır eklenmedi.");
             Step($"first_melt → done · örs parladı · Crow: «{Crow(view, "on_intro_first_melt")}»");
-            Step($"Defter: sayfa {page["number"]} ({GameView.Str(page, "ancestor")}): {GameView.Str(page, "text")} · Paid {paid["number"]} ({GameView.Str(paid, "source")})");
+            Step($"Defter: sayfa {page["number"]} ({GameView.Str(page, "kind")} · {GameView.Str(page, "ancestor")} · {GameView.Str(page, "memory")}) · Paid {paid["number"]} ({GameView.Str(paid, "source")} · sayfa {paid["page"]})");
             if (!StoryMoment(view))
             {
                 throw new ScenarioFailed("giriş biter bitmez hikâye anı kalktı; ilk dönüş de hikâye anıdır.");

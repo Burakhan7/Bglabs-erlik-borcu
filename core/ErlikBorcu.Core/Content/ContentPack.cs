@@ -55,6 +55,7 @@ namespace ErlikBorcu.Core.Content
         private readonly Dictionary<HeroId, Hero> _heroes;
         private readonly Dictionary<BarkId, Bark> _barks;
         private readonly Dictionary<GlossaryId, GlossaryEntry> _glossary;
+        private readonly Dictionary<MemoryId, Memory> _memories;
 
         private ContentPack(Loader l)
         {
@@ -69,6 +70,7 @@ namespace ErlikBorcu.Core.Content
             _heroes = l.Heroes;
             _barks = l.Barks;
             _glossary = l.Glossary;
+            _memories = l.Memories;
             Items = Sorted(_items.Values, (a, b) => a.Id.CompareTo(b.Id));
             Affixes = Sorted(_affixes.Values, (a, b) => a.Id.CompareTo(b.Id));
             Layers = Sorted(_layers.Values, (a, b) => a.Id.CompareTo(b.Id));
@@ -76,6 +78,7 @@ namespace ErlikBorcu.Core.Content
             Heroes = Sorted(_heroes.Values, (a, b) => a.Id.CompareTo(b.Id));
             Barks = Sorted(_barks.Values, (a, b) => a.Id.CompareTo(b.Id));
             Glossary = Sorted(_glossary.Values, (a, b) => a.Id.CompareTo(b.Id));
+            Memories = Sorted(_memories.Values, (a, b) => a.Id.CompareTo(b.Id));
         }
 
         public int FormatVersion { get; }
@@ -101,6 +104,25 @@ namespace ErlikBorcu.Core.Content
         public IReadOnlyList<Bark> Barks { get; }
 
         public IReadOnlyList<GlossaryEntry> Glossary { get; }
+
+        /// <summary>Ata anıları (anilar.csv), kimliğe göre sıralı.</summary>
+        public IReadOnlyList<Memory> Memories { get; }
+
+        /// <summary>Atanın anıları, yazılma sırasıyla (sira). Anısı olmayan ata için boş.</summary>
+        public IReadOnlyList<Memory> MemoriesOf(GlossaryId ancestor)
+        {
+            var list = new List<Memory>();
+            foreach (var memory in Memories)
+            {
+                if (memory.Ancestor.Id == ancestor)
+                {
+                    list.Add(memory);
+                }
+            }
+
+            list.Sort((a, b) => a.Order.CompareTo(b.Order));
+            return list.AsReadOnly();
+        }
 
         /// <summary>UTF-8 baytlarından yükler (Unity'de TextAsset.bytes, sunucuda dosya).</summary>
         public static ContentPack Load(byte[] utf8Json)
@@ -138,6 +160,10 @@ namespace ErlikBorcu.Core.Content
         public Bark GetBark(BarkId id) => Get(_barks, id);
 
         public GlossaryEntry GetGlossary(GlossaryId id) => Get(_glossary, id);
+
+        public Memory GetMemory(MemoryId id) => Get(_memories, id);
+
+        public bool TryGetMemory(MemoryId id, out Memory memory) => _memories.TryGetValue(id, out memory!);
 
         public bool TryGetItem(ItemId id, out Item item) => _items.TryGetValue(id, out item!);
 
@@ -193,6 +219,7 @@ namespace ErlikBorcu.Core.Content
             internal readonly Dictionary<HeroId, Hero> Heroes = new Dictionary<HeroId, Hero>();
             internal readonly Dictionary<BarkId, Bark> Barks = new Dictionary<BarkId, Bark>();
             internal readonly Dictionary<GlossaryId, GlossaryEntry> Glossary = new Dictionary<GlossaryId, GlossaryEntry>();
+            internal readonly Dictionary<MemoryId, Memory> Memories = new Dictionary<MemoryId, Memory>();
 
             internal Loader(JsonValue root)
             {
@@ -305,9 +332,15 @@ namespace ErlikBorcu.Core.Content
                     var id = row.Id(s => new BossId(s));
                     var glossary = Resolve(Glossary, row.Ref("sozluk_id", s => new GlossaryId(s)), row, "sozluk_id", "sozluk");
                     RequireAncestor(glossary, row, "sozluk_id");
+                    var invented = row.Optional("ad_uydurma");
+                    if (invented != null && invented != "evet")
+                    {
+                        throw row.Error("ad_uydurma", $"boş ya da evet olmalı: \"{invented}\"");
+                    }
+
                     var boss = new Boss(id, row.Required("ad"), row.Ref("kat_id", s => new LayerId(s)), glossary,
                         row.Ref("set_id", s => new SetId(s)), row.Required("mekanik_notu"),
-                        row.Ref("ganimet_havuzu", s => new LootPoolId(s)));
+                        row.Ref("ganimet_havuzu", s => new LootPoolId(s)), row.Optional("gercek_ad"), invented != null);
                     Add(Bosses, id, boss, row);
                 }
 
@@ -351,6 +384,51 @@ namespace ErlikBorcu.Core.Content
                     }
 
                     boss.Link(layer);
+                }
+
+                // Ata anıları: ata bir katın efendisidir; her atanın sırası 1'den boşluksuz artar.
+                var lords = new HashSet<GlossaryId>();
+                foreach (var boss in Bosses.Values)
+                {
+                    lords.Add(boss.Glossary.Id);
+                }
+
+                var memoryOrders = new Dictionary<GlossaryId, List<int>>();
+                foreach (var row in Rows(tables, "anilar"))
+                {
+                    var id = row.Id(s => new MemoryId(s));
+                    var ancestor = Resolve(Glossary, row.Ref("ata", s => new GlossaryId(s)), row, "ata", "sozluk");
+                    RequireAncestor(ancestor, row, "ata");
+                    if (!lords.Contains(ancestor.Id))
+                    {
+                        throw row.Error("ata", $"{ancestor.Id} hiçbir boss'un sözlük kaydı değil");
+                    }
+
+                    var order = row.Int("sira", 1);
+                    if (!memoryOrders.TryGetValue(ancestor.Id, out var seen))
+                    {
+                        memoryOrders.Add(ancestor.Id, seen = new List<int>());
+                    }
+
+                    if (seen.Contains(order))
+                    {
+                        throw row.Error("sira", $"{ancestor.Id} için {order} sırası yineleniyor");
+                    }
+
+                    seen.Add(order);
+                    Add(Memories, id, new Memory(id, ancestor, order, row.Required("metin")), row);
+                }
+
+                foreach (var pair in memoryOrders)
+                {
+                    pair.Value.Sort();
+                    for (var i = 0; i < pair.Value.Count; i++)
+                    {
+                        if (pair.Value[i] != i + 1)
+                        {
+                            throw new ContentPackException($"anilar: {pair.Key} anılarının sırası 1'den boşluksuz artmalı ({i + 1} eksik).");
+                        }
+                    }
                 }
 
                 foreach (var row in Rows(tables, "replikler"))

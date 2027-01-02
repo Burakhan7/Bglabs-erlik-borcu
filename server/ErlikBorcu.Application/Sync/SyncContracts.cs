@@ -114,14 +114,24 @@ public sealed record IntroView(string Step, string Variant, bool StoryMoment, Tu
 /// </summary>
 public sealed record TutorialView(Guid Hero, string Layer, int DurationSeconds, DateTimeOffset? StartedAt, DateTimeOffset? EndsAt, bool Finished);
 
-/// <summary>Ledger of Debt (F3-04): Paid sütunu ve sayfalar, kol boyunca sırasıyla. Defter ekranı F3-07'de.</summary>
+/// <summary>
+/// Ledger of Debt (F3-04, F3-07): Paid sütunu ve sayfalar, kol boyunca sırasıyla. Defter kuşaktan kuşağa bütün sayfalarıyla
+/// geçer. Yalnızca Paid vardır; borcun öteki sütunu bu sürümde hiçbir yanıtta yoktur.
+/// </summary>
 public sealed record LedgerView(IReadOnlyList<LedgerPaidView> Paid, IReadOnlyList<LedgerPageView> Pages);
 
-/// <summary>Paid sütununda bir satır (yanında tik): sıra, onu yazan olay (<c>first_melt</c>) ve an.</summary>
-public sealed record LedgerPaidView(int Number, string Source, DateTimeOffset WrittenAt);
+/// <summary>
+/// Paid sütununda bir satır (yanında tik): sıra, onu yazan olay (<c>first_melt</c> | <c>melt</c> | <c>hero_melt</c>), andığı
+/// şey (eşyanın içerik kimliği, yuvası, nadirliği ya da kahramanın adı), eritme sayfa yazdıysa sayfanın numarası, kuşak ve an.
+/// </summary>
+public sealed record LedgerPaidView(int Number, string Source, string? Item, string? Slot, string? Rarity, string? Hero, int? Page,
+    int Generation, DateTimeOffset WrittenAt);
 
-/// <summary>Defterin bir sayfası: sıra, anısı yazılan ata (sözlük kimliği), metin (yer tutucu, F3-11) ve an.</summary>
-public sealed record LedgerPageView(int Number, string Ancestor, string Text, DateTimeOffset WrittenAt);
+/// <summary>
+/// Defterin bir sayfası: sıra, tür (<c>ancestor_memory</c>; sonraki türler F4'te), anının içerik kimliği (<c>ani_…</c>; metni
+/// istemci içerik paketinden okur), anısı yazılan ata (sözlük kimliği), kuşak ve an.
+/// </summary>
+public sealed record LedgerPageView(int Number, string Kind, string? Memory, string? Ancestor, int Generation, DateTimeOffset WrittenAt);
 
 /// <summary>
 /// Mezarlıktaki taş (F3-02): gömülen kahramanın kimliği, adı, sınıfı, gömüldüğü kuşağın numarası, öldüğü kat ve gömülme anı.

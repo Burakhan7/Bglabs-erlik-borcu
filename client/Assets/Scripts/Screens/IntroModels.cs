@@ -271,7 +271,8 @@ namespace ErlikBorcu.Client.Screens
                     break;
                 case IntroShows.LedgerPage:
                     var first = (state.Ledger?.Pages ?? new List<LedgerPageView>()).OrderBy(p => p.Number).FirstOrDefault();
-                    model.Card = first == null ? null : "Sayfa " + first.Number + " · " + first.Text;
+                    // Metin içerikten (F3-07): sunucu yalnızca anının kimliğini verir.
+                    model.Card = first == null ? null : "Sayfa " + first.Number + " · " + LedgerScreens.MemoryText(input.Content, first);
                     break;
             }
         }

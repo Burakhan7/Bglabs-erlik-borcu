@@ -13,6 +13,12 @@ public static class PrivacyScan
     public static readonly Regex ForbiddenName = new("(?i)kara|black|dark", RegexOptions.CultureInvariant);
 
     /// <summary>
+    /// Defterin Owed sütunu (F3-07): Kat 6'da açılır; o zamana kadar hiçbir yanıtın alanında ya da değerinde, içerik
+    /// paketinde de yoktur (kilitli sekme, boş sütun ya da soru işareti bile). "allowed" gibi sözcükler eşleşmez.
+    /// </summary>
+    public static readonly Regex ForbiddenOwed = new(@"(?i)(?<![a-z])owed(?![a-z])", RegexOptions.CultureInvariant);
+
+    /// <summary>
     /// Sayı sayılmayan kalıplar, bu sırayla maskelenir: UUID, ISO 8601 ve HTTP tarihleri, 16+ haneli onaltılık değerler
     /// (hash, boss_seed, trace kimliği), JWT ve rakam içeren 32+ karakterlik jetonlar (refresh token). Bunların içindeki
     /// rakam dizileri rastlantıdır; karalık sayısı sanılmasın.

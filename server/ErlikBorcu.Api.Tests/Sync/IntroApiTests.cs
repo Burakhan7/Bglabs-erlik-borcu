@@ -99,9 +99,14 @@ public class IntroApiTests : PostgresApiTest
         // Sayfa yazan eritme: örs yanıtı sayfanın numarasını taşır (F3-06, ekrandaki küçük işaret).
         Assert.Equal(1, melted["anvil"]!["page_written"]!.GetValue<int>());
         Assert.Equal((1, layer.Boss.Glossary.Id.Value), (page["number"]!.GetValue<int>(), page["ancestor"]!.GetValue<string>()));
-        Assert.StartsWith("[PH]", page["text"]!.GetValue<string>(), StringComparison.Ordinal);
+        // F3-07: sayfa ilk katın efendisinin (Goldblack) ilk anısıdır; metin sunucuda değil, içerik paketinde.
+        var memory = Pack.MemoriesOf(layer.Boss.Glossary.Id)[0];
+        Assert.Equal(("ancestor_memory", memory.Id.Value, 1), (page["kind"]!.GetValue<string>(), page["memory"]!.GetValue<string>(),
+            page["generation"]!.GetValue<int>()));
+        Assert.Null(page["text"]);
         var paid = Assert.Single(melted["ledger"]!["paid"]!.AsArray())!;
-        Assert.Equal((1, "first_melt"), (paid["number"]!.GetValue<int>(), paid["source"]!.GetValue<string>()));
+        Assert.Equal((1, "first_melt", 1), (paid["number"]!.GetValue<int>(), paid["source"]!.GetValue<string>(), paid["page"]!.GetValue<int>()));
+        Assert.Equal((Snake(expected.Slot), "common"), (paid["slot"]!.GetValue<string>(), paid["rarity"]!.GetValue<string>()));
         // Giriş bitti ama girişi izleyen ilk Ata Yurdu dönüşü de hikâye anıdır.
         Assert.True(StoryMoment(melted));
         Assert.Equal(new[] { $"1|1|{T0.AddSeconds(60):yyyy-MM-ddTHH:mm:ss}+00:00" }, await QueryAsync(

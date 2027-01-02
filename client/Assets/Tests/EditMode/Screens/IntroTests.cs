@@ -199,7 +199,8 @@ namespace ErlikBorcu.Client.Tests.Screens
             Assert.IsTrue(page.After);
             Assert.AreEqual(IntroScene.FirstMelt, page.Scene);
             Assert.AreEqual("Örs bir an parlar ve defterin ilk sayfası kendiliğinden yazılır: Goldblack'in bir anısı.", page.Text);
-            Assert.AreEqual("Sayfa 1 · [PH] Goldblack'in bir anısı. Gerçek metin F3-11'de.", page.Card);
+            // Metin içerik paketinden (F3-07): sunucu yalnızca anının kimliğini (ani_0001) verir.
+            Assert.AreEqual("Sayfa 1 · [PH] Goldblack'in bir anısı.", page.Card);
             Assert.IsNull(page.Action);
 
             flow.Next();

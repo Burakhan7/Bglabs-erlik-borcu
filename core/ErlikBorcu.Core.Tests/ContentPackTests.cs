@@ -28,7 +28,8 @@ public class ContentPackTests
         var csv = Builder.Validator.Load(Path.Combine(Repo.Root, "content", "sheets"), "content/sheets").Tables
             .ToDictionary(t => t.Schema.Name, t => t.Rows.Count);
 
-        Assert.Equal(7, csv.Count);
+        Assert.Equal(8, csv.Count);
+        Assert.Equal(csv["anilar"], pack.Memories.Count);
         Assert.Equal(csv["esyalar"], pack.Items.Count);
         Assert.Equal(csv["affixler"], pack.Affixes.Count);
         Assert.Equal(csv["katlar"], pack.Layers.Count);
@@ -50,7 +51,7 @@ public class ContentPackTests
         Assert.Equal((string)json["contentVersion"]!, pack.ContentVersion);
         Assert.Equal(64, pack.ContentHash.Length);
         Assert.Equal(pack.ContentHash[..12], pack.ContentVersion);
-        Assert.Equal(7, pack.Sources.Count);
+        Assert.Equal(8, pack.Sources.Count);
         Assert.Contains(pack.Sources, s => s.File == "esyalar.csv" && s.Sha256.Length == 64);
     }
 
@@ -293,6 +294,36 @@ public class ContentPackTests
         Assert.Contains("hikâyeli kahramanın adı", LoadFails(j => j["tables"]!["kahramanlar"]![0]!["ad"] = "").Message);
         Assert.Contains("biçimi 2", LoadFails(j => j["formatVersion"] = 2).Message);
         Assert.Contains("contentVersion", LoadFails(j => j["contentVersion"] = "000000000000").Message);
+        Assert.Contains("boş ya da evet", LoadFails(j => j["tables"]!["bosslar"]![0]!["ad_uydurma"] = "hayir").Message);
+        Assert.Contains("'ad_uydurma': eksik alan", LoadFails(j => j["tables"]!["bosslar"]![0]!.AsObject().Remove("ad_uydurma")).Message);
+        Assert.Contains("'anilar' tablosu yok", LoadFails(j => j["tables"]!.AsObject().Remove("anilar")).Message);
+        Assert.Contains("hiçbir boss'un sözlük kaydı değil", LoadFails(j =>
+        {
+            j["tables"]!["sozluk"]!.AsArray().Add(new JsonObject
+            {
+                ["id"] = "soz_0999", ["terim"] = "Stranger", ["tur"] = "ata", ["tanim"] = "Test.", ["ingilizce_karsilik"] = "",
+            });
+            j["tables"]!["anilar"]![0]!["ata"] = "soz_0999";
+        }).Message);
+        Assert.Contains("'ata' türünde olmalı", LoadFails(j => j["tables"]!["anilar"]![0]!["ata"] = "soz_0001").Message);
+        Assert.Contains("sırası yineleniyor", LoadFails(j => j["tables"]!["anilar"]![1]!["sira"] = "1").Message);
+        Assert.Contains("boşluksuz artmalı (3 eksik)", LoadFails(j => j["tables"]!["anilar"]![2]!["sira"] = "4").Message);
+        Assert.Contains("en az 1", LoadFails(j => j["tables"]!["anilar"]![0]!["sira"] = "0").Message);
+    }
+
+    [Fact]
+    public void RealPack_Memories_Kat1HasOnlyGoldblack_InOrder_AndRealNamesArePlaceholders()
+    {
+        var pack = ContentPack.Load(RealPackBytes.Value);
+        var goldblack = pack.Layers.Single(l => l.Order == 1).Boss;
+        var memories = pack.MemoriesOf(goldblack.Glossary.Id);
+
+        Assert.Equal(new[] { 1, 2, 3 }, memories.Select(m => m.Order));
+        Assert.All(pack.Memories, m => Assert.Equal(goldblack.Glossary.Id, m.Ancestor.Id));
+        Assert.All(pack.Memories, m => Assert.StartsWith("[PH]", m.Text, StringComparison.Ordinal));
+        Assert.All(pack.Bosses, b => Assert.StartsWith("[PH]", b.RealName, StringComparison.Ordinal));
+        Assert.Empty(pack.MemoriesOf(pack.Layers.Single(l => l.Order == 2).Boss.Glossary.Id));
+        Assert.Equal(memories[1], pack.GetMemory(memories[1].Id));
     }
 
     [Fact]
@@ -390,7 +421,12 @@ public class ContentPackTests
 
         foreach (var b in p.Bosses)
         {
-            sb.AppendLine($"boss {b.Id}|{b.Name}|{b.Layer.Id}|{b.Glossary.Id}|{b.SetId}|{b.MechanicNote}|{b.LootPoolId}");
+            sb.AppendLine($"boss {b.Id}|{b.Name}|{b.Layer.Id}|{b.Glossary.Id}|{b.SetId}|{b.MechanicNote}|{b.LootPoolId}|{b.RealName}|{b.NameInvented}");
+        }
+
+        foreach (var m in p.Memories)
+        {
+            sb.AppendLine($"memory {m.Id}|{m.Ancestor.Id}|{m.Order}|{m.Text}");
         }
 
         foreach (var r in p.Barks)

@@ -50,7 +50,8 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Black Anvil (F3-06).</summary>
         public AnvilModel Anvil { get; set; }
 
-        public PlaceholderModel Ledger { get; set; }
+        /// <summary>Ledger of Debt ekranı (F3-07).</summary>
+        public LedgerModel Ledger { get; set; }
 
         public MirrorModel Mirror { get; set; }
 

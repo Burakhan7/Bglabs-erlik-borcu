@@ -99,6 +99,31 @@ public sealed class BlackeningPrivacyTests(PrivacyRuns fixture) : IClassFixture<
         Assert.DoesNotContain(names, n => PrivacyScan.ForbiddenName.IsMatch(n[(n.IndexOf(": ", StringComparison.Ordinal) + 2)..]));
     }
 
+    /// <summary>F3-07: Owed sütunu hiçbir yanıtta yok: alan adında, değerde ya da başlıkta; istemciye giden içerik paketinde de.</summary>
+    [Fact]
+    public void NoResponse_AndNoContentPack_MentionsOwed()
+    {
+        var hits = Runs.SelectMany(r => r.Exchanges).Where(e =>
+                PrivacyScan.ForbiddenOwed.IsMatch(e.Body) || e.Headers.Any(h => PrivacyScan.ForbiddenOwed.IsMatch(h.Key + ": " + h.Value)))
+            .Select(e => e.Scenario).ToList();
+
+        Assert.Empty(hits);
+        Assert.DoesNotMatch(PrivacyScan.ForbiddenOwed,
+            File.ReadAllText(Path.Combine(RepoRoot(), "client", "Assets", "Resources", "Content", "content.json")));
+        Assert.Contains(Runs[0].Exchanges, e => e.Body.Contains("\"ledger\"", StringComparison.Ordinal) && e.Body.Contains("ani_", StringComparison.Ordinal));
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "ErlikBorcu.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Repo kökü (ErlikBorcu.sln) bulunamadı.");
+    }
+
     [Fact]
     public void NoResponseBody_CarriesAKaralikNumber()
     {

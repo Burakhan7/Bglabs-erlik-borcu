@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using ErlikBorcu.Client.Net;
 using ErlikBorcu.Client.Net.Contracts;
 using ErlikBorcu.Client.Screens;
+using ErlikBorcu.Core.Content;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -73,7 +74,10 @@ namespace ErlikBorcu.ClientNet.Tests
             // Eritmeden sonra: defterin ilk sayfası (sunucudan, kalıcı), sonra Crow; kapatmak sunucuya gitmez.
             var page = Model().Intro;
             Assert.True(page.After);
-            Assert.Equal("Sayfa 1 · " + Game.State.Ledger.Pages.Single().Text, page.Card);
+            // Sunucu anının kimliğini verir (Goldblack'in ilk anısı), metin içerikten.
+            var first = Game.State.Ledger.Pages.Single();
+            Assert.Equal(Pack.MemoriesOf(new GlossaryId("soz_0012"))[0].Id.Value, first.Memory);
+            Assert.Equal("Sayfa 1 · " + _content.Memories[first.Memory], page.Card);
             _flow.Next();
             var crow = Model().Intro;
             Assert.Equal("Crow: «Gördün mü? Bir satır daha ödendi.»", crow.Crow);
