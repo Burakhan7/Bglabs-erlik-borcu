@@ -260,6 +260,74 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Confrontation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("BossId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("boss_id");
+
+                    b.Property<int>("DescentNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("descent_number");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generation_id");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<string[]>("Lines")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("lines");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string[]>("Summary")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("summary");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_confrontations_session_id");
+
+                    b.HasIndex("AccountId", "GenerationId");
+
+                    b.HasIndex("GenerationId", "DescentNumber", "BossId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_confrontations_generation_id_descent_number_boss_id");
+
+                    b.ToTable("confrontations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_confrontations_descent_number", "descent_number >= 0");
+
+                            t.HasCheckConstraint("ck_confrontations_kind", "kind BETWEEN 0 AND 1");
+
+                            t.HasCheckConstraint("ck_confrontations_lines", "cardinality(lines) >= 1 AND cardinality(summary) >= 1");
+                        });
+                });
+
             modelBuilder.Entity("ErlikBorcu.Domain.Game.DailyBudget", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -1580,6 +1648,28 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                     b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.Generation", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "GenerationId")
+                        .HasPrincipalKey("AccountId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ErlikBorcu.Domain.Game.Confrontation", b =>
+                {
+                    b.HasOne("ErlikBorcu.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ErlikBorcu.Domain.Game.BossSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

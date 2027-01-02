@@ -1,7 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using ErlikBorcu.Client.Net;
 using ErlikBorcu.Client.Net.Contracts;
+using ErlikBorcu.Core.Combat;
+using ErlikBorcu.Core.Content;
+using ErlikBorcu.Core.Expeditions;
+using ErlikBorcu.Core.Items;
+using ErlikBorcu.Core.Numerics;
+using ErlikBorcu.Core.Random;
+using ErlikBorcu.Core.Trust;
 
 namespace ErlikBorcu.Client.Screens
 {
@@ -213,6 +222,121 @@ namespace ErlikBorcu.Client.Screens
             input.Reports = new ReturnReports(null, () => null);
             input.Reports.Add(Report());
             return input;
+        }
+
+        // ---- Boss (F3-08) ----
+
+        public static readonly Guid BossSessionId = new Guid("d0000000-0000-0000-0000-0000000000b1");
+
+        /// <summary>Örnek boss seed'i (ekran görüntüsü ve testler; gerçek oyunda sunucu verir).</summary>
+        public const ulong BossSeed = 0x5EED_B055_0000_0001UL;
+
+        /// <summary>Örnek durum, Kat 1'in dibine inilmiş: kuyruklar boş, boss kapısı açık.</summary>
+        public static YardInput BossInput(YardContent content, bool online = true)
+        {
+            var input = Input(content, online);
+            input.State.Queues[0].Expedition = null;
+            input.State.Floors = new List<FloorView> { new FloorView { Layer = "kat_0001", Depth = 10000, BossGateOpen = true } };
+            return input;
+        }
+
+        /// <summary>
+        /// Örnek boss oturumu: Aybike, Tolun (yaralı) ve Kaan, içerikteki sınıflarının ilk kahramanıyla (Börü'nün sınıfı içerikte yoksa
+        /// takımda değil), kuşamsız; statlar Core'dan (sunucunun dondurduğu gibi). <paramref name="confrontation"/>: oturumun açtığı
+        /// yüzleşme (yoksa null).
+        /// </summary>
+        public static BossSessionView BossSession(ContentPack pack, ConfrontationView confrontation, ulong seed = BossSeed)
+        {
+            var layer = pack.Layers.OrderBy(l => l.Order).First();
+            var heroes = new[] { (Aybike, HeroClass.Vanguard, false), (Tolun, HeroClass.Hunter, true), (Kaan, HeroClass.Shaman, false), (Bori, HeroClass.Wolf, false) }
+                .Where(h => pack.Heroes.Any(p => p.Class == h.Item2)).ToArray();
+            var members = heroes.Select(h => new ExpeditionMember(pack.Heroes.First(p => p.Class == h.Item2).Id, h.Item2, Array.Empty<ItemInstance>(), h.Item3,
+                HeroTrust.None)).ToArray();
+            var initial = BattleState.Create(BattleBalance.For(layer.Boss), members, Fixed.One);
+            return new BossSessionView
+            {
+                Id = BossSessionId,
+                Layer = layer.Id.Value,
+                Boss = layer.Boss.Id.Value,
+                BossName = layer.Boss.Name,
+                BossSeed = seed.ToString("x16", CultureInfo.InvariantCulture),
+                Difficulty = Fixed.One.Raw,
+                BossMaxHp = initial.Boss.MaxHp,
+                OpenedAt = Now,
+                ExpiresAt = Now.AddHours(1),
+                IncenseClosed = Values.BossBattle,
+                Confrontation = confrontation,
+                Team = initial.Heroes.Select((h, i) => new CombatantView
+                {
+                    Hero = heroes[i].Item1, CombatId = h.Id.Value, Class = h.Class.ToString().ToLowerInvariant(), Injured = heroes[i].Item3, Trust = 0,
+                    MaxHp = h.MaxHp, Damage = h.Damage.Raw, Toughness = h.Toughness.Raw, Speed = h.Speed.Raw, Equipment = new List<CombatItemView>(),
+                }).ToList(),
+            };
+        }
+
+        /// <summary>Otomatik oyuncuyla kazanılan (<paramref name="win"/>) ya da kaybedilen ilk örnek seed (arama sabit, her koşuda aynı).</summary>
+        public static ulong BossSeedFor(ContentPack pack, bool win)
+        {
+            for (var seed = BossSeed; seed < BossSeed + 400; seed++)
+            {
+                if (BossRunner.Play(pack, BossSession(pack, null, seed)).Outcome == (win ? Values.Victory : Values.Defeat))
+                {
+                    return seed;
+                }
+            }
+
+            throw new InvalidOperationException("Uygun örnek seed bulunamadı.");
+        }
+
+        /// <summary>Örnek yüzleşme: içerikteki satır kimlikleriyle (sahne ya da karşılama), sunucunun verdiği biçimde.</summary>
+        public static ConfrontationView Confrontation(ContentPack pack, bool greeting, int descent = 0, GreetingSituation situation = GreetingSituation.SecondDescent)
+        {
+            var boss = pack.Layers.OrderBy(l => l.Order).First().Boss;
+            var lines = greeting
+                ? pack.ConfrontationOf(boss.Glossary.Id, ConfrontationSection.Greeting, situation)
+                : pack.ConfrontationOf(boss.Glossary.Id, ConfrontationSection.Scene, null);
+            var summary = greeting ? lines : pack.ConfrontationOf(boss.Glossary.Id, ConfrontationSection.Summary, null);
+            return new ConfrontationView
+            {
+                Session = BossSessionId, Boss = boss.Id.Value, Generation = 2, Descent = descent, Kind = greeting ? Values.Greeting : Values.Scene,
+                Lines = lines.Select(l => l.Id.Value).ToList(), Summary = summary.Select(l => l.Id.Value).ToList(), OpenedAt = Now,
+            };
+        }
+
+        /// <summary>
+        /// Sahte sunucunun kararı (testler, ekran görüntüsü): sunucunun yaptığı gibi kaydı Core'da oturumun seed'i ve takımıyla baştan
+        /// oynatır; kayıt geçmezse, sonuç ya da hash tutmazsa <c>rejected</c> ve ödül yok. Zaferde örnek kor ve katın temizlenmesi.
+        /// </summary>
+        public static BossResultView BossVerdict(ContentPack pack, BossSessionView session, BossPlay play)
+        {
+            var seed = new BossSeed(ulong.Parse(session.BossSeed, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture));
+            ReplayResult replay;
+            try
+            {
+                replay = BattleReplay.Run(seed, BossRunner.Initial(pack, session), BattleLog.Decode(string.Join("\n", play.Log)));
+            }
+            catch (BattleInputException e)
+            {
+                return new BossResultView { Session = session.Id, Status = Values.Rejected, Error = e.Error.ToString(), Items = new List<ItemView>(), Returned = new List<HeroReturnView>() };
+            }
+
+            var outcome = replay.IsValid ? (replay.Result.Won ? Values.Victory : Values.Defeat) : null;
+            if (!replay.IsValid || outcome != play.Outcome || replay.Result.Hash != play.Hash)
+            {
+                return new BossResultView
+                {
+                    Session = session.Id, Status = Values.Rejected, Error = replay.IsValid ? "outcome_or_hash_mismatch" : replay.Error.ToString(),
+                    ErrorIndex = replay.IsValid ? (int?)null : replay.ErrorIndex, Items = new List<ItemView>(), Returned = new List<HeroReturnView>(),
+                };
+            }
+
+            var won = replay.Result.Won;
+            return new BossResultView
+            {
+                Session = session.Id, Status = won ? Values.Won : Values.Lost, Hash = replay.Result.Hash, Embers = won ? 1500 : 0, FloorCleared = won,
+                Items = won ? new List<ItemView> { MailItem() } : new List<ItemView>(),
+                Returned = session.Team.Select(m => new HeroReturnView { Hero = m.Hero, Status = won && !m.Injured ? Values.Alive : Values.Wounded }).ToList(),
+            };
         }
 
         /// <summary>Örnek durum, sunucu saati bilinir; hesap yok sayılır mı (<paramref name="online"/>: eylemler açık).</summary>

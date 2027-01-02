@@ -233,6 +233,23 @@ public sealed class PrivacyRuns : IAsyncLifetime
         await c.CallAsync("door_replace", HttpMethod.Post, "/door/replace", Replace(c, floor[1], leaving), 200);
         await c.CallAsync("door_replace_unknown_hero", HttpMethod.Post, "/door/replace", Replace(c, floor[2], Guid.NewGuid()), 400);
 
+        // Yüzleşme (F3-08): Redescent karşılaması. İniş ve yeni inişin dolu derinliği SQL ile kurulur (Redescent'in kendisi
+        // sonraki bir görevde). Karşılama kademeye göre seçilir (yüksek kademede başka satır); yanıtta yalnızca satır kimlikleri
+        // vardır, durum ya da Karalık yoktur. İlk yüzleşme (sahne) yukarıdaki ilk oturumda açıldı.
+        await ExecuteAsync(ConnectionString, $"""
+            UPDATE generations SET descent_number = 1 WHERE account_id = '{accountId}' AND ended_at IS NULL;
+            INSERT INTO floor_progress (generation_id, descent_number, layer_id, account_id, depth, boss_defeated, boss_sessions_started)
+            SELECT id, 1, '{layer}', account_id, 10000, false, 0 FROM generations WHERE account_id = '{accountId}' AND ended_at IS NULL;
+            """);
+        await c.CallAsync("sync_redescent", HttpMethod.Post, "/sync", new { state_version = c.Version }, 200);
+        var fighters = c.Last!["heroes"]!.AsArray().Where(h => h!["status"]!.GetValue<string>() != "fallen").Select(h => h!["id"]!.GetValue<Guid>()).ToArray();
+        await c.CallAsync("boss_start_unknown_hero", HttpMethod.Post, "/boss/start",
+            new { state_version = c.Version, request_id = Guid.NewGuid(), hero_ids = new[] { Guid.NewGuid() }, layer }, 400);
+        var greeted = (await c.CallAsync("boss_start_greeting", HttpMethod.Post, "/boss/start",
+            new { state_version = c.Version, request_id = Guid.NewGuid(), hero_ids = fighters, layer }, 200))!["boss_session"]!;
+        Assert.Equal("greeting", greeted["confrontation"]!["kind"]!.GetValue<string>());
+        await c.CallAsync("boss_abandon_greeting", HttpMethod.Post, "/boss/abandon", Abandon(c, greeted), 200);
+
         // Giriş (F3-04): giriş açık ikinci bir sunucu (aynı veritabanı, aynı ortam ve günlük düzeyi) ve yeni bir misafir.
         // Diğer senaryolar girişi kapalı sunucuda hazır kadroyla oynar; girişin kendisi burada, baştan sona.
         var introLogs = await IntroAsync(settings, recorder, layer);

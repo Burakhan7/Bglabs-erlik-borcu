@@ -28,8 +28,12 @@ public class ContentPackTests
         var csv = Builder.Validator.Load(Path.Combine(Repo.Root, "content", "sheets"), "content/sheets").Tables
             .ToDictionary(t => t.Schema.Name, t => t.Rows.Count);
 
-        Assert.Equal(8, csv.Count);
+        Assert.Equal(12, csv.Count);
         Assert.Equal(csv["anilar"], pack.Memories.Count);
+        Assert.Equal(csv["kormoslar"], pack.Kormos.Count);
+        Assert.Equal(csv["dalgalar"], pack.Waves.Count);
+        Assert.Equal(csv["yuzlesmeler"], pack.ConfrontationLines.Count);
+        Assert.Equal(csv["boss_hamleleri"], pack.Bosses.Sum(b => b.Combat?.Moves.Count ?? 0));
         Assert.Equal(csv["esyalar"], pack.Items.Count);
         Assert.Equal(csv["affixler"], pack.Affixes.Count);
         Assert.Equal(csv["katlar"], pack.Layers.Count);
@@ -51,7 +55,7 @@ public class ContentPackTests
         Assert.Equal((string)json["contentVersion"]!, pack.ContentVersion);
         Assert.Equal(64, pack.ContentHash.Length);
         Assert.Equal(pack.ContentHash[..12], pack.ContentVersion);
-        Assert.Equal(8, pack.Sources.Count);
+        Assert.Equal(12, pack.Sources.Count);
         Assert.Contains(pack.Sources, s => s.File == "esyalar.csv" && s.Sha256.Length == 64);
     }
 
@@ -309,6 +313,41 @@ public class ContentPackTests
         Assert.Contains("sırası yineleniyor", LoadFails(j => j["tables"]!["anilar"]![1]!["sira"] = "1").Message);
         Assert.Contains("boşluksuz artmalı (3 eksik)", LoadFails(j => j["tables"]!["anilar"]![2]!["sira"] = "4").Message);
         Assert.Contains("en az 1", LoadFails(j => j["tables"]!["anilar"]![0]!["sira"] = "0").Message);
+
+        // Kat içeriği (F3-08).
+        Assert.Contains("birlikte dolu ya da birlikte boş", LoadFails(j => j["tables"]!["bosslar"]![0]!["can"] = "").Message);
+        Assert.Contains("statları (hasar, dayaniklilik, hiz, can) boş", LoadFails(j => j["tables"]!["boss_hamleleri"]![0]!["boss_id"] = "boss_0002").Message);
+        Assert.Contains("en az bir hamlesi", LoadFails(j => j["tables"]!["boss_hamleleri"]!.AsArray().Clear()).Message);
+        Assert.Contains("hamlelerinin sırası 1'den boşluksuz", LoadFails(j => j["tables"]!["boss_hamleleri"]![0]!["sira"] = "4").Message);
+        Assert.Contains("kodu yineleniyor", LoadFails(j => j["tables"]!["boss_hamleleri"]![1]!["kod"] = "golden_claw").Message);
+        Assert.Contains("bilinmeyen değer", LoadFails(j => j["tables"]!["boss_hamleleri"]![0]!["tur"] = "kacis").Message);
+        Assert.Contains("'dusman' türünde olmalı", LoadFails(j => j["tables"]!["kormoslar"]![0]!["sozluk_id"] = "soz_0005").Message);
+        Assert.Contains("hiçbir katın düşman havuzu değil", LoadFails(j => j["tables"]!["dalgalar"]![0]!["dusman_havuzu"] = "dhv_0099").Message);
+        Assert.Contains("kormos kimliği değil", LoadFails(j => j["tables"]!["dalgalar"]![0]!["kormoslar"] = "krm_0001|kormos").Message);
+        Assert.Contains("katının kormosu", LoadFails(j => j["tables"]!["kormoslar"]![0]!["kat_id"] = "kat_0002").Message);
+        Assert.Contains("dalgalarının sırası 1'den boşluksuz", LoadFails(j => j["tables"]!["dalgalar"]![0]!["sira"] = "7").Message);
+        Assert.Contains("6-10 satır", LoadFails(j =>
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                j["tables"]!["yuzlesmeler"]!.AsArray().RemoveAt(5);
+            }
+        }).Message);
+        Assert.Contains("1-2 satır", LoadFails(j =>
+        {
+            j["tables"]!["yuzlesmeler"]!.AsArray().RemoveAt(10);
+            j["tables"]!["yuzlesmeler"]!.AsArray().RemoveAt(10);
+        }).Message);
+        Assert.Contains("LaterDescent karşılaması yok", LoadFails(j =>
+        {
+            for (var i = 16; i < 18; i++)
+            {
+                j["tables"]!["yuzlesmeler"]![i]!["durum"] = "ikinci_inis";
+                j["tables"]!["yuzlesmeler"]![i]!["sira"] = (i - 13).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }).Message);
+        Assert.Contains("yalnızca karşılamada", LoadFails(j => j["tables"]!["yuzlesmeler"]![0]!["durum"] = "benzer").Message);
+        Assert.Contains("'yuzlesmeler' tablosu yok", LoadFails(j => j["tables"]!.AsObject().Remove("yuzlesmeler")).Message);
     }
 
     [Fact]

@@ -1,7 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
+using ErlikBorcu.Client.Net;
+using ErlikBorcu.Client.Net.Contracts;
 using ErlikBorcu.Client.Screens;
+using ErlikBorcu.Core.Combat;
 using UnityEngine;
 
 namespace ErlikBorcu.Client.Yard
@@ -94,6 +98,13 @@ namespace ErlikBorcu.Client.Yard
             // Defter (F3-07): Paid sütunu ve açık sayfa (son sayfa), ardından Paid satırından açılan eski bir sayfa (iki düzende).
             yield return LedgerShots(hub, content, YardHub.Layout.Portrait, "portrait");
             yield return LedgerShots(hub, content, YardHub.Layout.Landscape, "landscape");
+
+            // Kat 1 (F3-08): kapı, PC yüzleşmesi (sahne), mobil özeti, Redescent karşılaması, PC elle savaş, mobil otomatik savaş,
+            // zafer ve sunucunun reddi (iki düzende). Denetim burada zorlanır; oyunda platformdan gelir.
+            yield return BossShots(hub, YardHub.Layout.Portrait, "portrait");
+            yield return BossShots(hub, YardHub.Layout.Landscape, "landscape");
+            hub.ForceBossControl(null);
+            hub.BossAutoDelay = YardHub.BossAutoSeconds;
 
             // Giriş (F3-04): avlunun üstünde beş sahne, örnek adımlarla (IntroDemo). Sayfa, sahnenin ilk sayfasından dokunarak.
             yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-olum", IntroScript.StepDeath, 0);
@@ -229,6 +240,85 @@ namespace ErlikBorcu.Client.Yard
                 navigation.SelectLedgerPage(3);
             });
             yield return Shot(hub, layout, prefix + "-defter-sayfa", () => navigation.OpenLedgerPage(1), after: () => hub.ScrollPanelTo(0));
+        }
+
+        /// <summary>Boss ekranları: örnek durum Kat 1'in dibinde; savaşı Core oynar, kararı örnek sunucu (kayıt yeniden oynatılır).</summary>
+        private IEnumerator BossShots(YardHub hub, YardHub.Layout layout, string prefix)
+        {
+            var pack = CoreSmokeTest.LoadContent();
+            var content = YardContent.From(pack);
+            var navigation = hub.Navigation;
+            var team = new[] { YardDemo.Aybike, YardDemo.Tolun, YardDemo.Kaan };
+            BossSessionView session = null;
+            hub.BossAutoDelay = 3600;
+            hub.UseSource(() =>
+            {
+                var input = YardDemo.BossInput(content);
+                input.State.BossSession = session;
+                input.State.Confrontations = session?.Confrontation != null ? new List<ConfrontationView> { session.Confrontation } : new List<ConfrontationView>();
+                return input;
+            });
+
+            void Enter(BossSessionView s, BossControl control)
+            {
+                session = s;
+                hub.ForceBossControl(control);
+                navigation.EnterBoss(s, BossBattle.Begin(pack, s, control), null);
+            }
+
+            yield return Shot(hub, layout, prefix + "-boss-kapi", () =>
+            {
+                session = null;
+                navigation.OpenBossGate("kat_0001", team);
+            });
+            yield return Shot(hub, layout, prefix + "-yuzlesme-pc", () =>
+            {
+                Enter(YardDemo.BossSession(pack, YardDemo.Confrontation(pack, greeting: false)), BossControl.Manual);
+                for (var i = 0; i < 5; i++)
+                {
+                    navigation.NextConfrontationLine();
+                }
+            });
+            yield return Shot(hub, layout, prefix + "-yuzlesme-mobil", () =>
+                Enter(YardDemo.BossSession(pack, YardDemo.Confrontation(pack, greeting: false)), BossControl.Auto));
+            yield return Shot(hub, layout, prefix + "-karsilama", () =>
+                Enter(YardDemo.BossSession(pack, YardDemo.Confrontation(pack, greeting: true, descent: 1)), BossControl.Manual));
+            var win = YardDemo.BossSeedFor(pack, win: true);
+            yield return Shot(hub, layout, prefix + "-boss-pc", () =>
+            {
+                Enter(YardDemo.BossSession(pack, null, win), BossControl.Manual);
+                var battle = navigation.Boss.Battle;
+                for (var i = 0; i < 7 && !battle.IsOver; i++)
+                {
+                    battle.Act(AutoPlayer.Choose(battle.State));
+                }
+            });
+            yield return Shot(hub, layout, prefix + "-boss-mobil", () =>
+            {
+                Enter(YardDemo.BossSession(pack, null, win), BossControl.Auto);
+                var battle = navigation.Boss.Battle;
+                for (var i = 0; i < 9 && !battle.IsOver; i++)
+                {
+                    battle.Auto();
+                }
+            });
+            yield return Shot(hub, layout, prefix + "-boss-zafer", () =>
+            {
+                var s = YardDemo.BossSession(pack, null, win);
+                Enter(s, BossControl.Auto);
+                navigation.ShowBossResult(YardDemo.BossVerdict(pack, s, BossRunner.Play(pack, s)), new CrowVoice(pack).Speak(BossScreens.WinTrigger, YardDemo.BossInput(content)));
+                session = null;
+            });
+            yield return Shot(hub, layout, prefix + "-boss-ret", () =>
+            {
+                var s = YardDemo.BossSession(pack, null, win);
+                Enter(s, BossControl.Manual);
+                var honest = BossRunner.Play(pack, s);
+                var forged = new BossPlay(honest.Log, honest.Outcome, new string('0', honest.Hash.Length), honest.Rounds);
+                navigation.ShowBossResult(YardDemo.BossVerdict(pack, s, forged), null);
+                session = null;
+            });
+            navigation.CloseBoss();
         }
 
         /// <summary>Girişin bir sayfası: adımın örnek durumu, sahnenin ilk sayfasından <paramref name="page"/> kez dokunulmuş.</summary>

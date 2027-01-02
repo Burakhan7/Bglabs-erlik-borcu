@@ -202,6 +202,102 @@ namespace ErlikBorcu.Core.Content
         public static bool operator !=(MemoryId a, MemoryId b) => !a.Equals(b);
     }
 
+    /// <summary>Kormos kimliği: <c>krm_0001</c> (kormoslar.csv, F3-08).</summary>
+    public readonly struct KormosId : IEquatable<KormosId>, IComparable<KormosId>
+    {
+        public const string Prefix = "krm_";
+
+        public KormosId(string value) => Value = IdRules.Check(value, Prefix, nameof(KormosId));
+
+        public string Value { get; }
+
+        public bool Equals(KormosId other) => string.Equals(Value, other.Value, StringComparison.Ordinal);
+
+        public override bool Equals(object? obj) => obj is KormosId other && Equals(other);
+
+        public override int GetHashCode() => Value == null ? 0 : StringComparer.Ordinal.GetHashCode(Value);
+
+        public int CompareTo(KormosId other) => string.CompareOrdinal(Value, other.Value);
+
+        public override string ToString() => Value ?? string.Empty;
+
+        public static bool operator ==(KormosId a, KormosId b) => a.Equals(b);
+
+        public static bool operator !=(KormosId a, KormosId b) => !a.Equals(b);
+    }
+
+    /// <summary>Dalga kimliği: <c>dlg_0001</c> (dalgalar.csv, F3-08).</summary>
+    public readonly struct WaveId : IEquatable<WaveId>, IComparable<WaveId>
+    {
+        public const string Prefix = "dlg_";
+
+        public WaveId(string value) => Value = IdRules.Check(value, Prefix, nameof(WaveId));
+
+        public string Value { get; }
+
+        public bool Equals(WaveId other) => string.Equals(Value, other.Value, StringComparison.Ordinal);
+
+        public override bool Equals(object? obj) => obj is WaveId other && Equals(other);
+
+        public override int GetHashCode() => Value == null ? 0 : StringComparer.Ordinal.GetHashCode(Value);
+
+        public int CompareTo(WaveId other) => string.CompareOrdinal(Value, other.Value);
+
+        public override string ToString() => Value ?? string.Empty;
+
+        public static bool operator ==(WaveId a, WaveId b) => a.Equals(b);
+
+        public static bool operator !=(WaveId a, WaveId b) => !a.Equals(b);
+    }
+
+    /// <summary>Boss hamlesi kimliği: <c>bhm_0001</c> (boss_hamleleri.csv, F3-08).</summary>
+    public readonly struct BossMoveId : IEquatable<BossMoveId>, IComparable<BossMoveId>
+    {
+        public const string Prefix = "bhm_";
+
+        public BossMoveId(string value) => Value = IdRules.Check(value, Prefix, nameof(BossMoveId));
+
+        public string Value { get; }
+
+        public bool Equals(BossMoveId other) => string.Equals(Value, other.Value, StringComparison.Ordinal);
+
+        public override bool Equals(object? obj) => obj is BossMoveId other && Equals(other);
+
+        public override int GetHashCode() => Value == null ? 0 : StringComparer.Ordinal.GetHashCode(Value);
+
+        public int CompareTo(BossMoveId other) => string.CompareOrdinal(Value, other.Value);
+
+        public override string ToString() => Value ?? string.Empty;
+
+        public static bool operator ==(BossMoveId a, BossMoveId b) => a.Equals(b);
+
+        public static bool operator !=(BossMoveId a, BossMoveId b) => !a.Equals(b);
+    }
+
+    /// <summary>Yüzleşme satırı kimliği: <c>yzl_0001</c> (yuzlesmeler.csv, F3-08).</summary>
+    public readonly struct ConfrontationLineId : IEquatable<ConfrontationLineId>, IComparable<ConfrontationLineId>
+    {
+        public const string Prefix = "yzl_";
+
+        public ConfrontationLineId(string value) => Value = IdRules.Check(value, Prefix, nameof(ConfrontationLineId));
+
+        public string Value { get; }
+
+        public bool Equals(ConfrontationLineId other) => string.Equals(Value, other.Value, StringComparison.Ordinal);
+
+        public override bool Equals(object? obj) => obj is ConfrontationLineId other && Equals(other);
+
+        public override int GetHashCode() => Value == null ? 0 : StringComparer.Ordinal.GetHashCode(Value);
+
+        public int CompareTo(ConfrontationLineId other) => string.CompareOrdinal(Value, other.Value);
+
+        public override string ToString() => Value ?? string.Empty;
+
+        public static bool operator ==(ConfrontationLineId a, ConfrontationLineId b) => a.Equals(b);
+
+        public static bool operator !=(ConfrontationLineId a, ConfrontationLineId b) => !a.Equals(b);
+    }
+
     /// <summary>Sözlük kimliği: <c>soz_0001</c>.</summary>
     public readonly struct GlossaryId : IEquatable<GlossaryId>, IComparable<GlossaryId>
     {
@@ -250,7 +346,7 @@ namespace ErlikBorcu.Core.Content
         public static bool operator !=(SetId a, SetId b) => !a.Equals(b);
     }
 
-    /// <summary>Düşman havuzu kimliği: <c>dhv_0001</c>. Tablosu henüz yok; başvuru çözülmez.</summary>
+    /// <summary>Düşman havuzu kimliği: <c>dhv_0001</c>. Havuz, katın dalgalarıdır (dalgalar.csv, F3-08).</summary>
     public readonly struct EnemyPoolId : IEquatable<EnemyPoolId>, IComparable<EnemyPoolId>
     {
         public const string Prefix = "dhv_";

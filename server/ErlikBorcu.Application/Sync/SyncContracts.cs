@@ -89,7 +89,17 @@ public sealed record SyncResponse(
     IntroView Intro,
     LedgerView Ledger,
     IncenseView Incense,
-    IncenseUsedView? IncenseUsed);
+    IncenseUsedView? IncenseUsed,
+    IReadOnlyList<ConfrontationView> Confrontations);
+
+/// <summary>
+/// Açılmış bir ata yüzleşmesi (F3-08). <c>kind</c>: <c>scene</c> (kuşakta ataya ilk iniş) ya da <c>greeting</c> (Redescent
+/// karşılaması). <c>lines</c> PC'de, <c>summary</c> mobilde okunur; ikisi de içerik kimlikleridir (yuzlesmeler.csv), metni
+/// istemci içerikten okur. Karşılamanın hangi durumla seçildiği, Blackening ve kademe yanıtta yoktur. <c>descent</c>: kuşağın
+/// iniş_no'su (0'dan, <c>generation.descent</c> gibi).
+/// </summary>
+public sealed record ConfrontationView(Guid Session, string Boss, int Generation, int Descent, string Kind, IReadOnlyList<string> Lines,
+    IReadOnlyList<string> Summary, DateTimeOffset OpenedAt);
 
 /// <summary>
 /// Yol Tütsüsü (F3-05): elde bekleyen tütsü ve bir tütsünün tamamladığı süre (kanon: 120 dk). Tütsü satın alınır (F8); bu
@@ -190,7 +200,9 @@ public sealed record ExpeditionView(
     int Depth,
     long Kills,
     long Embers,
-    IReadOnlyList<LootView> Loot);
+    IReadOnlyList<LootView> Loot,
+    string? Wave,
+    int WavesLeft);
 
 /// <summary>Tek derin sefer yuvası (önizleme). Ölüm zarı yalnızca toplamada görünür.</summary>
 public sealed record DeepView(
@@ -205,7 +217,9 @@ public sealed record DeepView(
     long Kills,
     long Embers,
     IReadOnlyList<LootView> Loot,
-    string IncenseClosed);
+    string IncenseClosed,
+    string? Wave,
+    int WavesLeft);
 
 /// <summary>Seferde biriken ganimetin önizlemesi; kimliği yok (eşya toplanınca doğar).</summary>
 public sealed record LootView(string? Item, string Slot, string Rarity, IReadOnlyList<AffixView> Affixes, string? Set);
@@ -242,7 +256,7 @@ public sealed record FloorView(string Layer, int Depth, bool BossGateOpen, bool 
 /// oturum açılırken dondurulan haldir (stat, yaralılık, kuşam, güven); savaş yalnızca bu takımla doğrulanır.
 /// </summary>
 public sealed record BossSessionView(Guid Id, string Layer, string Boss, string BossName, string BossSeed, long Difficulty, long BossMaxHp,
-    DateTimeOffset OpenedAt, DateTimeOffset ExpiresAt, IReadOnlyList<CombatantView> Team, string IncenseClosed);
+    DateTimeOffset OpenedAt, DateTimeOffset ExpiresAt, IReadOnlyList<CombatantView> Team, string IncenseClosed, ConfrontationView? Confrontation);
 
 /// <summary>
 /// Dondurulan takımın bir üyesi. <c>combat_id</c> girdi kaydında kahramanın adıdır (içerik kimliği). Statlar Core'un

@@ -124,6 +124,7 @@ public sealed partial class GameState
             team.Select(h => Snapshot(h, h.Trust)).ToArray(), now);
         Boss = session;
         _added.Add(session);
+        OpenConfrontation(pack, layer.Boss, session, now);
         return new BossOutcome(GameActionError.None);
     }
 

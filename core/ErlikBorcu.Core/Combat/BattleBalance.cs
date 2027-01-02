@@ -128,12 +128,9 @@ namespace ErlikBorcu.Core.Combat
         /// <summary>Zafer ganimeti: katın eşya üreticisinden bu kadar eşya (yer tutucu, F2-06).</summary>
         public const int VictoryLootItems = 1;
 
-        /// <summary>Kat 1'in boss'u (boss_0001, Goldblack). İçerik notu: koru çalar, çaldıkça büyür.</summary>
-        public static readonly BossId GoldblackId = new BossId("boss_0001");
-
         /// <summary>
-        /// İçerikteki boss'un savaş tanımı. Şimdilik yalnızca Goldblack (boss_0001) var; diğer boss'lar kat
-        /// görevlerinde (F3-08 sonrası) eklenecek. Ad içerikten gelir.
+        /// İçerikteki boss'un savaş tanımı (F3-08): statlar bosslar.csv'den (hasar, dayaniklilik, hiz, can), hamleler
+        /// boss_hamleleri.csv'den (sırayla; kod olay kaydına girer, ad sözlükten). Statları olmayan boss'la savaşılamaz.
         /// </summary>
         public static BossDefinition For(Boss boss)
         {
@@ -142,12 +139,15 @@ namespace ErlikBorcu.Core.Combat
                 throw new ArgumentNullException(nameof(boss));
             }
 
-            if (boss.Id != GoldblackId)
+            var combat = boss.Combat ?? throw new NotSupportedException($"{boss.Id.Value} için içerikte savaş tanımı yok (bosslar.hasar…, boss_hamleleri).");
+            var moves = new List<BossMove>(combat.Moves.Count);
+            foreach (var move in combat.Moves)
             {
-                throw new NotSupportedException($"{boss.Id.Value} için savaş tanımı henüz yok; yalnızca {GoldblackId.Value}.");
+                moves.Add(new BossMove(move.Code, move.Glossary.Term, move.Kind, move.Weight, Fixed.FromPercent(move.PowerPercent)));
             }
 
-            return Goldblack(boss.Name);
+            return new BossDefinition(boss.Id, boss.Name, Fixed.FromInt(combat.Damage), Fixed.FromInt(combat.Toughness), Fixed.FromInt(combat.Speed),
+                combat.MaxHp, moves);
         }
 
         /// <summary>
@@ -166,16 +166,7 @@ namespace ErlikBorcu.Core.Combat
             return Fixed.One;
         }
 
-        /// <summary>Bu boss'un savaş tanımı var mı (<see cref="For"/> ancak o zaman çalışır).</summary>
-        public static bool HasDefinition(Boss boss) => (boss ?? throw new ArgumentNullException(nameof(boss))).Id == GoldblackId;
-
-        /// <summary>Goldblack: tek hedefe pençe, herkese eriyik dalga, kendini büyüten kor açlığı.</summary>
-        public static BossDefinition Goldblack(string name) =>
-            new BossDefinition(GoldblackId, name, Fixed.FromInt(16), Fixed.FromInt(15), Fixed.FromInt(7), 450, new[]
-            {
-                new BossMove("golden_claw", "Golden Claw", BossMoveKind.Strike, 50, Fixed.FromPercent(120)),
-                new BossMove("molten_wave", "Molten Wave", BossMoveKind.Wave, 30, Fixed.FromPercent(60)),
-                new BossMove("ember_hunger", "Ember Hunger", BossMoveKind.Empower, 20, Fixed.FromPercent(15)),
-            });
+        /// <summary>Bu boss'un içerikte savaş tanımı var mı (<see cref="For"/> ancak o zaman çalışır).</summary>
+        public static bool HasDefinition(Boss boss) => (boss ?? throw new ArgumentNullException(nameof(boss))).Combat != null;
     }
 }

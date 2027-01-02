@@ -60,6 +60,8 @@ public sealed class GameStore : IGameStore
                 // Mezarlık hesaba bağlıdır: bütün kuşakların taşları ve taşların kahramanlarının adı (kahraman satırı yalnızca okunur).
                 LedgerPages = await _db.LedgerPages.Where(p => p.AccountId == accountId).OrderBy(p => p.Number).ToListAsync(cancellationToken),
                 LedgerPaid = await _db.LedgerPaid.Where(r => r.AccountId == accountId).OrderBy(r => r.Number).ToListAsync(cancellationToken),
+                Confrontations = await _db.Confrontations.Where(c => c.AccountId == accountId).OrderBy(c => c.OpenedAt).ThenBy(c => c.Id)
+                    .ToListAsync(cancellationToken),
                 Graveyard = await _db.Graveyard.Where(g => g.AccountId == accountId).OrderBy(g => g.BuriedAt).ThenBy(g => g.Id).ToListAsync(cancellationToken),
                 GraveNames = await (from g in _db.Graveyard
                                     where g.AccountId == accountId

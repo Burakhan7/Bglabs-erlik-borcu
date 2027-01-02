@@ -267,7 +267,10 @@ public sealed class BossApiTests : PostgresApiTest
         Assert.Equal(new[]
             {
                 "boss_session", "boss_session.boss", "boss_session.boss_max_hp", "boss_session.boss_name", "boss_session.boss_seed",
-                "boss_session.difficulty", "boss_session.expires_at", "boss_session.id", "boss_session.incense_closed", "boss_session.layer", "boss_session.opened_at",
+                "boss_session.confrontation", "boss_session.confrontation.boss", "boss_session.confrontation.descent",
+                "boss_session.confrontation.generation", "boss_session.confrontation.kind", "boss_session.confrontation.lines",
+                "boss_session.confrontation.lines[]", "boss_session.confrontation.opened_at", "boss_session.confrontation.session",
+                "boss_session.confrontation.summary", "boss_session.confrontation.summary[]", "boss_session.difficulty", "boss_session.expires_at", "boss_session.id", "boss_session.incense_closed", "boss_session.layer", "boss_session.opened_at",
                 "boss_session.team", "boss_session.team[]", "boss_session.team[].class", "boss_session.team[].combat_id",
                 "boss_session.team[].damage", "boss_session.team[].equipment", "boss_session.team[].hero", "boss_session.team[].injured",
                 "boss_session.team[].max_hp", "boss_session.team[].speed", "boss_session.team[].toughness", "boss_session.team[].trust",

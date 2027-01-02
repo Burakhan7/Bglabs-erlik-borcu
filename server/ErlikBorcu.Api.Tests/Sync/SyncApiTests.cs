@@ -256,7 +256,7 @@ public sealed class SyncApiTests : PostgresApiTest
     /// <summary>Yanıttaki bütün alan yolları (dizi öğeleri []). Yeni alan eklenince bu liste bilerek güncellenir.</summary>
     private static readonly string[] ExpectedPaths = new[]
     {
-        "anvil", "bark_seed", "boss_result", "boss_session", "collected", "content_version", "crow_address", "deep", "floors", "floors[]", "floors[].boss_defeated",
+        "anvil", "bark_seed", "boss_result", "boss_session", "collected", "confrontations", "content_version", "crow_address", "deep", "floors", "floors[]", "floors[].boss_defeated",
         "floors[].boss_gate_open", "floors[].depth", "floors[].layer", "game_day", "generation", "generation.descent", "generation.ember_multiplier",
         "generation.embers", "generation.heir_name", "generation.number", "graveyard",
         "heroes", "heroes[]", "heroes[].class", "heroes[].id", "heroes[].name", "heroes[].status", "heroes[].story", "heroes[].trust", "incense", "incense.held",
@@ -271,7 +271,8 @@ public sealed class SyncApiTests : PostgresApiTest
         "queues[].expedition.loot[]", "queues[].expedition.loot[].affixes", "queues[].expedition.loot[].affixes[]",
         "queues[].expedition.loot[].affixes[].affix", "queues[].expedition.loot[].affixes[].value", "queues[].expedition.loot[].item",
         "queues[].expedition.loot[].rarity", "queues[].expedition.loot[].set", "queues[].expedition.loot[].slot",
-        "queues[].expedition.minutes_elapsed", "queues[].expedition.team", "queues[].expedition.team[]", "queues[].incense_closed",
+        "queues[].expedition.minutes_elapsed", "queues[].expedition.team", "queues[].expedition.team[]", "queues[].expedition.wave",
+        "queues[].expedition.waves_left", "queues[].incense_closed",
         "queues[].incense_minutes", "queues[].index", "queues[].minutes_processed", "server_time", "state_version", "well_lamp", "well_lamp.active", "well_lamp.offline_cap_minutes",
         "well_lamp.permanent", "well_lamp.until",
     }.Order(StringComparer.Ordinal).ToArray();

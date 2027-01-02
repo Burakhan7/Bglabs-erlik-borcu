@@ -451,11 +451,27 @@ Sunucu seed verir; istemci girdi kaydını gönderir; sunucu kaydı donmuş tak�
   için o yaprağa ihtiyacı vardır. Sunucu yine de her kaydı aynı yaprakla yeniden oynatır. Yaprak yalnızca bu
   savaşın çekişlerini taşır. Ganimet kardeş bir yapraktan (`BossLoot`) gelir ve o yaprak istemciye gitmez.
   `boss_seed`'i bilmek ya da kaydı değiştirmek ganimeti öngörmez, yönlendiremez. Kök ve diğer yapraklar da gitmez.
+- **Yüzleşme (F3-08):** kuşağın bir inişinde ataya ilk varışta (o inişin o boss'taki ilk oturumu) `start` bir yüzleşme
+  açar ve yazar (`confrontations`: kuşak, `descent_number`, boss başına bir satır). Yenilgiden sonraki oturum açmaz.
+  Seçim Core'dadır (`ConfrontationRules`): kuşakta 1. iniş sahne ve özeti, 2. iniş "Yine mi sen?", 3. ve sonrası
+  sessizlik; yüksek Blackening (Master ve Abyss) 2. inişten itibaren "Sen de benim gibisin." Yeni kuşak yeni bir
+  Erlik'tir: sahne yeniden açılır.
+  - `boss_session.confrontation` (yalnızca açan oturumda): `session`, `boss`, `generation`, `descent`, `kind`
+    (`scene` ya da `greeting`), `lines[]` (PC), `summary[]` (mobil; karşılamada `lines` ile aynı), `opened_at`. Satırlar
+    içerik kimlikleridir (`yzl_…`); seçimin durumu, Blackening ya da kademe yanıtta yoktur.
+  - `/sync` `confrontations[]`: açılmış bütün yüzleşmeler, açılış sırasıyla (yeniden okunur).
+  - Migration `GoldenPit` geriye dönük satır yazmaz: Goldblack'i henüz yenmemiş hesap, bir sonraki oturumunda sahneyi görür.
+- **Sefer dalgası (F3-08):** sıradan ve derin seferin görünümü `wave` (takımın savaştığı dalga, `dlg_…`; kapıda null) ve
+  `waves_left` (boss'a kalan dalga, şimdiki dahil; kapıda 0) taşır. Derinlik katın dalgalarına eşit bölünür
+  (Core `ExpeditionWaves`); seferin kuralı değişmez.
 - Testler:
   - `Infrastructure.Tests/Sync/BossActionsTests.cs` (Domain);
   - `Api.Tests/Sync/BossApiTests.cs` (uçtan uca, PostgreSQL, sahte saat): otomatik oyuncunun gerçek kaydı, tek girdi
     değişikliği, uydurma sonuç/hash, derinlik, ikinci oturum, bırakma/süre dolumu, yinelenen gönderim ve yanıtta
-    seed taraması.
+    seed taraması;
+  - `Api.Tests/Sync/ConfrontationApiTests.cs` (F3-08): ilk oturumda sahne, yenilgiden sonra yok, Redescent
+    karşılamaları (iniş ve Blackening SQL ile), yanıtta kademe yok, seferin dalgası; F2-07 taramasında Redescent
+    karşılaması (`boss_start_greeting`).
 
 ## Kapı, kadro alt sınırı ve zamanlanmış işler (server/, F2-08)
 
@@ -942,6 +958,34 @@ sayfayı yazdığına sunucu karar verir (Core `LedgerMemories`), istemci yalnı
   `MigrationTests` (var olan hesaplar), `Tests/EditMode/Screens/LedgerScreensTests`, `Tests/PlayMode/LedgerHubTests`
   (iki düzende rahle ve sekme, sütunların yeri, eritmeden deftere), `tools/ErlikBorcu.ClientNet.Tests/LedgerScreenTests`
   (gerçek sunucuya). Ekran görüntüleri `*-defter`, `*-defter-sayfa`; `*-ors-eritme` Deftere geç'i gösterir.
+
+### Kat 1: Golden Pit (F3-08)
+
+Kuyu'da (Sefer sekmesi) boss satırı: kapı açıksa **Goldblack'e in** (takım seçimi, önerilen boştakiler), oturum açıksa
+**Savaşa dön**, yenildiyse "Kat 1 · Golden Pit temizlendi." Altında açılmış yüzleşmeler yeniden okunur. Akış
+`Screens/BossModels.cs`'te (`BossScreens`, `BossFlow`), gezinme `YardNavigation.Boss`'ta, savaş `Net/BossBattle.cs`'te
+(Core `BattleRules`/`AutoPlayer`), çizim `Yard/YardPanel.cs`'te, eylemler `Yard/YardHub.cs`'te.
+
+- **Yüzleşme:** sunucunun verdiği satır kimlikleriyle, savaştan önce. PC'de sahne satır satır (**Devam**), mobilde aynı
+  yüzleşmenin özeti bir kerede; Redescent karşılaması iki platformda da. **Savaşa** geçince o oturumda tekrar açılmaz.
+  Kuyu'dan yeniden okumada tam sahne ile özet arasında geçilir: hiçbir hikâye parçası tek platforma kilitli değil.
+- **Savaş:** PC'de (Windows, Editor) elle ve sıra tabanlı: sırası gelenin **Saldır**, **Savun** ve sınıf becerisi
+  (Kam'da hedef başına **Şifa**). Mobilde (Android, iOS) aynı kurallar otomatik oynar ve izlenir; sıra arası sabit
+  (`YardHub.BossAutoSeconds`), hızlandırma ve atlama yok. Ayrım platforma göredir (`YardHub.Control`), ekran yönüne göre
+  değil. Savaş bitince kayıt Core'da sınanır ve bir kez gönderilir; ağ yoksa **Kaydı yeniden gönder**.
+- **Sonuç:** sunucunun kararı. Zaferde kor, ganimet ve "temizlendi"; yenilgide yaralılar ve **Yeniden dene**; retde
+  "Sunucu savaşı doğrulamadı", ödül yok, **Yeniden dene**. Crow `on_boss_win`/`on_boss_loss`; retde susar.
+- **Şerit:** seferde kormos dalgası ve boss'a kalan dalga ("Gilded Kormos ×2 · boss'a 5 dalga"), ikisi de sunucudan.
+- **Kat 2 görünmez:** dalgası olmayan kat üst barda, formda ve Kuyu'da yok; Kat 1 bitince üst bar Kat 1'de kalır.
+- **Satış yok:** savaşta, yüzleşmede ve sonuçta hikâye anı (`StoryMoment`): satış yüzeyi, reklam, rozet yok; tütsü
+  boss savaşında kapalı ("Boss savaşında tütsü yanmaz.", eldeyse).
+- **Yer tutucular:** kormos ve hamle adları, kormos statları, yüzleşmenin ilk satırı dışındaki metinler (`[PH]`, F3-11);
+  savaşın görseli (çubuk ve metin, F3-09).
+- **Testler:** `Tests/EditMode/Screens/BossScreensTests` (iki yol aynı kayıt, uydurma kayıt, yüzleşme, şerit, Kat 2,
+  satış/Blackening taraması), `Tests/PlayMode/BossHubTests` (iki düzende PC elle ve mobil otomatik, ret ve yeniden deneme,
+  karşılama, yön değişimi), `tools/ErlikBorcu.ClientNet.Tests/BossScreenTests` (gerçek sunucuya). Ekran görüntüleri
+  `*-boss-kapi`, `*-yuzlesme-pc`, `*-yuzlesme-mobil`, `*-karsilama`, `*-boss-pc`, `*-boss-mobil`, `*-boss-zafer`,
+  `*-boss-ret`.
 
 ## CI ve Unity lisansı
 

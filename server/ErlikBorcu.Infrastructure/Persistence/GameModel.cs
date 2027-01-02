@@ -306,6 +306,25 @@ internal static class GameModel
             OwnedByGeneration(e);
         });
 
+        // F3-08: ata yüzleşmeleri; kuşağın her inişinde her ata için bir kez. Satırlar içerik kimlikleridir (yzl_…).
+        model.Entity<Confrontation>(e =>
+        {
+            e.ToTable("confrontations", t =>
+            {
+                t.HasCheckConstraint("ck_confrontations_kind", "kind BETWEEN 0 AND 1");
+                t.HasCheckConstraint("ck_confrontations_descent_number", "descent_number >= 0");
+                t.HasCheckConstraint("ck_confrontations_lines", "cardinality(lines) >= 1 AND cardinality(summary) >= 1");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.BossId).HasMaxLength(64);
+            e.HasIndex(x => new { x.GenerationId, x.DescentNumber, x.BossId }).IsUnique()
+                .HasDatabaseName("ux_confrontations_generation_id_descent_number_boss_id");
+            e.HasIndex(x => x.SessionId).IsUnique().HasDatabaseName("ux_confrontations_session_id");
+            e.HasOne<BossSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+            OwnedByGeneration(e);
+        });
+
         // F2-08: kapı ve gün durumu (hesap başına bir satır).
         model.Entity<LodgeState>(e =>
         {

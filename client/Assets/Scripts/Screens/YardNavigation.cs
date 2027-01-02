@@ -1,4 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using ErlikBorcu.Client.Net;
+using ErlikBorcu.Client.Net.Contracts;
 
 namespace ErlikBorcu.Client.Screens
 {
@@ -159,6 +163,9 @@ namespace ErlikBorcu.Client.Screens
 
         /// <summary>Örs ekranı (F3-06): seçili eşya, bekleyen onay, son sonuç.</summary>
         public AnvilSession Anvil { get; } = new AnvilSession();
+
+        /// <summary>Boss akışı (F3-08): kapı, yüzleşme, savaş, sonuç.</summary>
+        public BossFlow Boss { get; } = new BossFlow();
 
         /// <summary>Defterde açık sayfa (F3-07); null ise son yazılan sayfa açılır.</summary>
         public int? LedgerPage { get; private set; }
@@ -348,6 +355,125 @@ namespace ErlikBorcu.Client.Screens
         {
             Anvil.Reroll = null;
             Anvil.Melt = null;
+            Changed?.Invoke();
+        }
+
+        // ---- Boss (F3-08) ----
+
+        /// <summary>Kapıyı açar: takım önerisi (boştakiler) seçili gelir; Sefer sekmesi.</summary>
+        public void OpenBossGate(string layer, IEnumerable<Guid> team)
+        {
+            var flow = Boss;
+            flow.Step = BossStep.Gate;
+            flow.Layer = layer;
+            flow.Team.Clear();
+            flow.Team.AddRange(team ?? Enumerable.Empty<Guid>());
+            flow.Session = null;
+            flow.Battle = null;
+            flow.Error = null;
+            flow.Result = null;
+            flow.Crow = null;
+            flow.SubmitFailed = false;
+            Open(YardPlace.Well);
+        }
+
+        public void ToggleBossHero(Guid hero)
+        {
+            if (!Boss.Team.Remove(hero))
+            {
+                Boss.Team.Add(hero);
+            }
+
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// Oturum açık: bu oturumun yüzleşmesi varsa ve geçilmediyse önce o (PC'de ilk satır), yoksa savaş. Savaşı hub kurar
+        /// (<paramref name="battle"/>; kurulamadıysa <paramref name="error"/>).
+        /// </summary>
+        public void EnterBoss(BossSessionView session, BossBattle battle, string error)
+        {
+            var flow = Boss;
+            flow.Session = session;
+            flow.Layer = session.Layer;
+            flow.Battle = battle;
+            flow.Error = error;
+            flow.Result = null;
+            flow.Crow = null;
+            flow.SubmitFailed = false;
+            flow.Line = 1;
+            flow.Step = error != null ? BossStep.Result
+                : session.Confrontation != null && !flow.Passed(session.Id) ? BossStep.Confrontation
+                : BossStep.Battle;
+            Open(YardPlace.Well);
+        }
+
+        /// <summary>PC sahnesinde sıradaki satır.</summary>
+        public void NextConfrontationLine()
+        {
+            Boss.Line++;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Yüzleşmeden savaşa: bu oturumun yüzleşmesi bir daha açılmaz (Kuyu'dan yeniden okunur).</summary>
+        public void Fight()
+        {
+            if (Boss.Session != null)
+            {
+                Boss.Pass(Boss.Session.Id);
+            }
+
+            Boss.Step = BossStep.Battle;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Savaşın bir adımı çözüldü (ekran yeniden çizilir).</summary>
+        public void BattleChanged() => Changed?.Invoke();
+
+        public void Submitting()
+        {
+            Boss.Step = BossStep.Submitting;
+            Boss.SubmitFailed = false;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Gönderim olmadı (ağ): savaş ekranı "yeniden gönder" der.</summary>
+        public void SubmitFailed()
+        {
+            Boss.Step = BossStep.Battle;
+            Boss.SubmitFailed = true;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Sunucunun kararı geldi.</summary>
+        public void ShowBossResult(BossResultView result, CrowLine crow)
+        {
+            Boss.Result = result;
+            Boss.Crow = crow;
+            Boss.Step = BossStep.Result;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Yüzleşmeyi yeniden okur (Kuyu'dan); tam sahne PC'de, özet mobilde varsayılan.</summary>
+        public void ReadConfrontation(Guid session)
+        {
+            Boss.Reading = session;
+            Boss.ReadingFull = Boss.Control == BossControl.Manual;
+            Boss.Step = BossStep.Reading;
+            Open(YardPlace.Well);
+        }
+
+        public void ToggleReading()
+        {
+            Boss.ReadingFull = !Boss.ReadingFull;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Akışı kapatır (savaş sürüyorsa oturum sunucuda açık kalır; "Savaşa dön" aynı oturuma döner).</summary>
+        public void CloseBoss()
+        {
+            Boss.Step = BossStep.Closed;
+            Boss.Reading = null;
             Changed?.Invoke();
         }
 

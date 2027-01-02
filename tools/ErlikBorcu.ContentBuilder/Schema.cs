@@ -48,11 +48,40 @@ public static class Schema
             References: new[] { new Reference("boss_id", _ => "bosslar") }),
         new("bosslar", "boss_",
             // gercek_ad: atanın Earth'teki adı (Ledger'ın ata anısı sayfasında açılır, F3-07). Gerçek ad sözlükte aranmaz.
-            new[] { "id", "ad", "kat_id", "sozluk_id", "set_id", "mekanik_notu", "ganimet_havuzu", "gercek_ad", "ad_uydurma" },
+            // hasar, dayaniklilik, hiz, can (F3-08): boss savaşının statları; hamleleri boss_hamleleri.csv'de. Boşsa savaş tanımı yok.
+            new[] { "id", "ad", "kat_id", "sozluk_id", "set_id", "mekanik_notu", "ganimet_havuzu", "gercek_ad", "ad_uydurma", "hasar", "dayaniklilik", "hiz", "can" },
             Required: new[] { "id", "ad", "kat_id", "sozluk_id", "set_id", "mekanik_notu", "ganimet_havuzu" },
             TextColumns: Array.Empty<string>(),
             NameColumns: new[] { "ad", "mekanik_notu" },
             References: new[] { new Reference("kat_id", _ => "katlar"), new Reference("sozluk_id", _ => "sozluk") }),
+        // Boss'un savaş hamleleri (F3-08): sırası seçim sırasıdır; kod savaş kaydına (ve sonuç hash'ine) girer.
+        new("boss_hamleleri", "bhm_",
+            new[] { "id", "boss_id", "sira", "kod", "sozluk_id", "tur", "agirlik", "guc" },
+            Required: new[] { "id", "boss_id", "sira", "kod", "sozluk_id", "tur", "agirlik", "guc" },
+            TextColumns: Array.Empty<string>(),
+            NameColumns: Array.Empty<string>(),
+            References: new[] { new Reference("boss_id", _ => "bosslar"), new Reference("sozluk_id", _ => "sozluk") }),
+        // Kormoslar (F3-08): katın sıradan düşmanları; adı sözlükten. Statlar yer tutucudur, sefer kuralı henüz kullanmaz.
+        new("kormoslar", "krm_",
+            new[] { "id", "sozluk_id", "kat_id", "hasar", "dayaniklilik", "hiz", "can" },
+            Required: new[] { "id", "sozluk_id", "kat_id", "hasar", "dayaniklilik", "hiz", "can" },
+            TextColumns: Array.Empty<string>(),
+            NameColumns: Array.Empty<string>(),
+            References: new[] { new Reference("sozluk_id", _ => "sozluk"), new Reference("kat_id", _ => "katlar") }),
+        // Dalga düzeni (F3-08): katın düşman havuzu (katlar.dusman_havuzu) sırayla dalgalardır; derinlik dalgalara eşit bölünür.
+        new("dalgalar", "dlg_",
+            new[] { "id", "dusman_havuzu", "sira", "kormoslar" },
+            Required: new[] { "id", "dusman_havuzu", "sira", "kormoslar" },
+            TextColumns: Array.Empty<string>(),
+            NameColumns: Array.Empty<string>(),
+            References: Array.Empty<Reference>()),
+        // Ata yüzleşmeleri (F3-08): PC sahnesi (6-10 satır), mobil özeti (1-2 satır) ve Redescent karşılamaları.
+        new("yuzlesmeler", "yzl_",
+            new[] { "id", "ata", "bolum", "durum", "sira", "konusan", "metin" },
+            Required: new[] { "id", "ata", "bolum", "sira", "metin" },
+            TextColumns: new[] { "metin" },
+            NameColumns: Array.Empty<string>(),
+            References: new[] { new Reference("ata", _ => "sozluk"), new Reference("konusan", _ => "sozluk") }),
         // Ledger of Debt'in ata anıları (F3-07): izli eşya eritilince atanın sıradaki anısı sayfa olur.
         new("anilar", "ani_",
             new[] { "id", "ata", "sira", "metin" },

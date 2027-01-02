@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ErlikBorcu.Core.Barks;
 using ErlikBorcu.Core.Numerics;
@@ -245,7 +246,183 @@ namespace ErlikBorcu.Core.Content
         /// <summary>Katın efendisi; yükleme sırasında çözülür.</summary>
         public Boss Boss { get; private set; } = null!;
 
+        /// <summary>
+        /// Katın dalga düzeni (düşman havuzu), sırayla (F3-08). Derinlik dalgalara eşit bölünür
+        /// (<see cref="Expeditions.ExpeditionWaves"/>). Dalgası olmayan kat bu dikey dilimde oynanmaz.
+        /// </summary>
+        public IReadOnlyList<Wave> Waves { get; private set; } = Array.Empty<Wave>();
+
         internal void Link(Boss boss) => Boss = boss;
+
+        internal void Link(IReadOnlyList<Wave> waves) => Waves = waves;
+    }
+
+    /// <summary>kormoslar.csv satırı: katın sıradan düşmanı (F3-08). Statlar yer tutucudur; sefer kuralı henüz kullanmaz.</summary>
+    public sealed class Kormos
+    {
+        internal Kormos(KormosId id, GlossaryEntry glossary, LayerId layerId, int damage, int toughness, int speed, int maxHp)
+        {
+            Id = id;
+            Glossary = glossary;
+            LayerId = layerId;
+            Damage = damage;
+            Toughness = toughness;
+            Speed = speed;
+            MaxHp = maxHp;
+        }
+
+        public KormosId Id { get; }
+
+        /// <summary>Sözlükteki adı (tür: düşman).</summary>
+        public GlossaryEntry Glossary { get; }
+
+        public string Name => Glossary.Term;
+
+        public LayerId LayerId { get; }
+
+        public int Damage { get; }
+
+        public int Toughness { get; }
+
+        public int Speed { get; }
+
+        public int MaxHp { get; }
+    }
+
+    /// <summary>dalgalar.csv satırı: katın düşman havuzundaki bir dalga ve içindeki kormoslar (F3-08).</summary>
+    public sealed class Wave
+    {
+        internal Wave(WaveId id, EnemyPoolId pool, int order, IReadOnlyList<Kormos> kormos)
+        {
+            Id = id;
+            Pool = pool;
+            Order = order;
+            Kormos = kormos;
+        }
+
+        public WaveId Id { get; }
+
+        public EnemyPoolId Pool { get; }
+
+        /// <summary>sira: katın dalgaları arasında (1'den).</summary>
+        public int Order { get; }
+
+        /// <summary>Dalgadaki kormoslar, tablodaki sırayla (aynı tür birden çok kez olabilir).</summary>
+        public IReadOnlyList<Kormos> Kormos { get; }
+    }
+
+    /// <summary>boss_hamleleri.csv satırı: boss'un savaş hamlesi (F3-08). Kod savaş kaydına ve sonuç hash'ine girer.</summary>
+    public sealed class BossMoveEntry
+    {
+        internal BossMoveEntry(BossMoveId id, int order, string code, GlossaryEntry glossary, Combat.BossMoveKind kind, int weight, int powerPercent)
+        {
+            Id = id;
+            Order = order;
+            Code = code;
+            Glossary = glossary;
+            Kind = kind;
+            Weight = weight;
+            PowerPercent = powerPercent;
+        }
+
+        public BossMoveId Id { get; }
+
+        public int Order { get; }
+
+        /// <summary>kod: olay kaydındaki ad (ör. golden_claw).</summary>
+        public string Code { get; }
+
+        /// <summary>Hamlenin adı, sözlükten.</summary>
+        public GlossaryEntry Glossary { get; }
+
+        public Combat.BossMoveKind Kind { get; }
+
+        public int Weight { get; }
+
+        /// <summary>guc, tam yüzde: vuruşta hasar çarpanı, güçlenmede yığın başına hasar yüzdesi.</summary>
+        public int PowerPercent { get; }
+    }
+
+    /// <summary>Boss'un savaş statları ve hamleleri (bosslar.csv hasar, dayaniklilik, hiz, can + boss_hamleleri.csv).</summary>
+    public sealed class BossCombat
+    {
+        internal BossCombat(int damage, int toughness, int speed, int maxHp, IReadOnlyList<BossMoveEntry> moves)
+        {
+            Damage = damage;
+            Toughness = toughness;
+            Speed = speed;
+            MaxHp = maxHp;
+            Moves = moves;
+        }
+
+        public int Damage { get; }
+
+        public int Toughness { get; }
+
+        public int Speed { get; }
+
+        public int MaxHp { get; }
+
+        /// <summary>Hamleler, sira ile (seçim bu sırayla birikimli ağırlıktan yapılır).</summary>
+        public IReadOnlyList<BossMoveEntry> Moves { get; }
+    }
+
+    /// <summary>Yüzleşmenin bölümü (yuzlesmeler.bolum).</summary>
+    public enum ConfrontationSection
+    {
+        /// <summary>sahne: PC'deki tam yüzleşme (6-10 satır).</summary>
+        Scene = 0,
+
+        /// <summary>ozet: aynı yüzleşmenin mobil özeti (1-2 satır).</summary>
+        Summary = 1,
+
+        /// <summary>karsilama: Redescent'te sahnenin yerine gelen karşılama.</summary>
+        Greeting = 2,
+    }
+
+    /// <summary>Redescent karşılamasının durumu (yuzlesmeler.durum). Hangisinin geleceğine sunucu karar verir.</summary>
+    public enum GreetingSituation
+    {
+        /// <summary>ikinci_inis: "Yine mi sen?"</summary>
+        SecondDescent = 0,
+
+        /// <summary>sonraki_inis: üçüncü ve sonraki inişte ata susar.</summary>
+        LaterDescent = 1,
+
+        /// <summary>benzer: Erlik ataya benzemiş ("Sen de benim gibisin.").</summary>
+        Resembling = 2,
+    }
+
+    /// <summary>yuzlesmeler.csv satırı: bir atanın yüzleşmesinden bir satır (F3-08).</summary>
+    public sealed class ConfrontationLine
+    {
+        internal ConfrontationLine(ConfrontationLineId id, GlossaryEntry ancestor, ConfrontationSection section, GreetingSituation? situation,
+            int order, GlossaryEntry? speaker, string text)
+        {
+            Id = id;
+            Ancestor = ancestor;
+            Section = section;
+            Situation = situation;
+            Order = order;
+            Speaker = speaker;
+            Text = text;
+        }
+
+        public ConfrontationLineId Id { get; }
+
+        public GlossaryEntry Ancestor { get; }
+
+        public ConfrontationSection Section { get; }
+
+        /// <summary>Yalnızca karşılamada.</summary>
+        public GreetingSituation? Situation { get; }
+
+        public int Order { get; }
+
+        /// <summary>Konuşan (sözlükten); boşsa anlatım (sahne notu).</summary>
+        public GlossaryEntry? Speaker { get; }
+
+        public string Text { get; }
     }
 
     /// <summary>bosslar.csv satırı.</summary>
@@ -289,7 +466,12 @@ namespace ErlikBorcu.Core.Content
         /// <summary>ad_uydurma: gerçek ad oyun için uyduruldu; defterde "Blackblood'un kayıtlarından" diye geçer.</summary>
         public bool NameInvented { get; }
 
+        /// <summary>Savaş statları ve hamleleri (F3-08); içerikte yoksa null ve boss'la savaşılamaz.</summary>
+        public BossCombat? Combat { get; private set; }
+
         internal void Link(Layer layer) => Layer = layer;
+
+        internal void Link(BossCombat combat) => Combat = combat;
     }
 
     /// <summary>

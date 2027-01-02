@@ -1,0 +1,11 @@
+id,ata,bolum,durum,sira,konusan,metin
+yzl_0001,soz_0003,sahne,,1,soz_0003,Sen de mi borcu ödemeye geldin? Ben de öyle başladım.
+yzl_0002,soz_0003,sahne,,2,,Goldblack tahtında oturur.
+yzl_0003,soz_0003,sahne,,3,soz_0002,Erlik sorar.
+yzl_0004,soz_0003,sahne,,4,soz_0003,Goldblack anlatır.
+yzl_0005,soz_0003,sahne,,5,soz_0003,Goldblack anlatır.
+yzl_0006,soz_0003,sahne,,6,,Savaş başlar.
+yzl_0007,soz_0003,ozet,,1,soz_0003,Sen de mi borcu ödemeye geldin? Ben de öyle başladım.
+yzl_0008,soz_0003,karsilama,ikinci_inis,1,soz_0003,Yine mi sen?
+yzl_0009,soz_0003,karsilama,sonraki_inis,1,,Goldblack susar.
+yzl_0010,soz_0003,karsilama,benzer,1,soz_0003,Sen de benim gibisin.

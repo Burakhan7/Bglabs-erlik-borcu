@@ -16,10 +16,16 @@ namespace ErlikBorcu.Client.Screens
         /// <param name="heroNames">İçerikteki kahraman adları (eşyanın kahraman izi).</param>
         /// <param name="memories">Ata anıları (Ledger sayfası, F3-07): anı kimliği → metin.</param>
         /// <param name="lords">Katların efendileri (sözlük kimliği → Earth'teki adı ve uydurma mı).</param>
+        /// <param name="floor">Kat içeriği (F3-08): dalgalar, boss hamleleri, yüzleşme satırları.</param>
         public YardContent(IEnumerable<LayerName> layers, IDictionary<string, string> itemNames, IDictionary<string, string> affixNames = null,
             IDictionary<string, string> terms = null, IDictionary<string, string> heroNames = null, IDictionary<string, string> memories = null,
-            IDictionary<string, LordName> lords = null)
+            IDictionary<string, LordName> lords = null, FloorContent floor = null)
         {
+            floor = floor ?? new FloorContent();
+            Waves = new Dictionary<string, IReadOnlyList<string>>(floor.Waves, StringComparer.Ordinal);
+            BossMoves = new Dictionary<string, string>(floor.BossMoves, StringComparer.Ordinal);
+            BossNames = new Dictionary<string, string>(floor.BossNames, StringComparer.Ordinal);
+            ConfrontationLines = new Dictionary<string, SpokenLine>(floor.Lines, StringComparer.Ordinal);
             Memories = new Dictionary<string, string>(memories ?? new Dictionary<string, string>(), StringComparer.Ordinal);
             Lords = new Dictionary<string, LordName>(lords ?? new Dictionary<string, LordName>(), StringComparer.Ordinal);
             Layers = layers.OrderBy(l => l.Order).ToList();
@@ -45,14 +51,31 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Katların efendilerinin Earth'teki adları, sözlük kimliğiyle.</summary>
         public IReadOnlyDictionary<string, LordName> Lords { get; }
 
+        /// <summary>Kormos dalgaları (F3-08): dalga kimliği → kormosların adları (sırasıyla).</summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> Waves { get; }
+
+        /// <summary>Boss hamlelerinin adları, hamle koduyla (savaşın olay satırı).</summary>
+        public IReadOnlyDictionary<string, string> BossMoves { get; }
+
+        /// <summary>Boss adları, boss kimliğiyle.</summary>
+        public IReadOnlyDictionary<string, string> BossNames { get; }
+
+        /// <summary>Yüzleşme satırları (yuzlesmeler.csv), satır kimliğiyle: konuşanın adı (anlatıda null) ve metin.</summary>
+        public IReadOnlyDictionary<string, SpokenLine> ConfrontationLines { get; }
+
         public static YardContent Empty { get; } = new YardContent(Array.Empty<LayerName>(), new Dictionary<string, string>());
 
+        /// <summary>
+        /// İçerikten. Dalgası olmayan katlar (henüz oynanmayan) kapalı işaretlenir: üst barda, formda ve Kuyu'da görünmez
+        /// (F3-08: Kat 1 bitince sonraki kata dair hiçbir şey ekranda yok).
+        /// </summary>
         public static YardContent From(ContentPack pack) =>
-            new YardContent(pack.Layers.Select(l => new LayerName(l.Id.Value, l.Order, l.Name)), pack.Items.ToDictionary(i => i.Id.Value, i => i.Name),
+            new YardContent(pack.Layers.Select(l => new LayerName(l.Id.Value, l.Order, l.Name, l.Waves.Count > 0, l.Boss.Name)),
+                pack.Items.ToDictionary(i => i.Id.Value, i => i.Name),
                 pack.Affixes.ToDictionary(a => a.Id.Value, a => a.Name), pack.Glossary.ToDictionary(g => g.Id.Value, g => g.Term),
                 pack.Heroes.Where(h => h.Name != null).ToDictionary(h => h.Id.Value, h => h.Name),
                 pack.Memories.ToDictionary(m => m.Id.Value, m => m.Text),
-                pack.Bosses.ToDictionary(b => b.Glossary.Id.Value, b => new LordName(b.RealName, b.NameInvented)));
+                pack.Bosses.ToDictionary(b => b.Glossary.Id.Value, b => new LordName(b.RealName, b.NameInvented)), FloorContent.From(pack));
 
         public LayerName Layer(string id) => Layers.FirstOrDefault(l => l.Id == id);
     }
@@ -71,14 +94,59 @@ namespace ErlikBorcu.Client.Screens
         public bool Invented { get; }
     }
 
+    /// <summary>Kat içeriğinin ekranın okuduğu kısmı (F3-08).</summary>
+    public sealed class FloorContent
+    {
+        public IDictionary<string, IReadOnlyList<string>> Waves { get; } = new Dictionary<string, IReadOnlyList<string>>();
+
+        public IDictionary<string, string> BossMoves { get; } = new Dictionary<string, string>();
+
+        public IDictionary<string, string> BossNames { get; } = new Dictionary<string, string>();
+
+        public IDictionary<string, SpokenLine> Lines { get; } = new Dictionary<string, SpokenLine>();
+
+        public static FloorContent From(ContentPack pack)
+        {
+            var floor = new FloorContent();
+            foreach (var wave in pack.Waves)
+            {
+                floor.Waves[wave.Id.Value] = wave.Kormos.Select(k => k.Name).ToList();
+            }
+
+            foreach (var boss in pack.Bosses)
+            {
+                floor.BossNames[boss.Id.Value] = boss.Name;
+                foreach (var move in boss.Combat?.Moves ?? (IReadOnlyList<BossMoveEntry>)Array.Empty<BossMoveEntry>())
+                {
+                    floor.BossMoves[move.Code] = move.Glossary.Term;
+                }
+            }
+
+            foreach (var line in pack.ConfrontationLines)
+            {
+                floor.Lines[line.Id.Value] = new SpokenLine { Speaker = line.Speaker?.Term, Text = line.Text };
+            }
+
+            return floor;
+        }
+    }
+
     public sealed class LayerName
     {
-        public LayerName(string id, int order, string name)
+        /// <param name="open">Katın oynanır içeriği var mı (dalgaları); kapalı kat ekranda görünmez.</param>
+        /// <param name="boss">Katın boss'unun adı (Kuyu'daki kapı satırı).</param>
+        public LayerName(string id, int order, string name, bool open = true, string boss = null)
         {
             Id = id;
             Order = order;
             Name = name;
+            Open = open;
+            Boss = boss;
         }
+
+        public bool Open { get; }
+
+        public string Boss { get; }
 
         public string Id { get; }
 
@@ -163,13 +231,20 @@ namespace ErlikBorcu.Client.Screens
                 Lodge = Lodge(state, input.Content, navigation),
                 Anvil = AnvilScreens.Build(state, input, gate, navigation.Anvil),
                 Ledger = LedgerScreens.Build(state, input, navigation.LedgerPage),
+                Boss = IntroModels.InProgress(state) ? null : BossScreens.Build(state, input, gate, navigation.Boss),
                 Mirror = Mirror(state?.MirrorFace),
                 Graveyard = Graveyard(state),
                 Door = Door(state, gate, navigation),
             };
             model.Report = model.Intro == null ? ExpeditionScreens.Report(input, navigation, gate) : null;
             model.Reports = ExpeditionScreens.Links(input);
-            if (model.Intro != null || model.Report != null || navigation.Anvil.Reroll?.Crow != null || navigation.Anvil.Melt?.Crow != null)
+            if (model.Boss != null)
+            {
+                // Savaşta, yüzleşmede ve sonuçta hikâye anı: satış yüzeyi, rozet ya da bildirim yok (F3-08).
+                model.StoryMoment = true;
+            }
+
+            if (model.Intro != null || model.Report != null || model.Boss != null || navigation.Anvil.Reroll?.Crow != null || navigation.Anvil.Melt?.Crow != null)
             {
                 // Örsün sonucu Crow'un satırını kendi içinde gösterir (F3-06); aynı anda iki Crow satırı olmaz.
                 // Giriş katmanı açıkken Crow yalnızca sahneden konuşur; dönüş raporunda raporun başından. Avlunun balonu
@@ -254,8 +329,15 @@ namespace ErlikBorcu.Client.Screens
                 return null;
             }
 
+            // Kapalı katlar (içeriği henüz yok) atlanır: hepsi yenildiyse son açık kat kalır, sonraki kat görünmez.
+            var open = content.Layers.Where(l => l.Open).ToList();
+            if (open.Count == 0)
+            {
+                return null;
+            }
+
             var floors = state?.Floors ?? new List<FloorView>();
-            foreach (var layer in content.Layers)
+            foreach (var layer in open)
             {
                 var floor = floors.FirstOrDefault(f => f.Layer == layer.Id);
                 if (floor == null || !floor.BossDefeated)
@@ -264,7 +346,7 @@ namespace ErlikBorcu.Client.Screens
                 }
             }
 
-            return content.Layers[content.Layers.Count - 1];
+            return open[open.Count - 1];
         }
 
         /// <summary>Balondaki biçim: "Crow: «satır»". Metin içerikten gelir, değiştirilmez.</summary>
@@ -332,7 +414,7 @@ namespace ErlikBorcu.Client.Screens
                 Queues = queues,
                 Deep = deepModel,
                 PendingDeaths = deaths,
-                Boss = boss == null ? null : "Boss savaşı açık: " + boss.BossName + " · " + LayerTitle(input.Content, boss.Layer),
+                BossDoor = BossScreens.Door(state, input.Content ?? YardContent.Empty, gate),
                 BossIncense = boss == null ? null : ExpeditionScreens.IncenseClosedFor(state, boss.IncenseClosed ?? Values.BossBattle, storyMoment),
                 StartForm = ExpeditionScreens.StartForm(state, input, gate, navigation.Draft),
                 Melted = AnvilScreens.HeroMelted(navigation.Anvil),
@@ -380,6 +462,13 @@ namespace ErlikBorcu.Client.Screens
             }
 
             return model;
+        }
+
+        /// <summary>Seferde, derin yuvada ya da boss savaşında olmayan, yaşayan ya da yaralı kahramanlar (sunucunun verdiği hallerden).</summary>
+        internal static IEnumerable<HeroView> FreeHeroes(SyncResponse state)
+        {
+            var activity = Activities(state);
+            return (state.Heroes ?? new List<HeroView>()).Where(h => (h.Status == Values.Alive || h.Status == Values.Wounded) && !activity.ContainsKey(h.Id));
         }
 
         internal static Dictionary<Guid, string> Activities(SyncResponse state)

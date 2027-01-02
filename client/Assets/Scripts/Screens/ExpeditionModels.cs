@@ -226,7 +226,7 @@ namespace ErlikBorcu.Client.Screens
             var available = heroes.Where(h => Free(h, activity)).Select(h => h.Id).ToList();
             var team = draft.Team.Where(available.Contains).Take(MaxTeam).ToList();
             var current = YardModels.CurrentLayer(state, content);
-            var open = content.Layers.Where(l => current != null && l.Order <= current.Order).ToList();
+            var open = content.Layers.Where(l => current != null && l.Open && l.Order <= current.Order).ToList();
             var layer = open.FirstOrDefault(l => l.Id == draft.Layer) ?? current;
             var deep = draft.Kind == StartKind.Deep;
 
@@ -403,8 +403,8 @@ namespace ErlikBorcu.Client.Screens
         // ---- Şerit ----
 
         /// <summary>
-        /// Üstteki savaş şeridi: seferdeki takım, boss kapısına kalan derinlik ve kalan süre (sunucu saatiyle). Seferde dalga
-        /// yoktur; ilerleme derinliktir (10 000 = boss kapısı).
+        /// Üstteki savaş şeridi: seferdeki takım, savaştığı kormos dalgası ve boss'a kalan dalga (F3-08, sunucu verir), kalan süre
+        /// (sunucu saatiyle). Katta dalga yoksa boss kapısına kalan derinlik (10 000 = boss kapısı).
         /// </summary>
         public static string Strip(SyncResponse state, YardContent content, DateTimeOffset now)
         {
@@ -416,14 +416,15 @@ namespace ErlikBorcu.Client.Screens
             var active = (state.Queues ?? new List<QueueView>()).Select(q => q.Expedition).FirstOrDefault(e => e != null);
             if (active != null)
             {
-                return YardModels.LayerTitle(content, active.Layer) + " — " + YardModels.Names(state, active.Team) + " · " + Gate(active.Depth) + " · " +
+                return YardModels.LayerTitle(content, active.Layer) + " — " + YardModels.Names(state, active.Team) + " · " +
+                       Waves(content, active.Wave, active.WavesLeft, active.Depth) + " · " +
                        (active.Finished ? "döndüler" : "kalan ≈ " + YardModels.Duration(OrdinaryLeft(state, active, now)));
             }
 
             if (state.Deep != null)
             {
                 return "Derin: " + YardModels.LayerTitle(content, state.Deep.Layer) + " — " + YardModels.Names(state, state.Deep.Team) + " · " +
-                       Gate(state.Deep.Depth) + " · " + (state.Deep.Finished ? "döndüler" : "kalan " + YardModels.Duration(Max(TimeSpan.Zero, state.Deep.EndsAt - now)));
+                       Waves(content, state.Deep.Wave, state.Deep.WavesLeft, state.Deep.Depth) + " · " + (state.Deep.Finished ? "döndüler" : "kalan " + YardModels.Duration(Max(TimeSpan.Zero, state.Deep.EndsAt - now)));
             }
 
             if (state.BossSession != null)
@@ -432,6 +433,28 @@ namespace ErlikBorcu.Client.Screens
             }
 
             return "Kuyu sessiz: Tamu'da kimse yok.";
+        }
+
+        /// <summary>
+        /// Dalga: "Gilded Kormos ×2, Molten Kormos · boss'a 4 dalga". Dalgayı ve kalanı sunucu verir; ekran derinlikten dalga
+        /// hesaplamaz. Dalga yoksa (içerikte dalgasız kat) derinlik yüzdesi.
+        /// </summary>
+        public static string Waves(YardContent content, string wave, int left, int depth)
+        {
+            if (depth >= 10000)
+            {
+                return "boss kapısı açık";
+            }
+
+            if (wave == null || left <= 0)
+            {
+                return Gate(depth);
+            }
+
+            var kormos = content.Waves.TryGetValue(wave, out var names) && names.Count > 0
+                ? string.Join(", ", names.GroupBy(n => n).Select(g => g.Count() > 1 ? g.Key + " ×" + g.Count() : g.Key)) + " · "
+                : "";
+            return kormos + "boss'a " + left + " dalga";
         }
 
         private static string Gate(int depth) =>

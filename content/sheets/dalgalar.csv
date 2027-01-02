@@ -1,0 +1,6 @@
+id,dusman_havuzu,sira,kormoslar
+dlg_0001,dhv_0001,1,krm_0001|krm_0001
+dlg_0002,dhv_0001,2,krm_0001|krm_0002
+dlg_0003,dhv_0001,3,krm_0002|krm_0002|krm_0001
+dlg_0004,dhv_0001,4,krm_0003|krm_0002
+dlg_0005,dhv_0001,5,krm_0003|krm_0003|krm_0002

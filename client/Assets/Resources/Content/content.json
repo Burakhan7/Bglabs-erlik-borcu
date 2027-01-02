@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "contentVersion": "d6d7edd645ea",
-  "contentHash": "d6d7edd645ea6ace42705530edc88f9ab2aca35dced7fa16fb301d24a6ed7485",
+  "contentVersion": "d0ced7ce1d89",
+  "contentHash": "d0ced7ce1d891f5348d4e05d073838f4d63b618806cae790c0065619e3b2a9f4",
   "sources": [
     {
       "file": "esyalar.csv",
@@ -17,7 +17,23 @@
     },
     {
       "file": "bosslar.csv",
-      "sha256": "ea3695afa7507d1dfd22c854925bef13c548ea7ec801b0d768792fcbfa118de3"
+      "sha256": "b1c7fc6ef56fadbafd4c802023fd531cab0c37ff3d2ce4fcc58190abe18b17b5"
+    },
+    {
+      "file": "boss_hamleleri.csv",
+      "sha256": "dc0cb8f6dc7cc957b0086a6ff662732c1b891310ee2b7b93cec98715d192e8ed"
+    },
+    {
+      "file": "kormoslar.csv",
+      "sha256": "6583fdf157254df177374b34b2077c943ed780b83c5ceb2e534e9193ce0ffa4a"
+    },
+    {
+      "file": "dalgalar.csv",
+      "sha256": "1a5989256de2100b91794b67a25b756fac06bb145cf0d04ed4ac2e17618628e3"
+    },
+    {
+      "file": "yuzlesmeler.csv",
+      "sha256": "facca1f75ac3045836f6d9d48c663060419e0f86d7282ae92e16a70da15858f3"
     },
     {
       "file": "anilar.csv",
@@ -33,7 +49,7 @@
     },
     {
       "file": "sozluk.csv",
-      "sha256": "42bb8b77a8e2da8e3fd6121e6610a26652907f15f6c0198e0f8b27ff85f059d8"
+      "sha256": "d86e71e44a0a24c7ecbd2da92fb259ee87f4f9c9d498dff520050c88d452c54c"
     }
   ],
   "tables": {
@@ -174,7 +190,11 @@
         "mekanik_notu": "Takımın taşıdığı koru çalar, çaldıkça büyür. Savaştan önce eritip harcayan kolay geçer.",
         "ganimet_havuzu": "ghv_0001",
         "gercek_ad": "[PH] Goldblack · Earth'teki adı",
-        "ad_uydurma": ""
+        "ad_uydurma": "",
+        "hasar": "16",
+        "dayaniklilik": "15",
+        "hiz": "7",
+        "can": "450"
       },
       {
         "id": "boss_0002",
@@ -185,7 +205,11 @@
         "mekanik_notu": "Kahramanlara yalan fısıldar. Güveni düşük kahraman emir dinlemez.",
         "ganimet_havuzu": "ghv_0002",
         "gercek_ad": "[PH] the Lie-Tongued Sage · Earth'teki adı",
-        "ad_uydurma": ""
+        "ad_uydurma": "",
+        "hasar": "",
+        "dayaniklilik": "",
+        "hiz": "",
+        "can": ""
       },
       {
         "id": "boss_0003",
@@ -196,7 +220,268 @@
         "mekanik_notu": "Kapıyı açmak için takımdan bir kurban ister. Reddedilirse savaş kurbansız ve daha zor oynanır.",
         "ganimet_havuzu": "ghv_0003",
         "gercek_ad": "[PH] the Weeping Lord · Earth'teki adı",
-        "ad_uydurma": ""
+        "ad_uydurma": "",
+        "hasar": "",
+        "dayaniklilik": "",
+        "hiz": "",
+        "can": ""
+      }
+    ],
+    "boss_hamleleri": [
+      {
+        "id": "bhm_0001",
+        "boss_id": "boss_0001",
+        "sira": "1",
+        "kod": "golden_claw",
+        "sozluk_id": "soz_0037",
+        "tur": "vurus",
+        "agirlik": "50",
+        "guc": "120"
+      },
+      {
+        "id": "bhm_0002",
+        "boss_id": "boss_0001",
+        "sira": "2",
+        "kod": "molten_wave",
+        "sozluk_id": "soz_0038",
+        "tur": "dalga",
+        "agirlik": "30",
+        "guc": "60"
+      },
+      {
+        "id": "bhm_0003",
+        "boss_id": "boss_0001",
+        "sira": "3",
+        "kod": "ember_hunger",
+        "sozluk_id": "soz_0039",
+        "tur": "guclenme",
+        "agirlik": "20",
+        "guc": "15"
+      }
+    ],
+    "kormoslar": [
+      {
+        "id": "krm_0001",
+        "sozluk_id": "soz_0034",
+        "kat_id": "kat_0001",
+        "hasar": "6",
+        "dayaniklilik": "10",
+        "hiz": "5",
+        "can": "60"
+      },
+      {
+        "id": "krm_0002",
+        "sozluk_id": "soz_0035",
+        "kat_id": "kat_0001",
+        "hasar": "9",
+        "dayaniklilik": "6",
+        "hiz": "7",
+        "can": "45"
+      },
+      {
+        "id": "krm_0003",
+        "sozluk_id": "soz_0036",
+        "kat_id": "kat_0001",
+        "hasar": "7",
+        "dayaniklilik": "14",
+        "hiz": "4",
+        "can": "90"
+      }
+    ],
+    "dalgalar": [
+      {
+        "id": "dlg_0001",
+        "dusman_havuzu": "dhv_0001",
+        "sira": "1",
+        "kormoslar": "krm_0001|krm_0001"
+      },
+      {
+        "id": "dlg_0002",
+        "dusman_havuzu": "dhv_0001",
+        "sira": "2",
+        "kormoslar": "krm_0001|krm_0002"
+      },
+      {
+        "id": "dlg_0003",
+        "dusman_havuzu": "dhv_0001",
+        "sira": "3",
+        "kormoslar": "krm_0002|krm_0002|krm_0001"
+      },
+      {
+        "id": "dlg_0004",
+        "dusman_havuzu": "dhv_0001",
+        "sira": "4",
+        "kormoslar": "krm_0003|krm_0002"
+      },
+      {
+        "id": "dlg_0005",
+        "dusman_havuzu": "dhv_0001",
+        "sira": "5",
+        "kormoslar": "krm_0003|krm_0003|krm_0002"
+      }
+    ],
+    "yuzlesmeler": [
+      {
+        "id": "yzl_0001",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "1",
+        "konusan": "soz_0012",
+        "metin": "Sen de mi borcu ödemeye geldin? Ben de öyle başladım."
+      },
+      {
+        "id": "yzl_0002",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "2",
+        "konusan": "",
+        "metin": "[PH] Goldblack · yüzleşme 2: gölün ortasında eriyik tahtı"
+      },
+      {
+        "id": "yzl_0003",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "3",
+        "konusan": "soz_0012",
+        "metin": "[PH] Goldblack · yüzleşme 3: ilk eritmesini anlatır"
+      },
+      {
+        "id": "yzl_0004",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "4",
+        "konusan": "soz_0001",
+        "metin": "[PH] Goldblack · yüzleşme 4: Erlik’in cevabı"
+      },
+      {
+        "id": "yzl_0005",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "5",
+        "konusan": "soz_0012",
+        "metin": "[PH] Goldblack · yüzleşme 5: kolu zenginleştirdiği yıllar"
+      },
+      {
+        "id": "yzl_0006",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "6",
+        "konusan": "soz_0012",
+        "metin": "[PH] Goldblack · yüzleşme 6: her eritme bir harcamaydı"
+      },
+      {
+        "id": "yzl_0007",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "7",
+        "konusan": "soz_0001",
+        "metin": "[PH] Goldblack · yüzleşme 7: Erlik’in sorusu"
+      },
+      {
+        "id": "yzl_0008",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "8",
+        "konusan": "soz_0012",
+        "metin": "[PH] Goldblack · yüzleşme 8: tahtın neyden yapıldığı"
+      },
+      {
+        "id": "yzl_0009",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "9",
+        "konusan": "soz_0012",
+        "metin": "[PH] Goldblack · yüzleşme 9: dersi: eritmek bir harcamadır"
+      },
+      {
+        "id": "yzl_0010",
+        "ata": "soz_0012",
+        "bolum": "sahne",
+        "durum": "",
+        "sira": "10",
+        "konusan": "",
+        "metin": "[PH] Goldblack · yüzleşme 10: savaş başlar"
+      },
+      {
+        "id": "yzl_0011",
+        "ata": "soz_0012",
+        "bolum": "ozet",
+        "durum": "",
+        "sira": "1",
+        "konusan": "soz_0012",
+        "metin": "Sen de mi borcu ödemeye geldin? Ben de öyle başladım."
+      },
+      {
+        "id": "yzl_0012",
+        "ata": "soz_0012",
+        "bolum": "ozet",
+        "durum": "",
+        "sira": "2",
+        "konusan": "",
+        "metin": "[PH] Goldblack · özet 2: eritmek bir harcamadır; savaş başlar"
+      },
+      {
+        "id": "yzl_0013",
+        "ata": "soz_0012",
+        "bolum": "karsilama",
+        "durum": "ikinci_inis",
+        "sira": "1",
+        "konusan": "soz_0012",
+        "metin": "Yine mi sen?"
+      },
+      {
+        "id": "yzl_0014",
+        "ata": "soz_0012",
+        "bolum": "karsilama",
+        "durum": "ikinci_inis",
+        "sira": "2",
+        "konusan": "",
+        "metin": "[PH] Goldblack · ikinci iniş 2"
+      },
+      {
+        "id": "yzl_0015",
+        "ata": "soz_0012",
+        "bolum": "karsilama",
+        "durum": "benzer",
+        "sira": "1",
+        "konusan": "soz_0012",
+        "metin": "Sen de benim gibisin."
+      },
+      {
+        "id": "yzl_0016",
+        "ata": "soz_0012",
+        "bolum": "karsilama",
+        "durum": "benzer",
+        "sira": "2",
+        "konusan": "",
+        "metin": "[PH] Goldblack · benzer 2"
+      },
+      {
+        "id": "yzl_0017",
+        "ata": "soz_0012",
+        "bolum": "karsilama",
+        "durum": "sonraki_inis",
+        "sira": "1",
+        "konusan": "",
+        "metin": "Goldblack susar."
+      },
+      {
+        "id": "yzl_0018",
+        "ata": "soz_0012",
+        "bolum": "karsilama",
+        "durum": "sonraki_inis",
+        "sira": "2",
+        "konusan": "",
+        "metin": "[PH] Goldblack · üçüncü iniş 2: tahtında kıpırdamaz"
       }
     ],
     "anilar": [
@@ -2021,6 +2306,48 @@
         "tur": "yer",
         "tanim": "Tamu’nun dokuz katından biri; numarasıyla yazılır (Kat 1).",
         "ingilizce_karsilik": "Layer"
+      },
+      {
+        "id": "soz_0034",
+        "terim": "Gilded Kormos",
+        "tur": "dusman",
+        "tanim": "[PH] Kat 1 kormosu: altın kakmalı zırh taşır. Yer tutucu ad.",
+        "ingilizce_karsilik": "Gilded Kormos"
+      },
+      {
+        "id": "soz_0035",
+        "terim": "Molten Kormos",
+        "tur": "dusman",
+        "tanim": "[PH] Kat 1 kormosu: gölün erimiş altınından çıkar. Yer tutucu ad.",
+        "ingilizce_karsilik": "Molten Kormos"
+      },
+      {
+        "id": "soz_0036",
+        "terim": "Hoard Kormos",
+        "tur": "dusman",
+        "tanim": "[PH] Kat 1 kormosu: tahtın dibindeki yığını bekler. Yer tutucu ad.",
+        "ingilizce_karsilik": "Hoard Kormos"
+      },
+      {
+        "id": "soz_0037",
+        "terim": "Golden Claw",
+        "tur": "kavram",
+        "tanim": "Goldblack’in tek hedefe vuruşu. Yer tutucu ad.",
+        "ingilizce_karsilik": "Golden Claw"
+      },
+      {
+        "id": "soz_0038",
+        "terim": "Molten Wave",
+        "tur": "kavram",
+        "tanim": "Goldblack’in bütün takıma vuran eriyik dalgası. Yer tutucu ad.",
+        "ingilizce_karsilik": "Molten Wave"
+      },
+      {
+        "id": "soz_0039",
+        "terim": "Ember Hunger",
+        "tur": "kavram",
+        "tanim": "Goldblack’in kendini büyüten kor açlığı. Yer tutucu ad.",
+        "ingilizce_karsilik": "Ember Hunger"
       }
     ]
   }

@@ -130,7 +130,7 @@ public class ProgramTests
         var root = json.RootElement;
         Assert.Equal(1, root.GetProperty("formatVersion").GetInt32());
         Assert.Equal(12, root.GetProperty("contentVersion").GetString()!.Length);
-        Assert.Equal(8, root.GetProperty("sources").GetArrayLength());
+        Assert.Equal(12, root.GetProperty("sources").GetArrayLength());
         Assert.All(root.GetProperty("sources").EnumerateArray(), s => Assert.Equal(64, s.GetProperty("sha256").GetString()!.Length));
         Assert.Equal("Goldblack", root.GetProperty("tables").GetProperty("bosslar")[0].GetProperty("ad").GetString());
     }
