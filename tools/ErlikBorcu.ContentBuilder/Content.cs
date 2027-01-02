@@ -58,9 +58,15 @@ public static class Rules
     /// <summary>Ata anıları: ata bir boss'un sözlük kaydıdır, sıra 1'den boşluksuz artar; ad_uydurma boş ya da evet.</summary>
     public const string Memory = "ani";
 
+    /// <summary>
+    /// Kat 1 içeriği (F3-08): boss statları ve hamleleri birlikte, kormos ve dalga, yüzleşme bölümleri (sahne 6-10, özet 1-2,
+    /// karşılama durumları), sıralar 1'den boşluksuz.
+    /// </summary>
+    public const string Floor = "kat-icerigi";
+
     public static readonly string[] All =
     {
-        Csv, Header, LineLength, LinesPerTrigger, Glossary, Required, IdFormat, UniqueId, Reference, Condition, MissingAddress, Sales, Memory,
+        Csv, Header, LineLength, LinesPerTrigger, Glossary, Required, IdFormat, UniqueId, Reference, Condition, MissingAddress, Sales, Memory, Floor,
     };
 
     /// <summary>"kural = hata|uyari" satırlarını okur; listede olmayan kural hatadır.</summary>

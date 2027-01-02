@@ -34,7 +34,7 @@ public class MigrationModelTests
 
         Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel, MigrationTests.SyncState, MigrationTests.Expeditions,
             MigrationTests.BossSessions, MigrationTests.DoorAndDailyCounters, MigrationTests.IntroAndLedger,
-            MigrationTests.LedgerScreen },
+            MigrationTests.LedgerScreen, MigrationTests.GoldenPit },
             db.Database.GetMigrations());
     }
 }
@@ -57,9 +57,11 @@ public class MigrationTests : DatabaseTest
 
     public const string LedgerScreen = "20270102115236_LedgerScreen";
 
+    public const string GoldenPit = "20270102151033_GoldenPit";
+
     private static readonly string[] Tables =
     {
-        "__EFMigrationsHistory", "account_resources", "accounts", "action_requests", "boss_sessions", "daily_budgets", "daily_counters", "deep_expeditions", "door_heroes", "floor_progress",
+        "__EFMigrationsHistory", "account_resources", "accounts", "action_requests", "boss_sessions", "confrontations", "daily_budgets", "daily_counters", "deep_expeditions", "door_heroes", "floor_progress",
         "generation_stats", "generations", "graveyard",
         "guest_credentials", "heroes", "items", "karalik", "karalik_log", "ledger_pages", "ledger_paid", "lodge_state", "ordinary_expeditions", "refresh_tokens", "story_choices", "tamu_lords", "world_flags",
     };
@@ -72,7 +74,7 @@ public class MigrationTests : DatabaseTest
         await Database.MigrateAsync();
 
         Assert.Equal(Tables, await TablesAsync(Database));
-        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions, DoorAndDailyCounters, IntroAndLedger, LedgerScreen },
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions, DoorAndDailyCounters, IntroAndLedger, LedgerScreen, GoldenPit },
             await Database.QueryAsync("SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY 1"));
     }
 

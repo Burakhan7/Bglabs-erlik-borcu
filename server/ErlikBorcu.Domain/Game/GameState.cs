@@ -170,6 +170,9 @@ public sealed class GameRecords
 
     /// <summary>Defterin Paid sütunu (hesabın bütün kuşakları).</summary>
     public IEnumerable<LedgerPaidRow> LedgerPaid { get; init; } = Array.Empty<LedgerPaidRow>();
+
+    /// <summary>Açılmış yüzleşmeler (hesabın bütün kuşakları; yeniden okunabilir, F3-08).</summary>
+    public IEnumerable<Confrontation> Confrontations { get; init; } = Array.Empty<Confrontation>();
 }
 
 /// <summary>
@@ -218,6 +221,7 @@ public sealed partial class GameState
         _lastClosed = records.BossSession is { IsOpen: false } closed ? closed : null;
         LoadDoor(records);
         LoadLedger(records);
+        _confrontations.AddRange(records.Confrontations);
     }
 
     public Account Account { get; }

@@ -88,6 +88,62 @@ Eşyalara rastgele gelen özellikler. Reroll ("kaderi dövmek") bunları yeniden
 | `ganimet_havuzu` | Ganimet havuzunun id'si (`ghv_…`) |
 | `gercek_ad` | Atanın Earth'teki gerçek adı; defterin anı sayfasında görünür (F3-07). Boş olabilir |
 | `ad_uydurma` | `evet`: gerçek ad oyun için uydurulmuş; defter onu "Blackblood'un kayıtlarından" diye yazar. Boş: gerçek kişi |
+| `hasar`, `dayaniklilik`, `hiz`, `can` | Savaş statları (F3-08): hasar, dayanıklılık ve hız yüzde (100 = 1.0), can tamsayı. Dördü birlikte dolu ya da birlikte boş; dolu olan boss'un `boss_hamleleri` satırları olmalı. Boşsa boss'un savaşı henüz yok (`boss_not_available`). Şimdilik yalnızca Goldblack dolu (F1-09 değerleri) |
+
+### boss_hamleleri.csv — boss hamleleri (F3-08)
+
+Boss'un savaştaki hamleleri. Hangi hamlenin ne zaman geldiğini Core seçer (ağırlıkla, boss seed'inden).
+
+| Sütun | Anlamı |
+|---|---|
+| `id` | `bhm_0001` |
+| `boss_id` | Hamlenin sahibi (`boss_…`); savaş statları dolu olmalı |
+| `sira` | Boss'un hamleleri içindeki sıra: 1'den başlar, boşluksuz artar |
+| `kod` | Hamlenin kayıttaki adı (`golden_claw`); boss içinde tekil. Savaş olay satırına ve sonuç hash'ine girer |
+| `sozluk_id` | Hamlenin ekranda görünen adı (`soz_…`) |
+| `tur` | `vurus` (tek hedef), `dalga` (bütün takım) ya da `guclenme` (yığın) |
+| `agirlik` | Seçilme ağırlığı (≥ 1) |
+| `guc` | Vuruş ve dalgada hasarın yüzdesi, güçlenmede yığın başına yüzde |
+
+### kormoslar.csv — kormoslar (F3-08)
+
+Katların sıradan düşmanları. Şimdilik yalnızca gösterim: seferin kuralı (derinlik, kor, ganimet) kormos statlarını
+kullanmaz. Statlar yer tutucudur.
+
+| Sütun | Anlamı |
+|---|---|
+| `id` | `krm_0001` |
+| `sozluk_id` | Kormosun adı (`soz_…`, sözlük türü `dusman`) |
+| `kat_id` | Yaşadığı kat (`kat_…`) |
+| `hasar`, `dayaniklilik`, `hiz`, `can` | Yer tutucu statlar (tamsayı, ≥ 1) |
+
+### dalgalar.csv — kormos dalgaları (F3-08)
+
+Katın düşman havuzundaki dalgalar. Sefer derinliği dalgalara eşit bölünür; seferin şeridi takımın savaştığı dalgayı ve
+boss'a kalan dalga sayısını gösterir (ikisini de sunucu verir). Dalgası olmayan kat ekranda görünmez.
+
+| Sütun | Anlamı |
+|---|---|
+| `id` | `dlg_0001` |
+| `dusman_havuzu` | Katın düşman havuzu (`katlar.dusman_havuzu`, `dhv_…`) |
+| `sira` | Havuzdaki sıra: 1'den başlar, boşluksuz artar |
+| `kormoslar` | Dalgadaki kormoslar, `|` ile (`krm_0001|krm_0002`); hepsi o katın kormosu |
+
+### yuzlesmeler.csv — ata yüzleşmeleri (F3-08)
+
+Boss savaşından önce ataya varış. Kuşakta ilk inişte **sahne** (PC'de tam, 6-10 satır) ve aynı yüzleşmenin **özeti**
+(mobilde, 1-2 satır) açılır; Redescent'te sahne tekrar oynamaz, yerine **karşılama** gelir. Hangisinin açılacağını sunucu
+seçer (Core `ConfrontationRules`) ve istemciye yalnızca satır kimlikleri gider; metin buradan okunur.
+
+| Sütun | Anlamı |
+|---|---|
+| `id` | `yzl_0001` |
+| `ata` | Yüzleşmenin sahibi (`soz_…`); bir boss'un `sozluk_id`'si olmalı |
+| `bolum` | `sahne` (6-10 satır), `ozet` (1-2 satır) ya da `karsilama` |
+| `durum` | Yalnızca karşılamada: `ikinci_inis` (kuşakta 2. iniş), `sonraki_inis` (3. ve sonrası) ya da `benzer` (yüksek Blackening, 2. inişten itibaren önce gelir). Üçü de olmalı; karşılama başına 1-2 satır |
+| `sira` | Bölüm (karşılamada durum) içindeki sıra: 1'den başlar, boşluksuz artar |
+| `konusan` | Satırı söyleyen (`soz_…`); boşsa anlatı |
+| `metin` | Satırın metni. Kat 1'de sahnenin ve özetin ilk satırı kanondur; geri kalanı `[PH]` (F3-11) |
 
 ### anilar.csv — ata anıları (Ledger of Debt)
 
@@ -191,7 +247,8 @@ tablolardan fazladır.
 ## Google Sheets'ten dışa aktarma
 
 1. Google Sheets'te **Erlik Borcu — İçerik** dosyasını aç. Sekme adları CSV adlarıyla aynıdır:
-   `esyalar`, `affixler`, `katlar`, `bosslar`, `kahramanlar`, `replikler`, `sozluk`, `anilar`.
+   `esyalar`, `affixler`, `katlar`, `bosslar`, `boss_hamleleri`, `kormoslar`, `dalgalar`, `yuzlesmeler`, `kahramanlar`,
+   `replikler`, `sozluk`, `anilar`.
 2. Dışa aktaracağın sekmeyi seç → **Dosya › İndir › Virgülle ayrılmış değerler (.csv)**.
    Sheets yalnızca açık sekmeyi indirir; her sekme için tekrarla.
 3. İnen dosyanın adını `<sekme>.csv` yap (Sheets `Erlik Borcu — İçerik - esyalar.csv` gibi adlandırır)

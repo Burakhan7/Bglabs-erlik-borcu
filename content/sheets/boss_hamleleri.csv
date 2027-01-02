@@ -1,0 +1,4 @@
+id,boss_id,sira,kod,sozluk_id,tur,agirlik,guc
+bhm_0001,boss_0001,1,golden_claw,soz_0037,vurus,50,120
+bhm_0002,boss_0001,2,molten_wave,soz_0038,dalga,30,60
+bhm_0003,boss_0001,3,ember_hunger,soz_0039,guclenme,20,15

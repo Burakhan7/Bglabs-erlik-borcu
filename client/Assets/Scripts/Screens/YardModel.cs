@@ -53,6 +53,9 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Ledger of Debt ekranı (F3-07).</summary>
         public LedgerModel Ledger { get; set; }
 
+        /// <summary>Boss akışı (F3-08): açıksa Kuyu'nun panelini kaplar (kapı, yüzleşme, savaş, sonuç); kapalıysa null.</summary>
+        public BossModel Boss { get; set; }
+
         public MirrorModel Mirror { get; set; }
 
         public GraveyardModel Graveyard { get; set; }
@@ -147,9 +150,10 @@ namespace ErlikBorcu.Client.Screens
 
         public IReadOnlyList<DeathModel> PendingDeaths { get; set; }
 
-        /// <summary>Açık boss oturumu varsa satırı ve tütsünün kapalı gerekçesi; yoksa null.</summary>
-        public string Boss { get; set; }
+        /// <summary>Boss kapısı (F3-08): kapı açık, savaş sürüyor ya da kat temizlendi; yeniden okunabilir yüzleşmeler. Yoksa null.</summary>
+        public BossDoorModel BossDoor { get; set; }
 
+        /// <summary>Açık boss oturumunda tütsünün kapalı gerekçesi (eldeki tütsü varsa); yoksa null.</summary>
         public IncenseModel BossIncense { get; set; }
 
         /// <summary>Başlatma formu (F3-05); durum yoksa null.</summary>

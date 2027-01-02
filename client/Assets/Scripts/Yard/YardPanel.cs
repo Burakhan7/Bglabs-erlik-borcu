@@ -40,6 +40,24 @@ namespace ErlikBorcu.Client.Yard
         void ReplaceWithDoor(Guid doorHero, Guid hero);
 
         void DeclineDoor(Guid doorHero);
+
+        /// <summary>Boss (F3-08): Kuyu'daki kapı satırı; açık oturum varsa ona döner, yoksa kapıyı (takım seçimi) açar.</summary>
+        void OpenBoss();
+
+        /// <summary>Kapıda seçilen takımla oturum açar.</summary>
+        void StartBoss();
+
+        /// <summary>Yüzleşmeden savaşa.</summary>
+        void Fight();
+
+        /// <summary>Elle savaşta sırası gelenin eylemi.</summary>
+        void BossAct(BattleActionModel action);
+
+        /// <summary>Gönderilemeyen kaydı yeniden gönderir.</summary>
+        void ResubmitBoss();
+
+        /// <summary>Yenilgi ya da retten sonra yeni oturum için kapıya döner.</summary>
+        void RetryBoss();
     }
 
     /// <summary>Açık yerin panel içeriği: modeldeki metinleri ve düğmeleri sırayla dizer. Hesap yapmaz.</summary>
@@ -92,6 +110,9 @@ namespace ErlikBorcu.Client.Yard
 
             switch (place.Value)
             {
+                case YardPlace.Well when model.Boss != null:
+                    Boss(model.Boss);
+                    return;
                 case YardPlace.Well:
                     Well(model.Well);
                     break;
@@ -165,9 +186,9 @@ namespace ErlikBorcu.Client.Yard
                 Button(well.Deep.Collect, _actions.CollectDeep);
             }
 
-            if (well.Boss != null)
+            if (well.BossDoor != null)
             {
-                Line(well.Boss, 13, Palette.Bone);
+                BossDoor(well.BossDoor);
                 Incense(well.BossIncense, "Incense boss", null);
             }
 
@@ -246,6 +267,192 @@ namespace ErlikBorcu.Client.Yard
             var button = Ui.Button(name, _content, incense.Use.Label, incense.Use.Enabled && onUse != null, () => onUse?.Invoke(), Palette.Leather);
             Ui.Height(button, 30);
             Reason(incense.Use);
+        }
+
+        // ---- Boss (F3-08) ----
+
+        /// <summary>Kuyu'daki boss satırı: kapı, "savaşa dön" ya da temizlenen kat; altta yeniden okunabilir yüzleşmeler.</summary>
+        private void BossDoor(BossDoorModel door)
+        {
+            if (door.Text != null)
+            {
+                Line("Boss", 14, Palette.Bone, FontStyle.Bold);
+                Line(door.Text, 13, Palette.Bone);
+            }
+
+            if (door.Open != null)
+            {
+                Button(door.Open, _actions.OpenBoss, Palette.Rust, "Boss door");
+            }
+
+            var n = 0;
+            foreach (var link in door.Confrontations)
+            {
+                var session = link.Session;
+                var button = Ui.Button("Confrontation read " + n++, _content, "Yeniden oku · " + link.Label, true, () => _navigation.ReadConfrontation(session),
+                    Palette.Soot, 12);
+                button.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                Ui.Height(button, 26);
+            }
+        }
+
+        /// <summary>Boss akışı: kapı, yüzleşme, savaş ya da sonuç. Satışa dair hiçbir yüzey yok; tütsü kapalı satırı (eldeyse).</summary>
+        private void Boss(BossModel boss)
+        {
+            Line(boss.Title, 15, Palette.Gold, FontStyle.Bold);
+            if (boss.Gate != null)
+            {
+                BossGate(boss.Gate);
+            }
+
+            if (boss.Confrontation != null)
+            {
+                Confrontation(boss.Confrontation);
+            }
+
+            if (boss.Battle != null)
+            {
+                Battle(boss.Battle);
+            }
+
+            if (boss.Result != null)
+            {
+                BossResult(boss.Result);
+            }
+
+            Incense(boss.Incense, "Incense boss", null);
+            if (boss.Result == null)
+            {
+                Button(boss.Close, _navigation.CloseBoss, Palette.Dusk, "Boss close");
+            }
+        }
+
+        private void BossGate(BossGateModel gate)
+        {
+            Line(gate.Text, 13, Palette.Bone);
+            Line(gate.TeamTitle, 13, Palette.Bone, FontStyle.Bold);
+            foreach (var hero in gate.Team)
+            {
+                var id = new Guid(hero.Id);
+                var button = Chip(_content, "Boss hero " + hero.Label.Split(' ')[0], hero, () => _navigation.ToggleBossHero(id));
+                button.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                Ui.Height(button, 28);
+            }
+
+            var start = Ui.Button("Boss start", _content, gate.Start.Label, gate.Start.Enabled, _actions.StartBoss, Palette.Rust);
+            Ui.Height(start, 34);
+            Reason(gate.Start);
+        }
+
+        /// <summary>Yüzleşme: koyu bir sayfada satırlar (konuşanın adı kalın); PC'de "Devam" satır satır açar.</summary>
+        private void Confrontation(ConfrontationModel confrontation)
+        {
+            var sheet = Column(_content, "Confrontation", Palette.Night, 0, false);
+            Say(sheet, confrontation.Title, 14, Palette.Gold, FontStyle.Bold);
+            Say(sheet, confrontation.Meta, 11, Palette.Mist);
+            foreach (var line in confrontation.Lines)
+            {
+                Say(sheet, line.Display, 13, line.Speaker != null ? Palette.Bone : Palette.Silver, line.Speaker != null ? FontStyle.Normal : FontStyle.Italic);
+            }
+
+            if (confrontation.Next != null)
+            {
+                Button(confrontation.Next, _navigation.NextConfrontationLine, Palette.Steel, "Confrontation next");
+            }
+
+            if (confrontation.Fight != null)
+            {
+                Button(confrontation.Fight, _actions.Fight, Palette.Rust, "Confrontation fight");
+            }
+
+            if (confrontation.Toggle != null)
+            {
+                Button(confrontation.Toggle, _navigation.ToggleReading, Palette.Steel, "Confrontation toggle");
+            }
+        }
+
+        /// <summary>Savaş: boss'un canı (çubuk), takım, sıra, son olaylar; elle savaşta eylem düğmeleri, otomatikte yalnızca izleme.</summary>
+        private void Battle(BattleModel battle)
+        {
+            Line(battle.Mode + " · " + battle.Round, 12, Palette.Mist);
+            Line(battle.Boss, 14, Palette.Bone, FontStyle.Bold);
+            HpBar(battle.BossHp, battle.BossMaxHp);
+            foreach (var hero in battle.Heroes)
+            {
+                Line(hero.Line, 12, hero.Down ? Palette.Dusk : hero.Current ? Palette.Gold : Palette.Bone, hero.Current ? FontStyle.Bold : FontStyle.Normal);
+            }
+
+            Line(battle.Turn, 13, Palette.Sand, FontStyle.Bold);
+            if (battle.Actions.Count > 0)
+            {
+                // Üçerli sıralar: Kam'ın şifası her hedef için ayrı düğmedir, dar ekranda taşmasın.
+                RectTransform row = null;
+                for (var i = 0; i < battle.Actions.Count; i++)
+                {
+                    row = i % 3 == 0 ? Chips("Battle actions", 32) : row;
+                    var captured = battle.Actions[i];
+                    Ui.Button("Battle " + captured.Name, row, captured.Button.Label, captured.Button.Enabled, () => _actions.BossAct(captured), Palette.Deep, 12);
+                }
+
+                foreach (var action in battle.Actions)
+                {
+                    Reason(action.Button);
+                }
+            }
+
+            var log = Column(_content, "Battle log", Palette.Slate, 0, false);
+            foreach (var line in battle.Events)
+            {
+                Say(log, line, 11, Palette.Silver);
+            }
+
+            if (battle.Resubmit != null)
+            {
+                Button(battle.Resubmit, _actions.ResubmitBoss, Palette.Moss, "Boss resubmit");
+            }
+
+            Line(battle.Note, 11, Palette.Mist, FontStyle.Italic);
+        }
+
+        /// <summary>Canın çubuğu: dolgu genişliği canın oranı (gösterim).</summary>
+        private void HpBar(long hp, long max)
+        {
+            var bar = Ui.Box("Boss hp", _content, Palette.Soot);
+            Ui.Height(bar, 10);
+            var fill = Ui.Box("Boss hp fill", bar, Palette.Rust);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = new Vector2(max > 0 ? Mathf.Clamp01((float)hp / max) : 0, 1);
+            fill.offsetMin = Vector2.zero;
+            fill.offsetMax = Vector2.zero;
+        }
+
+        private void BossResult(BossResultModel result)
+        {
+            Line(result.Title, 16, Palette.Gold, FontStyle.Bold);
+            if (result.Crow != null)
+            {
+                Line(result.Crow, result.CrowLow ? 11 : 13, result.CrowLow ? Palette.Mist : Palette.Bone, FontStyle.Italic);
+            }
+
+            Line(result.Text, 13, Palette.Bone);
+            Line(result.Embers, 14, Palette.Gold, FontStyle.Bold);
+            foreach (var card in result.Items)
+            {
+                Card(_content, card, null);
+            }
+
+            Line(result.FloorCleared, 13, Palette.Sand, FontStyle.Bold);
+            foreach (var line in result.Returned)
+            {
+                Line(line, 12, Palette.Bone);
+            }
+
+            if (result.Retry != null)
+            {
+                Button(result.Retry, _actions.RetryBoss, Palette.Rust, "Boss retry");
+            }
+
+            Button(result.Done, _navigation.CloseBoss, Palette.Dusk, "Boss done");
         }
 
         // ---- Dönüş raporu ----

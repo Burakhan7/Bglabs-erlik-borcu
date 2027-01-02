@@ -35,6 +35,16 @@ namespace ErlikBorcu.Core.Content
         private static readonly Dictionary<string, StatType> RoleKeys = Map(
             ("hasar", StatType.Damage), ("dayaniklilik", StatType.Toughness), ("hiz", StatType.Speed));
 
+        private static readonly Dictionary<string, Combat.BossMoveKind> MoveKindKeys = Map(
+            ("vurus", Combat.BossMoveKind.Strike), ("dalga", Combat.BossMoveKind.Wave), ("guclenme", Combat.BossMoveKind.Empower));
+
+        private static readonly Dictionary<string, ConfrontationSection> SectionKeys = Map(
+            ("sahne", ConfrontationSection.Scene), ("ozet", ConfrontationSection.Summary), ("karsilama", ConfrontationSection.Greeting));
+
+        private static readonly Dictionary<string, GreetingSituation> SituationKeys = Map(
+            ("ikinci_inis", GreetingSituation.SecondDescent), ("sonraki_inis", GreetingSituation.LaterDescent),
+            ("benzer", GreetingSituation.Resembling));
+
         private static readonly Dictionary<string, Region> RegionKeys = Map(("tamu", Region.Tamu));
 
         private static readonly Dictionary<string, HeroKind> HeroKindKeys = Map(
@@ -56,6 +66,9 @@ namespace ErlikBorcu.Core.Content
         private readonly Dictionary<BarkId, Bark> _barks;
         private readonly Dictionary<GlossaryId, GlossaryEntry> _glossary;
         private readonly Dictionary<MemoryId, Memory> _memories;
+        private readonly Dictionary<KormosId, Kormos> _kormos;
+        private readonly Dictionary<WaveId, Wave> _waves;
+        private readonly Dictionary<ConfrontationLineId, ConfrontationLine> _confrontation;
 
         private ContentPack(Loader l)
         {
@@ -79,6 +92,12 @@ namespace ErlikBorcu.Core.Content
             Barks = Sorted(_barks.Values, (a, b) => a.Id.CompareTo(b.Id));
             Glossary = Sorted(_glossary.Values, (a, b) => a.Id.CompareTo(b.Id));
             Memories = Sorted(_memories.Values, (a, b) => a.Id.CompareTo(b.Id));
+            _kormos = l.Kormos;
+            _waves = l.Waves;
+            _confrontation = l.Confrontation;
+            Kormos = Sorted(_kormos.Values, (a, b) => a.Id.CompareTo(b.Id));
+            Waves = Sorted(_waves.Values, (a, b) => a.Id.CompareTo(b.Id));
+            ConfrontationLines = Sorted(_confrontation.Values, (a, b) => a.Id.CompareTo(b.Id));
         }
 
         public int FormatVersion { get; }
@@ -107,6 +126,45 @@ namespace ErlikBorcu.Core.Content
 
         /// <summary>Ata anıları (anilar.csv), kimliğe göre sıralı.</summary>
         public IReadOnlyList<Memory> Memories { get; }
+
+        /// <summary>Kormoslar (kormoslar.csv, F3-08), kimliğe göre sıralı.</summary>
+        public IReadOnlyList<Kormos> Kormos { get; }
+
+        /// <summary>Dalgalar (dalgalar.csv, F3-08), kimliğe göre sıralı; katın dalgaları <see cref="Layer.Waves"/>.</summary>
+        public IReadOnlyList<Wave> Waves { get; }
+
+        /// <summary>Yüzleşme satırları (yuzlesmeler.csv, F3-08), kimliğe göre sıralı.</summary>
+        public IReadOnlyList<ConfrontationLine> ConfrontationLines { get; }
+
+        /// <summary>
+        /// Atanın yüzleşmesinin bir bölümü, sırayla. Karşılamada <paramref name="situation"/> durumun satırlarını seçer; sahne ve
+        /// özette yok sayılır.
+        /// </summary>
+        public IReadOnlyList<ConfrontationLine> ConfrontationOf(GlossaryId ancestor, ConfrontationSection section, GreetingSituation? situation = null)
+        {
+            var list = new List<ConfrontationLine>();
+            foreach (var line in ConfrontationLines)
+            {
+                if (line.Ancestor.Id == ancestor && line.Section == section &&
+                    (section != ConfrontationSection.Greeting || line.Situation == situation))
+                {
+                    list.Add(line);
+                }
+            }
+
+            list.Sort((a, b) => a.Order.CompareTo(b.Order));
+            return list.AsReadOnly();
+        }
+
+        public Kormos GetKormos(KormosId id) => Get(_kormos, id);
+
+        public Wave GetWave(WaveId id) => Get(_waves, id);
+
+        public ConfrontationLine GetConfrontationLine(ConfrontationLineId id) => Get(_confrontation, id);
+
+        public bool TryGetWave(WaveId id, out Wave wave) => _waves.TryGetValue(id, out wave!);
+
+        public bool TryGetConfrontationLine(ConfrontationLineId id, out ConfrontationLine line) => _confrontation.TryGetValue(id, out line!);
 
         /// <summary>Atanın anıları, yazılma sırasıyla (sira). Anısı olmayan ata için boş.</summary>
         public IReadOnlyList<Memory> MemoriesOf(GlossaryId ancestor)
@@ -220,6 +278,9 @@ namespace ErlikBorcu.Core.Content
             internal readonly Dictionary<BarkId, Bark> Barks = new Dictionary<BarkId, Bark>();
             internal readonly Dictionary<GlossaryId, GlossaryEntry> Glossary = new Dictionary<GlossaryId, GlossaryEntry>();
             internal readonly Dictionary<MemoryId, Memory> Memories = new Dictionary<MemoryId, Memory>();
+            internal readonly Dictionary<KormosId, Kormos> Kormos = new Dictionary<KormosId, Kormos>();
+            internal readonly Dictionary<WaveId, Wave> Waves = new Dictionary<WaveId, Wave>();
+            internal readonly Dictionary<ConfrontationLineId, ConfrontationLine> Confrontation = new Dictionary<ConfrontationLineId, ConfrontationLine>();
 
             internal Loader(JsonValue root)
             {
@@ -431,6 +492,8 @@ namespace ErlikBorcu.Core.Content
                     }
                 }
 
+                ReadFloor(tables, lords);
+
                 foreach (var row in Rows(tables, "replikler"))
                 {
                     var id = row.Id(s => new BarkId(s));
@@ -455,6 +518,257 @@ namespace ErlikBorcu.Core.Content
                     var bark = new Bark(id, speaker, row.Required("tetikleyici"), condition, parsed, row.Int("agirlik", 0),
                         row.Int("bekleme_sn", 0), row.OptionalInt("bekleme_tetik", 0, 0), row.Required("metin"), tags.AsReadOnly());
                     Add(Barks, id, bark, row);
+                }
+            }
+
+            /// <summary>
+            /// Kat içeriği (F3-08): boss'un savaş statları (bosslar) ve hamleleri (boss_hamleleri) birlikte; kormoslar ve katın
+            /// düşman havuzundaki dalgalar; atanın yüzleşmesi (sahne 6-10, özet 1-2 satır, üç karşılama durumu). Sıralar 1'den
+            /// boşluksuz artar.
+            /// </summary>
+            private void ReadFloor(JsonValue tables, HashSet<GlossaryId> lords)
+            {
+                var stats = new Dictionary<BossId, (int Damage, int Toughness, int Speed, int Hp, Row Row)>();
+                foreach (var row in Rows(tables, "bosslar"))
+                {
+                    var values = new[] { row.Optional("hasar"), row.Optional("dayaniklilik"), row.Optional("hiz"), row.Optional("can") };
+                    var filled = 0;
+                    foreach (var v in values)
+                    {
+                        filled += v == null ? 0 : 1;
+                    }
+
+                    if (filled == 0)
+                    {
+                        continue;
+                    }
+
+                    if (filled != values.Length)
+                    {
+                        throw row.Error("hasar", "hasar, dayaniklilik, hiz ve can birlikte dolu ya da birlikte boş olmalı");
+                    }
+
+                    stats.Add(row.Id(s => new BossId(s)), (row.Int("hasar", 1), row.Int("dayaniklilik", 1), row.Int("hiz", 1), row.Int("can", 1), row));
+                }
+
+                var moves = new Dictionary<BossId, List<BossMoveEntry>>();
+                foreach (var row in Rows(tables, "boss_hamleleri"))
+                {
+                    var bossId = row.Ref("boss_id", s => new BossId(s));
+                    Resolve(Bosses, bossId, row, "boss_id", "bosslar");
+                    if (!stats.ContainsKey(bossId))
+                    {
+                        throw row.Error("boss_id", $"{bossId} boss'unun statları (hasar, dayaniklilik, hiz, can) boş");
+                    }
+
+                    var name = Resolve(Glossary, row.Ref("sozluk_id", s => new GlossaryId(s)), row, "sozluk_id", "sozluk");
+                    var move = new BossMoveEntry(row.Id(s => new BossMoveId(s)), row.Int("sira", 1), row.Required("kod"), name,
+                        row.Enum("tur", MoveKindKeys), row.Int("agirlik", 1), row.Int("guc", 0));
+                    if (!moves.TryGetValue(bossId, out var list))
+                    {
+                        moves.Add(bossId, list = new List<BossMoveEntry>());
+                    }
+
+                    foreach (var other in list)
+                    {
+                        if (other.Id == move.Id)
+                        {
+                            throw row.Error("id", $"yinelenen kimlik {move.Id}");
+                        }
+
+                        if (other.Order == move.Order)
+                        {
+                            throw row.Error("sira", $"{bossId} için {move.Order} sırası yineleniyor");
+                        }
+
+                        if (other.Code == move.Code)
+                        {
+                            throw row.Error("kod", $"{bossId} için \"{move.Code}\" kodu yineleniyor");
+                        }
+                    }
+
+                    list.Add(move);
+                }
+
+                foreach (var pair in stats)
+                {
+                    if (!moves.TryGetValue(pair.Key, out var list))
+                    {
+                        throw pair.Value.Row.Error("hasar", "statları olan boss'un boss_hamleleri tablosunda en az bir hamlesi olmalı");
+                    }
+
+                    list.Sort((a, b) => a.Order.CompareTo(b.Order));
+                    for (var i = 0; i < list.Count; i++)
+                    {
+                        if (list[i].Order != i + 1)
+                        {
+                            throw new ContentPackException($"boss_hamleleri: {pair.Key} hamlelerinin sırası 1'den boşluksuz artmalı ({i + 1} eksik).");
+                        }
+                    }
+
+                    var s = pair.Value;
+                    Bosses[pair.Key].Link(new BossCombat(s.Damage, s.Toughness, s.Speed, s.Hp, list.AsReadOnly()));
+                }
+
+                foreach (var row in Rows(tables, "kormoslar"))
+                {
+                    var id = row.Id(s => new KormosId(s));
+                    var name = Resolve(Glossary, row.Ref("sozluk_id", s => new GlossaryId(s)), row, "sozluk_id", "sozluk");
+                    if (name.Kind != GlossaryKind.Enemy)
+                    {
+                        throw row.Error("sozluk_id", $"{name.Id} sözlükte 'dusman' türünde olmalı");
+                    }
+
+                    var layer = row.Ref("kat_id", s => new LayerId(s));
+                    Resolve(Layers, layer, row, "kat_id", "katlar");
+                    Add(Kormos, id, new Kormos(id, name, layer, row.Int("hasar", 1), row.Int("dayaniklilik", 1), row.Int("hiz", 1), row.Int("can", 1)), row);
+                }
+
+                var pools = new Dictionary<EnemyPoolId, Layer>();
+                foreach (var layer in Layers.Values)
+                {
+                    pools[layer.EnemyPoolId] = layer;
+                }
+
+                var byPool = new Dictionary<EnemyPoolId, List<Wave>>();
+                foreach (var row in Rows(tables, "dalgalar"))
+                {
+                    var id = row.Id(s => new WaveId(s));
+                    var pool = row.Ref("dusman_havuzu", s => new EnemyPoolId(s));
+                    if (!pools.TryGetValue(pool, out var layer))
+                    {
+                        throw row.Error("dusman_havuzu", $"{pool} hiçbir katın düşman havuzu değil");
+                    }
+
+                    var members = new List<Kormos>();
+                    foreach (var key in row.Required("kormoslar").Split('|'))
+                    {
+                        KormosId kormosId;
+                        try
+                        {
+                            kormosId = new KormosId(key);
+                        }
+                        catch (ArgumentException)
+                        {
+                            throw row.Error("kormoslar", $"\"{key}\" kormos kimliği değil");
+                        }
+
+                        var kormos = Resolve(Kormos, kormosId, row, "kormoslar", "kormoslar");
+                        if (kormos.LayerId != layer.Id)
+                        {
+                            throw row.Error("kormoslar", $"{kormos.Id} {kormos.LayerId} katının kormosu, bu dalga {layer.Id} katında");
+                        }
+
+                        members.Add(kormos);
+                    }
+
+                    var wave = new Wave(id, pool, row.Int("sira", 1), members.AsReadOnly());
+                    Add(Waves, id, wave, row);
+                    if (!byPool.TryGetValue(pool, out var list))
+                    {
+                        byPool.Add(pool, list = new List<Wave>());
+                    }
+
+                    list.Add(wave);
+                }
+
+                foreach (var pair in byPool)
+                {
+                    pair.Value.Sort((a, b) => a.Order.CompareTo(b.Order));
+                    for (var i = 0; i < pair.Value.Count; i++)
+                    {
+                        if (pair.Value[i].Order != i + 1)
+                        {
+                            throw new ContentPackException($"dalgalar: {pair.Key} dalgalarının sırası 1'den boşluksuz artmalı ({i + 1} eksik).");
+                        }
+                    }
+
+                    pools[pair.Key].Link(pair.Value.AsReadOnly());
+                }
+
+                var groups = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+                var counts = new Dictionary<GlossaryId, int[]>();
+                foreach (var row in Rows(tables, "yuzlesmeler"))
+                {
+                    var id = row.Id(s => new ConfrontationLineId(s));
+                    var ancestor = Resolve(Glossary, row.Ref("ata", s => new GlossaryId(s)), row, "ata", "sozluk");
+                    if (!lords.Contains(ancestor.Id))
+                    {
+                        throw row.Error("ata", $"{ancestor.Id} hiçbir boss'un sözlük kaydı değil");
+                    }
+
+                    var section = row.Enum("bolum", SectionKeys);
+                    GreetingSituation? situation = null;
+                    if (section == ConfrontationSection.Greeting)
+                    {
+                        situation = row.Enum("durum", SituationKeys);
+                    }
+                    else if (row.Optional("durum") != null)
+                    {
+                        throw row.Error("durum", "yalnızca karşılamada dolu olur");
+                    }
+
+                    var speakerId = row.OptionalRef("konusan", s => new GlossaryId(s));
+                    var speaker = speakerId == null ? null : Resolve(Glossary, speakerId.Value, row, "konusan", "sozluk");
+                    var order = row.Int("sira", 1);
+                    var key = ancestor.Id.Value + " " + section + " " + situation;
+                    if (!groups.TryGetValue(key, out var seen))
+                    {
+                        groups.Add(key, seen = new List<int>());
+                    }
+
+                    if (seen.Contains(order))
+                    {
+                        throw row.Error("sira", $"{key} için {order} sırası yineleniyor");
+                    }
+
+                    seen.Add(order);
+                    if (!counts.TryGetValue(ancestor.Id, out var count))
+                    {
+                        counts.Add(ancestor.Id, count = new int[3 + 3]);
+                    }
+
+                    count[(int)section]++;
+                    if (situation != null)
+                    {
+                        count[3 + (int)situation.Value]++;
+                    }
+
+                    Add(Confrontation, id, new ConfrontationLine(id, ancestor, section, situation, order, speaker, row.Required("metin")), row);
+                }
+
+                foreach (var pair in groups)
+                {
+                    pair.Value.Sort();
+                    for (var i = 0; i < pair.Value.Count; i++)
+                    {
+                        if (pair.Value[i] != i + 1)
+                        {
+                            throw new ContentPackException($"yuzlesmeler: {pair.Key} satırlarının sırası 1'den boşluksuz artmalı ({i + 1} eksik).");
+                        }
+                    }
+                }
+
+                foreach (var pair in counts)
+                {
+                    var c = pair.Value;
+                    if (c[(int)ConfrontationSection.Scene] < 6 || c[(int)ConfrontationSection.Scene] > 10)
+                    {
+                        throw new ContentPackException($"yuzlesmeler: {pair.Key} için PC sahnesi 6-10 satır olmalı, {c[0]} satır var.");
+                    }
+
+                    if (c[(int)ConfrontationSection.Summary] < 1 || c[(int)ConfrontationSection.Summary] > 2)
+                    {
+                        throw new ContentPackException($"yuzlesmeler: {pair.Key} için mobil özeti 1-2 satır olmalı, {c[1]} satır var.");
+                    }
+
+                    for (var s = 0; s < 3; s++)
+                    {
+                        if (c[3 + s] == 0)
+                        {
+                            throw new ContentPackException($"yuzlesmeler: {pair.Key} için {(GreetingSituation)s} karşılaması yok.");
+                        }
+                    }
                 }
             }
 

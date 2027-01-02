@@ -35,7 +35,7 @@ namespace ErlikBorcu.ClientNet.Tests
             Ok(await Game.CreateGuestAsync(Heir, false, _ct), "misafir");
             Ok(await StartFromFormAsync(_content, _navigation, heroes: 2), "sefer başlat");
             Assert.Equal(1440, Game.State.Queues[0].Expedition.DurationMinutes);
-            Assert.Contains("boss kapısına %", Model().Strip);
+            Assert.Contains(" dalga", Model().Strip);
             Assert.Contains("kalan ≈ 24 sa", Model().Strip);
 
             // Eldeki tütsü yokken düğme yok; SQL ile bir tütsü (satın alma yok).

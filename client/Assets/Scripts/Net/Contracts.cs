@@ -237,6 +237,12 @@ namespace ErlikBorcu.Client.Net.Contracts
 
         public BossSessionView BossSession { get; set; }
 
+        /// <summary>
+        /// Açılmış ata yüzleşmeleri (F3-08), açılış sırasıyla; yeniden okunabilir. Satırlar içerik kimlikleridir (yuzlesmeler.csv),
+        /// metni istemci içerikten okur. Hangi karşılamanın neden seçildiği yanıtta yoktur.
+        /// </summary>
+        public List<ConfrontationView> Confrontations { get; set; }
+
         /// <summary>Yalnızca boss submit ve abandon yanıtında.</summary>
         public BossResultView BossResult { get; set; }
 
@@ -553,6 +559,12 @@ namespace ErlikBorcu.Client.Net.Contracts
         public long Embers { get; set; }
 
         public List<LootView> Loot { get; set; }
+
+        /// <summary>Takımın savaştığı kormos dalgası (F3-08, <c>dlg_…</c>); kapıda ya da katta dalga yoksa null.</summary>
+        public string Wave { get; set; }
+
+        /// <summary>Boss'a kalan dalga (şimdiki dahil); kapıda 0. Sunucu verir, istemci derinlikten hesaplamaz.</summary>
+        public int WavesLeft { get; set; }
     }
 
     public sealed class DeepView
@@ -582,6 +594,12 @@ namespace ErlikBorcu.Client.Net.Contracts
 
         /// <summary>Tütsünün derin seferde kapalı olma gerekçesi (Core: "deep_expedition").</summary>
         public string IncenseClosed { get; set; }
+
+        /// <summary>Takımın savaştığı kormos dalgası (F3-08); kapıda null.</summary>
+        public string Wave { get; set; }
+
+        /// <summary>Boss'a kalan dalga (şimdiki dahil); kapıda 0.</summary>
+        public int WavesLeft { get; set; }
     }
 
     public sealed class LootView
@@ -697,6 +715,32 @@ namespace ErlikBorcu.Client.Net.Contracts
 
         /// <summary>Tütsünün boss savaşında kapalı olma gerekçesi (Core: "boss_battle").</summary>
         public string IncenseClosed { get; set; }
+
+        /// <summary>Bu oturumun açtığı yüzleşme (F3-08): inişte ataya ilk varışta; yenilgiden sonraki oturumda null.</summary>
+        public ConfrontationView Confrontation { get; set; }
+    }
+
+    /// <summary>
+    /// Ata yüzleşmesi (F3-08). <c>kind</c>: <c>scene</c> (kuşakta ilk iniş: PC'de <c>lines</c>, mobilde <c>summary</c>) ya da
+    /// <c>greeting</c> (Redescent karşılaması; iki liste aynı). <c>descent</c> kuşağın iniş_no'su (0'dan).
+    /// </summary>
+    public sealed class ConfrontationView
+    {
+        public Guid Session { get; set; }
+
+        public string Boss { get; set; }
+
+        public int Generation { get; set; }
+
+        public int Descent { get; set; }
+
+        public string Kind { get; set; }
+
+        public List<string> Lines { get; set; }
+
+        public List<string> Summary { get; set; }
+
+        public DateTimeOffset OpenedAt { get; set; }
     }
 
     /// <summary>Dondurulan takımın üyesi; <c>combat_id</c> girdi kaydında kahramanın adıdır. Statlar ham Fixed, can tamsayı.</summary>
@@ -788,5 +832,7 @@ namespace ErlikBorcu.Client.Net.Contracts
         public const string BudgetExhausted = "budget_exhausted";
         public const string DeepExpedition = "deep_expedition";
         public const string BossBattle = "boss_battle";
+        public const string Scene = "scene";
+        public const string Greeting = "greeting";
     }
 }

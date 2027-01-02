@@ -33,6 +33,10 @@ namespace ErlikBorcu.Client.Yard
     ///
     /// Örs (F3-06): Örs sekmesi ve avludaki Black Anvil aynı paneli açar. Reroll'un sonucu sunucudan gelir, Crow'un tepkisi
     /// sunucunun verdiği tonun bandıyla seçilir; eritmede örs bir an parlar. Ölüm kararındaki Erit de aynı onay ve parlamadan geçer.
+    ///
+    /// Boss (F3-08): Kuyu'daki kapıdan takım seçilir, oturumu sunucu açar (boss_seed). İnişte ataya ilk varışta yüzleşme (PC'de sahne,
+    /// mobilde özet) ya da Redescent karşılaması, sonra savaş: PC'de elle, mobilde otomatik izlenir (<see cref="Control"/>, platforma
+    /// göre). Savaşı Core oynar; bitince girdi kaydı gönderilir, sonucu sunucu verir. Ret ödülsüzdür, yeniden denenir.
     /// </summary>
     /// <summary>Hub'ın istemci katmanına gönderdiği bir eylem (testlerin sahte sunucusu için, <see cref="YardHub.Intercept"/>).</summary>
     public sealed class YardAction
@@ -52,6 +56,20 @@ namespace ErlikBorcu.Client.Yard
 
         /// <summary>Sahte sunucunun örs yanıtı (eritme ya da reroll kabul edilince doldurulur), gerçek yanıttaki <c>anvil</c> gibi.</summary>
         public AnvilView Anvil { get; set; }
+
+        /// <summary>Boss kapısında seçilen takım ve kat (F3-08).</summary>
+        public List<Guid> BossTeam { get; set; }
+
+        public string Layer { get; set; }
+
+        /// <summary>Boss oturumu: başlatmada sahte sunucu doldurur (gerçek yanıttaki <c>boss_session</c>); gönderimde gönderilen oturum.</summary>
+        public BossSessionView BossSession { get; set; }
+
+        /// <summary>Gönderilen girdi kaydı (BossSubmit).</summary>
+        public BossPlay BossPlay { get; set; }
+
+        /// <summary>Sahte sunucunun kararı (gerçek yanıttaki <c>boss_result</c>).</summary>
+        public BossResultView BossResult { get; set; }
     }
 
     public enum YardActionKind
@@ -64,6 +82,8 @@ namespace ErlikBorcu.Client.Yard
         Melt = 5,
         Reroll = 6,
         Unequip = 7,
+        BossStart = 8,
+        BossSubmit = 9,
     }
 
     [DisallowMultipleComponent]
@@ -93,6 +113,9 @@ namespace ErlikBorcu.Client.Yard
 
         /// <summary>Örsün bir an parlaması (saniye).</summary>
         public const float GlowSeconds = 1.2f;
+
+        /// <summary>Otomatik savaşta iki sıra arası (sabit; oyuncuya hızlandırma ya da atlama yok).</summary>
+        public const float BossAutoSeconds = 0.6f;
 
         [Tooltip("Yedi yerin (YardPlaceArt) bulunduğu kutu.")]
         [SerializeField] private RectTransform yard;
@@ -138,12 +161,30 @@ namespace ErlikBorcu.Client.Yard
         private Guid? _glowId;
         private float _glowStart = float.NegativeInfinity;
         private Color? _anvilColor;
+        private ContentPack _pack;
+        private BossControl? _forcedControl;
+        private float _nextAuto;
 
         /// <summary>Gezinme durumu: seçili sekme, açık yer, seçili kahraman, kapıda değiştirme. Düzen değişince korunur.</summary>
         public YardNavigation Navigation { get; } = new YardNavigation();
 
         /// <summary>Girişin okuma durumu (sahnedeki sayfa); adım sunucudadır.</summary>
         public IntroFlow IntroFlow { get; private set; }
+
+        /// <summary>
+        /// Boss savaşını kim oynar: platforma göre (Windows/Editor elle, Android/iOS otomatik), ekran yönüne göre değil. Testler
+        /// <see cref="ForceBossControl"/> ile iki yolu da koşar.
+        /// </summary>
+        public BossControl Control => _forcedControl ?? PlatformControl;
+
+#if UNITY_ANDROID || UNITY_IOS
+        public static BossControl PlatformControl => BossControl.Auto;
+#else
+        public static BossControl PlatformControl => BossControl.Manual;
+#endif
+
+        /// <summary>Otomatik savaşın adım aralığı (test dikişi; oyuncunun değiştirebileceği bir hız yok).</summary>
+        public float BossAutoDelay { get; set; } = BossAutoSeconds;
 
         /// <summary>Dönüş raporu görünüyor mu (F3-05).</summary>
         public bool IsReportVisible => Model?.Report != null && IsPanelVisible;
@@ -278,8 +319,17 @@ namespace ErlikBorcu.Client.Yard
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _run = run ?? (_ => { });
-            _voice = voice ?? new CrowVoice(LoadPack(null));
+            _pack = LoadPack(null);
+            _voice = voice ?? new CrowVoice(_pack);
             _introRun = intro ?? RunIntro;
+            MarkDirty();
+        }
+
+        /// <summary>Boss denetimini zorlar (testler); null: platforma göre.</summary>
+        public void ForceBossControl(BossControl? control)
+        {
+            _forcedControl = control;
+            Navigation.Boss.Control = Control;
             MarkDirty();
         }
 
@@ -301,6 +351,7 @@ namespace ErlikBorcu.Client.Yard
         {
             IntroFlow = new IntroFlow((trigger, input) => _voice != null ? _voice.Speak(trigger, input) : null);
             IntroFlow.Changed += MarkDirty;
+            Navigation.Boss.Control = Control;
             Build();
             Navigation.Changed += MarkDirty;
         }
@@ -336,9 +387,41 @@ namespace ErlikBorcu.Client.Yard
                 _dirty = true;
             }
 
+            BossTick();
             Redraw();
             _intro?.Tick(Time.unscaledDeltaTime);
             AnimateGlow();
+        }
+
+        /// <summary>
+        /// Otomatik savaşta sabit aralıkla bir sıra (Core'un otomatik oyuncusu); savaş bitince kayıt bir kez gönderilir (elle savaşta da).
+        /// Eylem kapısı kapalıyken (ağ, istek sürüyor) gönderim bekler.
+        /// </summary>
+        private void BossTick()
+        {
+            var flow = Navigation.Boss;
+            var battle = flow.Battle;
+            if (flow.Step != BossStep.Battle || battle == null)
+            {
+                return;
+            }
+
+            if (!battle.IsOver)
+            {
+                if (battle.Control == BossControl.Auto && Time.unscaledTime >= _nextAuto)
+                {
+                    _nextAuto = Time.unscaledTime + BossAutoDelay;
+                    battle.Auto();
+                    Navigation.BattleChanged();
+                }
+
+                return;
+            }
+
+            if (!flow.SubmitFailed && Model != null && Model.Actions.Enabled)
+            {
+                SubmitBoss();
+            }
         }
 
         /// <summary>Eritmeden sonra örs bir an parlar: paneldeki kızıl kutu ve avludaki Black Anvil sönerek normale döner.</summary>
@@ -395,7 +478,8 @@ namespace ErlikBorcu.Client.Yard
         private void UseOnlineSession()
         {
             var host = OnlineSession.Instance;
-            _voice = new CrowVoice(LoadPack(host), host != null ? host.Barks : null, () =>
+            _pack = LoadPack(host);
+            _voice = new CrowVoice(_pack, host != null ? host.Barks : null, () =>
             {
                 var session = OnlineSession.Instance;
                 return session != null && session.Client != null ? session.Client.Auth.AccountId : null;
@@ -706,6 +790,164 @@ namespace ErlikBorcu.Client.Yard
                 Spent = anvil?.EmbersSpent ?? 0,
                 Crow = _voice != null && input != null ? _voice.SpeakReroll(anvil?.CrowTone, input) : null,
             });
+        }
+
+        // ---- Boss (F3-08) ----
+
+        void IYardActions.OpenBoss()
+        {
+            var state = _source?.Invoke()?.State;
+            if (state?.BossSession != null)
+            {
+                EnterBoss(state.BossSession);
+                return;
+            }
+
+            Navigation.OpenBossGate(Model?.Well?.BossDoor?.Layer, state != null ? GameClient.IdleTeam(state) : null);
+        }
+
+        void IYardActions.StartBoss()
+        {
+            var flow = Navigation.Boss;
+            var team = flow.Team.ToList();
+            var layer = flow.Layer;
+            var action = new YardAction { Kind = YardActionKind.BossStart, BossTeam = team, Layer = layer };
+            if (Intercepted(action, out var accepted))
+            {
+                if (accepted && action.BossSession != null)
+                {
+                    EnterBoss(action.BossSession);
+                }
+
+                return;
+            }
+
+            Act(async (c, ct) =>
+            {
+                var response = await c.StartBossAsync(team, layer, ct);
+                if (response.Ok && response.Value?.BossSession != null)
+                {
+                    EnterBoss(response.Value.BossSession);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Oturuma girer: aynı oturumun savaşı bellekteyse oradan sürer; değilse Core'da baştan kurulur (aynı seed, aynı savaş).
+        /// Kurulamazsa (içerik farkı) hiçbir şey gönderilmez, neden gösterilir.
+        /// </summary>
+        private void EnterBoss(BossSessionView session)
+        {
+            var flow = Navigation.Boss;
+            if (flow.Battle != null && flow.Battle.Session.Id == session.Id)
+            {
+                Navigation.EnterBoss(session, flow.Battle, null);
+                return;
+            }
+
+            BossBattle battle = null;
+            string error = null;
+            try
+            {
+                battle = _pack != null ? BossBattle.Begin(_pack, session, Control) : null;
+                error = battle == null ? "İçerik yüklenmedi." : null;
+            }
+            catch (BossSetupException e)
+            {
+                error = e.Message;
+            }
+
+            _nextAuto = Time.unscaledTime + BossAutoDelay;
+            Navigation.EnterBoss(session, battle, error);
+        }
+
+        void IYardActions.Fight()
+        {
+            _nextAuto = Time.unscaledTime + BossAutoDelay;
+            Navigation.Fight();
+        }
+
+        void IYardActions.BossAct(BattleActionModel action)
+        {
+            var battle = Navigation.Boss.Battle;
+            if (action == null || Navigation.Boss.Step != BossStep.Battle || battle == null || battle.Control != BossControl.Manual)
+            {
+                return;
+            }
+
+            battle.Act(action.Input);
+            Navigation.BattleChanged();
+        }
+
+        void IYardActions.ResubmitBoss() => SubmitBoss();
+
+        void IYardActions.RetryBoss()
+        {
+            var state = _source?.Invoke()?.State;
+            Navigation.OpenBossGate(Navigation.Boss.Layer, state != null ? GameClient.IdleTeam(state) : null);
+        }
+
+        /// <summary>Biten savaşın kaydı: Core'da sınanır, gönderilir; sonucu sunucu verir (ret: ödül yok, yeniden denenir).</summary>
+        private void SubmitBoss()
+        {
+            var flow = Navigation.Boss;
+            var session = flow.Session;
+            BossPlay play;
+            try
+            {
+                play = flow.Battle.Finish();
+            }
+            catch (BossSetupException e)
+            {
+                Navigation.EnterBoss(session, null, e.Message);
+                return;
+            }
+
+            if (Model == null || !Model.Actions.Enabled)
+            {
+                Navigation.SubmitFailed();
+                return;
+            }
+
+            Navigation.Submitting();
+            var action = new YardAction { Kind = YardActionKind.BossSubmit, BossSession = session, BossPlay = play };
+            if (Intercepted(action, out var accepted))
+            {
+                if (accepted && action.BossResult != null)
+                {
+                    OnBossResult(action.BossResult);
+                }
+                else
+                {
+                    Navigation.SubmitFailed();
+                }
+
+                return;
+            }
+
+            _run(async (c, ct) =>
+            {
+                var response = await c.SubmitBossAsync(session.Id, play, ct);
+                if (response.Ok && response.Value?.BossResult != null)
+                {
+                    OnBossResult(response.Value.BossResult);
+                }
+                else
+                {
+                    Navigation.SubmitFailed();
+                }
+
+                MarkDirty();
+            });
+            MarkDirty();
+        }
+
+        private void OnBossResult(BossResultView result)
+        {
+            var input = _source?.Invoke();
+            var trigger = result.Status == Values.Won ? BossScreens.WinTrigger : result.Status == Values.Lost ? BossScreens.LossTrigger : null;
+            var crow = trigger != null && _voice != null && input != null ? _voice.Speak(trigger, input) : null;
+            Navigation.ShowBossResult(result, crow);
         }
 
         void IYardActions.AcceptDoor(Guid doorHero) => Act((c, ct) => c.AcceptDoorAsync(doorHero, ct));

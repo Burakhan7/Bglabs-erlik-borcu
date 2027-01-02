@@ -28,9 +28,9 @@
       { "id": "kat_0003", "sira": "9", "ad": "Ninth Layer", "bolge": "tamu", "dusman_havuzu": "dhv_0003", "boss_id": "boss_0003" }
     ],
     "bosslar": [
-      { "id": "boss_0001", "ad": "First Lord", "kat_id": "kat_0001", "sozluk_id": "soz_0001", "set_id": "set_0001", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0001", "gercek_ad": "Real First", "ad_uydurma": "" },
-      { "id": "boss_0002", "ad": "Fifth Lord", "kat_id": "kat_0002", "sozluk_id": "soz_0002", "set_id": "set_0002", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0002", "gercek_ad": "Made Fifth", "ad_uydurma": "evet" },
-      { "id": "boss_0003", "ad": "Ninth Lord", "kat_id": "kat_0003", "sozluk_id": "soz_0003", "set_id": "set_0003", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0003", "gercek_ad": "", "ad_uydurma": "" }
+      { "id": "boss_0001", "ad": "First Lord", "kat_id": "kat_0001", "sozluk_id": "soz_0001", "set_id": "set_0001", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0001", "gercek_ad": "Real First", "ad_uydurma": "", "hasar": "16", "dayaniklilik": "15", "hiz": "7", "can": "450" },
+      { "id": "boss_0002", "ad": "Fifth Lord", "kat_id": "kat_0002", "sozluk_id": "soz_0002", "set_id": "set_0002", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0002", "gercek_ad": "Made Fifth", "ad_uydurma": "evet", "hasar": "", "dayaniklilik": "", "hiz": "", "can": "" },
+      { "id": "boss_0003", "ad": "Ninth Lord", "kat_id": "kat_0003", "sozluk_id": "soz_0003", "set_id": "set_0003", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0003", "gercek_ad": "", "ad_uydurma": "", "hasar": "", "dayaniklilik": "", "hiz": "", "can": "" }
     ],
     "anilar": [
       { "id": "ani_0001", "ata": "soz_0001", "sira": "2", "metin": "First memory two." },
@@ -48,7 +48,40 @@
       { "id": "soz_0001", "terim": "First Lord", "tur": "ata", "tanim": "Test.", "ingilizce_karsilik": "First Lord" },
       { "id": "soz_0002", "terim": "Fifth Lord", "tur": "ata", "tanim": "Test.", "ingilizce_karsilik": "Fifth Lord" },
       { "id": "soz_0003", "terim": "Ninth Lord", "tur": "ata", "tanim": "Test.", "ingilizce_karsilik": "Ninth Lord" },
-      { "id": "soz_0004", "terim": "Crow", "tur": "karakter", "tanim": "Test.", "ingilizce_karsilik": "Crow" }
+      { "id": "soz_0004", "terim": "Crow", "tur": "karakter", "tanim": "Test.", "ingilizce_karsilik": "Crow" },
+      { "id": "soz_0005", "terim": "Golden Claw", "tur": "kavram", "tanim": "Test.", "ingilizce_karsilik": "" },
+      { "id": "soz_0006", "terim": "Molten Wave", "tur": "kavram", "tanim": "Test.", "ingilizce_karsilik": "" },
+      { "id": "soz_0007", "terim": "Ember Hunger", "tur": "kavram", "tanim": "Test.", "ingilizce_karsilik": "" },
+      { "id": "soz_0008", "terim": "Test Kormos", "tur": "dusman", "tanim": "Test.", "ingilizce_karsilik": "" },
+      { "id": "soz_0009", "terim": "Heavy Kormos", "tur": "dusman", "tanim": "Test.", "ingilizce_karsilik": "" }
+    ],
+    "boss_hamleleri": [
+      { "id": "bhm_0003", "boss_id": "boss_0001", "sira": "3", "kod": "ember_hunger", "sozluk_id": "soz_0007", "tur": "guclenme", "agirlik": "20", "guc": "15" },
+      { "id": "bhm_0001", "boss_id": "boss_0001", "sira": "1", "kod": "golden_claw", "sozluk_id": "soz_0005", "tur": "vurus", "agirlik": "50", "guc": "120" },
+      { "id": "bhm_0002", "boss_id": "boss_0001", "sira": "2", "kod": "molten_wave", "sozluk_id": "soz_0006", "tur": "dalga", "agirlik": "30", "guc": "60" }
+    ],
+    "kormoslar": [
+      { "id": "krm_0001", "sozluk_id": "soz_0008", "kat_id": "kat_0001", "hasar": "6", "dayaniklilik": "10", "hiz": "5", "can": "60" },
+      { "id": "krm_0002", "sozluk_id": "soz_0009", "kat_id": "kat_0001", "hasar": "7", "dayaniklilik": "14", "hiz": "4", "can": "90" }
+    ],
+    "dalgalar": [
+      { "id": "dlg_0002", "dusman_havuzu": "dhv_0001", "sira": "2", "kormoslar": "krm_0002|krm_0001" },
+      { "id": "dlg_0001", "dusman_havuzu": "dhv_0001", "sira": "1", "kormoslar": "krm_0001|krm_0001" },
+      { "id": "dlg_0003", "dusman_havuzu": "dhv_0001", "sira": "3", "kormoslar": "krm_0002" },
+      { "id": "dlg_0004", "dusman_havuzu": "dhv_0001", "sira": "4", "kormoslar": "krm_0002|krm_0002" }
+    ],
+    "yuzlesmeler": [
+      { "id": "yzl_0001", "ata": "soz_0001", "bolum": "sahne", "durum": "", "sira": "1", "konusan": "soz_0001", "metin": "Scene 1." },
+      { "id": "yzl_0002", "ata": "soz_0001", "bolum": "sahne", "durum": "", "sira": "2", "konusan": "soz_0001", "metin": "Scene 2." },
+      { "id": "yzl_0003", "ata": "soz_0001", "bolum": "sahne", "durum": "", "sira": "3", "konusan": "soz_0001", "metin": "Scene 3." },
+      { "id": "yzl_0004", "ata": "soz_0001", "bolum": "sahne", "durum": "", "sira": "4", "konusan": "", "metin": "Scene 4." },
+      { "id": "yzl_0005", "ata": "soz_0001", "bolum": "sahne", "durum": "", "sira": "5", "konusan": "soz_0001", "metin": "Scene 5." },
+      { "id": "yzl_0006", "ata": "soz_0001", "bolum": "sahne", "durum": "", "sira": "6", "konusan": "soz_0001", "metin": "Scene 6." },
+      { "id": "yzl_0007", "ata": "soz_0001", "bolum": "ozet", "durum": "", "sira": "1", "konusan": "soz_0001", "metin": "Summary 1." },
+      { "id": "yzl_0008", "ata": "soz_0001", "bolum": "karsilama", "durum": "ikinci_inis", "sira": "1", "konusan": "soz_0001", "metin": "Second." },
+      { "id": "yzl_0009", "ata": "soz_0001", "bolum": "karsilama", "durum": "sonraki_inis", "sira": "1", "konusan": "", "metin": "Silent." },
+      { "id": "yzl_0010", "ata": "soz_0001", "bolum": "karsilama", "durum": "benzer", "sira": "1", "konusan": "soz_0001", "metin": "Like me." },
+      { "id": "yzl_0011", "ata": "soz_0001", "bolum": "karsilama", "durum": "benzer", "sira": "2", "konusan": "", "metin": "Like me 2." }
     ]
   }
 }

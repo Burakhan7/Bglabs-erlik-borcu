@@ -72,7 +72,8 @@ public static class GameSummary
             Intro(state, pack, now),
             Ledger(state),
             new IncenseView(state.IncenseHeld, RoadIncense.Minutes),
-            incense == null ? null : new IncenseUsedView(incense.QueueIndex, incense.Minutes, Snake(incense.Status)));
+            incense == null ? null : new IncenseUsedView(incense.QueueIndex, incense.Minutes, Snake(incense.Status)),
+            state.Confrontations.Select(c => Confrontation(state, c)).ToArray());
     }
 
     /// <summary>Kuyruk: bugün kalan bütçe, son işlenen dakika, sefer ve bir tütsünün şimdi tamamlayacağı (Core'un önizlemesi).</summary>
@@ -83,7 +84,7 @@ public static class GameSummary
         return new QueueView(q.QueueIndex,
             ExpeditionQueue.DailyBudgetMinutes - (q.GameDay == day.Number ? q.UsedMinutes : 0),
             processed.GetValueOrDefault(q.QueueIndex),
-            Expedition(state.ExpeditionIn(q.QueueIndex)),
+            Expedition(pack, state.ExpeditionIn(q.QueueIndex)),
             incense.Minutes,
             incense.Closed == IncenseClosedReason.None ? null : Snake(incense.Closed));
     }
@@ -167,7 +168,8 @@ public static class GameSummary
         }).ToArray();
         return new BossSessionView(session.Id, session.LayerId, session.BossId, battle.Boss.Definition.Name,
             state.SeedOf(session).Value.ToString("x16", System.Globalization.CultureInfo.InvariantCulture), session.DifficultyRaw, battle.Boss.MaxHp,
-            session.OpenedAt, session.ExpiresAt, team, Snake(battle.IncenseClosedReason));
+            session.OpenedAt, session.ExpiresAt, team, Snake(battle.IncenseClosedReason),
+            state.ConfrontationOf(session) is { } confrontation ? Confrontation(state, confrontation) : null);
     }
 
     private static BossResultView BossResult(BossResult r, Func<InventoryItem, ItemView> Item) =>
@@ -175,10 +177,23 @@ public static class GameSummary
             r.Status is BossSessionStatus.Won or BossSessionStatus.Lost ? r.Hash : null, r.Embers, InventoryOrder(r.Items).Select(Item).ToArray(),
             r.Returned.Select(h => new HeroReturnView(h.HeroId, Snake(h.Status))).ToArray(), r.FloorCleared);
 
-    private static ExpeditionView? Expedition(OrdinaryExpedition? e) => e == null
-        ? null
-        : new ExpeditionView(e.LayerId, e.Team.Select(m => m.HeroId).ToArray(), e.EffectiveMinutes, e.MinutesElapsed, e.IsFinished,
-            e.IsDefeated, e.Depth, e.Kills, e.Embers, e.Loot.Select(Loot).ToArray());
+    private static ExpeditionView? Expedition(ContentPack pack, OrdinaryExpedition? e)
+    {
+        if (e == null)
+        {
+            return null;
+        }
+
+        var wave = Waves(pack, e.LayerId, e.Depth);
+        return new ExpeditionView(e.LayerId, e.Team.Select(m => m.HeroId).ToArray(), e.EffectiveMinutes, e.MinutesElapsed, e.IsFinished,
+            e.IsDefeated, e.Depth, e.Kills, e.Embers, e.Loot.Select(Loot).ToArray(), wave.Current?.Id.Value, wave.Left);
+    }
+
+    /// <summary>Seferin dalgası (F3-08; Core: <see cref="ExpeditionWaves"/>): takımın savaştığı dalga ve boss kapısına kalan dalga.</summary>
+    private static WaveProgress Waves(ContentPack pack, string layerId, int depth) => ExpeditionWaves.At(pack.GetLayer(new LayerId(layerId)), depth);
+
+    private static ConfrontationView Confrontation(GameState state, Confrontation c) =>
+        new(c.SessionId, c.BossId, state.GenerationNumber(c.GenerationId), c.DescentNumber, Snake(c.Kind), c.Lines, c.Summary, c.OpenedAt);
 
     private static DeepView? Deep(GameState state, ContentPack pack, DateTimeOffset now)
     {
@@ -189,9 +204,11 @@ public static class GameSummary
         }
 
         var (slot, progress) = state.DeepAt(pack, now);
+        var wave = Waves(pack, deep.LayerId, progress!.Depth.BasisPoints);
         return new DeepView(deep.LayerId, deep.Team.Select(m => m.HeroId).ToArray(), Snake(deep.Telling), DeepRules.DurationMinutes,
-            progress!.MinutesElapsed, slot.IsFinished(Math.Max(now.ToUnixTimeSeconds(), slot.StartMinute * 60)),
+            progress.MinutesElapsed, slot.IsFinished(Math.Max(now.ToUnixTimeSeconds(), slot.StartMinute * 60)),
             DateTimeOffset.FromUnixTimeSeconds((deep.StartMinute + DeepRules.DurationMinutes) * 60), progress.Depth.BasisPoints, progress.Kills,
-            progress.Embers, progress.Loot.Select(i => Loot(ItemSnapshot.From(i))).ToArray(), Snake(RoadIncense.ClosedReasonFor(ExpeditionKind.Deep)));
+            progress.Embers, progress.Loot.Select(i => Loot(ItemSnapshot.From(i))).ToArray(), Snake(RoadIncense.ClosedReasonFor(ExpeditionKind.Deep)),
+            wave.Current?.Id.Value, wave.Left);
     }
 }

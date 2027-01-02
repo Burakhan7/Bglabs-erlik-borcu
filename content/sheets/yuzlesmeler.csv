@@ -1,0 +1,19 @@
+id,ata,bolum,durum,sira,konusan,metin
+yzl_0001,soz_0012,sahne,,1,soz_0012,Sen de mi borcu ödemeye geldin? Ben de öyle başladım.
+yzl_0002,soz_0012,sahne,,2,,[PH] Goldblack · yüzleşme 2: gölün ortasında eriyik tahtı
+yzl_0003,soz_0012,sahne,,3,soz_0012,[PH] Goldblack · yüzleşme 3: ilk eritmesini anlatır
+yzl_0004,soz_0012,sahne,,4,soz_0001,[PH] Goldblack · yüzleşme 4: Erlik’in cevabı
+yzl_0005,soz_0012,sahne,,5,soz_0012,[PH] Goldblack · yüzleşme 5: kolu zenginleştirdiği yıllar
+yzl_0006,soz_0012,sahne,,6,soz_0012,[PH] Goldblack · yüzleşme 6: her eritme bir harcamaydı
+yzl_0007,soz_0012,sahne,,7,soz_0001,[PH] Goldblack · yüzleşme 7: Erlik’in sorusu
+yzl_0008,soz_0012,sahne,,8,soz_0012,[PH] Goldblack · yüzleşme 8: tahtın neyden yapıldığı
+yzl_0009,soz_0012,sahne,,9,soz_0012,[PH] Goldblack · yüzleşme 9: dersi: eritmek bir harcamadır
+yzl_0010,soz_0012,sahne,,10,,[PH] Goldblack · yüzleşme 10: savaş başlar
+yzl_0011,soz_0012,ozet,,1,soz_0012,Sen de mi borcu ödemeye geldin? Ben de öyle başladım.
+yzl_0012,soz_0012,ozet,,2,,[PH] Goldblack · özet 2: eritmek bir harcamadır; savaş başlar
+yzl_0013,soz_0012,karsilama,ikinci_inis,1,soz_0012,Yine mi sen?
+yzl_0014,soz_0012,karsilama,ikinci_inis,2,,[PH] Goldblack · ikinci iniş 2
+yzl_0015,soz_0012,karsilama,benzer,1,soz_0012,Sen de benim gibisin.
+yzl_0016,soz_0012,karsilama,benzer,2,,[PH] Goldblack · benzer 2
+yzl_0017,soz_0012,karsilama,sonraki_inis,1,,Goldblack susar.
+yzl_0018,soz_0012,karsilama,sonraki_inis,2,,[PH] Goldblack · üçüncü iniş 2: tahtında kıpırdamaz

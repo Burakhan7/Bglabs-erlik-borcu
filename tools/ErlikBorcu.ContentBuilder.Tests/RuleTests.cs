@@ -200,6 +200,36 @@ public class RuleTests
     }
 
     [Fact]
+    public void Floor_BossStatsAndMovesTogether_KormosInTheirLayer_ConfrontationSectionsCounted()
+    {
+        void Fails(Action<TestContent> change, string file, string message)
+        {
+            using var content = new TestContent();
+            change(content);
+            var error = Single(content.Validate(), Rules.Floor);
+            Assert.Equal(file, error.File);
+            Assert.Contains(message, error.Message);
+        }
+
+        Fails(c => c.Replace("bosslar.csv", ",16,15,7,450", ",16,15,7,"), "bosslar.csv", "birlikte dolu ya da birlikte boş");
+        Fails(c => c.Replace("bosslar.csv", ",16,15,7,450", ",16,15,7,0"), "bosslar.csv", "1 ya da büyük");
+        Fails(c => c.Replace("boss_hamleleri.csv", ",vurus,", ",kacis,"), "boss_hamleleri.csv", "vurus, dalga, guclenme");
+        Fails(c => c.Replace("boss_hamleleri.csv", "boss_0001,1,", "boss_0001,2,"), "boss_hamleleri.csv", "1 beklenirken 2");
+        Fails(c => c.Replace("boss_hamleleri.csv", "bhm_0001,boss_0001,1,golden_claw,soz_0011,vurus,50,120\n", ""), "bosslar.csv", "en az bir hamlesi");
+        Fails(c => c.Replace("kormoslar.csv", "krm_0001,soz_0010", "krm_0001,soz_0011"), "kormoslar.csv", "bir düşman (tur dusman) değil");
+        Fails(c => c.Replace("dalgalar.csv", "krm_0001|krm_0001", "krm_0001|krm_0009"), "dalgalar.csv", "kormoslar.csv'de yok");
+        Fails(c => c.Replace("dalgalar.csv", "dhv_0001,1", "dhv_0009,1"), "dalgalar.csv", "hiçbir katın düşman havuzu değil");
+        Fails(c => c.Replace("yuzlesmeler.csv", "yzl_0006,soz_0003,sahne,,6,,Savaş başlar.\n", ""), "yuzlesmeler.csv", "PC sahnesi 6-10 satır");
+        Fails(c => c.Replace("yuzlesmeler.csv", "ozet,,1", "ozet,,2"), "yuzlesmeler.csv", "1 beklenirken 2");
+        Fails(c => c.Append("yuzlesmeler.csv", "yzl_0011,soz_0003,karsilama,karanlik,1,,Goldblack bakar."), "yuzlesmeler.csv", "karşılamada ikinci_inis");
+        Fails(c => c.Replace("yuzlesmeler.csv", "karsilama,benzer,1,", "karsilama,ikinci_inis,2,"), "yuzlesmeler.csv", "benzer karşılaması yok");
+        Fails(c => c.Replace("yuzlesmeler.csv", "sahne,,2,", "sahne,benzer,2,"), "yuzlesmeler.csv", "yalnızca karşılamada");
+
+        using var valid = new TestContent();
+        Assert.Empty(valid.Validate());
+    }
+
+    [Fact]
     public void Reference_MissingTarget_Fails()
     {
         using var content = new TestContent();
