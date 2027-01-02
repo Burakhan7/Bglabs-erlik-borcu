@@ -93,7 +93,7 @@ namespace ErlikBorcu.Client.Tests
 
             hub.TabButton(YardTab.Anvil).onClick.Invoke();
             yield return null;
-            Assert.IsTrue(Texts(hub).Any(t => t.Contains("F3-06")));
+            Assert.IsTrue(Texts(hub).Contains(AnvilScreens.PickHint));
             hub.TabButton(YardTab.Ledger).onClick.Invoke();
             yield return null;
             Assert.IsTrue(Texts(hub).Any(t => t.Contains("F3-07")));

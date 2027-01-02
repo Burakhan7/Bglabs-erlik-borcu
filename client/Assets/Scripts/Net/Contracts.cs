@@ -464,6 +464,12 @@ namespace ErlikBorcu.Client.Net.Contracts
 
         /// <summary>Eşyanın izi (F3-05); izsiz eşyada null.</summary>
         public ItemTraceView Trace { get; set; }
+
+        /// <summary>Eritmenin vereceği kor (F3-06, sunucu Core'dan; ekran hesaplamaz).</summary>
+        public long MeltEmbers { get; set; }
+
+        /// <summary>Bir sonraki reroll'un kor bedeli; dövülecek affix yoksa null.</summary>
+        public long? RerollCost { get; set; }
     }
 
     /// <summary>
@@ -617,6 +623,12 @@ namespace ErlikBorcu.Client.Net.Contracts
         public long EmbersSpent { get; set; }
 
         public ItemView Result { get; set; }
+
+        /// <summary>Reroll'da Crow'un tepkisinin bandı: mocking, waning, uneasy (F3-06). Sayaç istemciye gelmez.</summary>
+        public string CrowTone { get; set; }
+
+        /// <summary>Eritme Ledger'a sayfa yazdıysa sayfanın numarası; yoksa null.</summary>
+        public int? PageWritten { get; set; }
     }
 
     /// <summary>Derinlik onbinde bir (10000 = %100).</summary>

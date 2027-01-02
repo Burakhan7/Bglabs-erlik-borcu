@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ErlikBorcu.Client.Net;
 using ErlikBorcu.Client.Online;
+using ErlikBorcu.Client.Net.Contracts;
 using ErlikBorcu.Client.Screens;
 using ErlikBorcu.Core.Content;
 using Newtonsoft.Json;
@@ -28,6 +30,9 @@ namespace ErlikBorcu.Client.Yard
     ///
     /// Sefer ekranları (F3-05): Sefer sekmesinde başlatma formu, kuyruklarda Yol Tütsüsü, üst şeritte seferin ilerlemesi. Dönüş
     /// raporu görülmemişse panel onu gösterir (iki düzende de); Crow'un "sen yokken" satırı raporun başındadır, balon susar.
+    ///
+    /// Örs (F3-06): Örs sekmesi ve avludaki Black Anvil aynı paneli açar. Reroll'un sonucu sunucudan gelir, Crow'un tepkisi
+    /// sunucunun verdiği tonun bandıyla seçilir; eritmede örs bir an parlar. Ölüm kararındaki Erit de aynı onay ve parlamadan geçer.
     /// </summary>
     /// <summary>Hub'ın istemci katmanına gönderdiği bir eylem (testlerin sahte sunucusu için, <see cref="YardHub.Intercept"/>).</summary>
     public sealed class YardAction
@@ -41,6 +46,12 @@ namespace ErlikBorcu.Client.Yard
         public Guid Hero { get; set; }
 
         public bool Bury { get; set; }
+
+        /// <summary>Örs eylemlerinin eşyası (F3-06).</summary>
+        public Guid Item { get; set; }
+
+        /// <summary>Sahte sunucunun örs yanıtı (eritme ya da reroll kabul edilince doldurulur), gerçek yanıttaki <c>anvil</c> gibi.</summary>
+        public AnvilView Anvil { get; set; }
     }
 
     public enum YardActionKind
@@ -50,6 +61,9 @@ namespace ErlikBorcu.Client.Yard
         CollectOrdinary = 2,
         CollectDeep = 3,
         DeathDecision = 4,
+        Melt = 5,
+        Reroll = 6,
+        Unequip = 7,
     }
 
     [DisallowMultipleComponent]
@@ -76,6 +90,9 @@ namespace ErlikBorcu.Client.Yard
         private const int CrowFontSize = 12;
 
         private const int CrowLowFontSize = 10;
+
+        /// <summary>Örsün bir an parlaması (saniye).</summary>
+        public const float GlowSeconds = 1.2f;
 
         [Tooltip("Yedi yerin (YardPlaceArt) bulunduğu kutu.")]
         [SerializeField] private RectTransform yard;
@@ -118,6 +135,9 @@ namespace ErlikBorcu.Client.Yard
         private float _nextTick;
         private string _drawn;
         private bool _built;
+        private Guid? _glowId;
+        private float _glowStart = float.NegativeInfinity;
+        private Color? _anvilColor;
 
         /// <summary>Gezinme durumu: seçili sekme, açık yer, seçili kahraman, kapıda değiştirme. Düzen değişince korunur.</summary>
         public YardNavigation Navigation { get; } = new YardNavigation();
@@ -168,6 +188,12 @@ namespace ErlikBorcu.Client.Yard
         }
 
         public string StripText => _stripText != null ? _stripText.text : null;
+
+        /// <summary>Örs şu an parlıyor mu (eritmeden sonra <see cref="GlowSeconds"/> boyunca).</summary>
+        public bool IsAnvilGlowing => _glowId != null && Time.unscaledTime - _glowStart < GlowSeconds;
+
+        /// <summary>Son eritmenin parlaması başladı mı (kimliği); hiç eritme yoksa null.</summary>
+        public Guid? LastGlow => _glowId;
 
         /// <summary>Paneli kaydırır (ekran görüntüsü): 1 en üst, 0 en alt. Bir sonraki çizime kadar kalır.</summary>
         public void ScrollPanelTo(float verticalNormalized)
@@ -290,6 +316,54 @@ namespace ErlikBorcu.Client.Yard
 
             Redraw();
             _intro?.Tick(Time.unscaledDeltaTime);
+            AnimateGlow();
+        }
+
+        /// <summary>Eritmeden sonra örs bir an parlar: paneldeki kızıl kutu ve avludaki Black Anvil sönerek normale döner.</summary>
+        private void AnimateGlow()
+        {
+            if (_glowId == null)
+            {
+                return;
+            }
+
+            var t = Mathf.Clamp01((Time.unscaledTime - _glowStart) / GlowSeconds);
+            var glow = _panelView?.Glow;
+            if (glow != null)
+            {
+                var color = YardPanel.AnvilGlow;
+                color.a = Mathf.Lerp(1f, 0.55f, t);
+                glow.color = Color.Lerp(Palette.Gold, color, t);
+            }
+
+            var anvil = _places.TryGetValue(YardPlace.Anvil, out var art) ? art.Button.targetGraphic : null;
+            if (anvil != null && _anvilColor is Color original)
+            {
+                anvil.color = Color.Lerp(YardPanel.AnvilGlow, original, t);
+                if (t >= 1f)
+                {
+                    _anvilColor = null;
+                }
+            }
+        }
+
+        /// <summary>Yeni bir eritme çizildiyse parlamayı başlatır (her eritmede bir kez).</summary>
+        private void StartGlow(Guid? id)
+        {
+            if (id == null || id == _glowId)
+            {
+                return;
+            }
+
+            _glowId = id;
+            _glowStart = Time.unscaledTime;
+            var anvil = _places.TryGetValue(YardPlace.Anvil, out var art) ? art.Button.targetGraphic : null;
+            if (anvil != null && _anvilColor == null)
+            {
+                _anvilColor = anvil.color;
+            }
+
+            AnimateGlow();
         }
 
         private void MarkDirty() => _dirty = true;
@@ -430,8 +504,11 @@ namespace ErlikBorcu.Client.Yard
         }
 
         /// <summary>Test dikişi: eylem sahte sunucuya gider; kabul edilen başlatma formu boşaltır.</summary>
-        private bool Intercepted(YardAction action)
+        private bool Intercepted(YardAction action) => Intercepted(action, out _);
+
+        private bool Intercepted(YardAction action, out bool accepted)
         {
+            accepted = false;
             if (Intercept == null)
             {
                 return false;
@@ -442,7 +519,8 @@ namespace ErlikBorcu.Client.Yard
                 return true;
             }
 
-            if (Intercept(action) && action.Kind == YardActionKind.Start)
+            accepted = Intercept(action);
+            if (accepted && action.Kind == YardActionKind.Start)
             {
                 Navigation.ResetDraft();
             }
@@ -453,6 +531,11 @@ namespace ErlikBorcu.Client.Yard
 
         void IYardActions.CloseReport(ReportModel report)
         {
+            if (Navigation.Anvil.Melt?.Hero == true)
+            {
+                Navigation.ClearAnvilResult();
+            }
+
             if (report.Fresh)
             {
                 _source?.Invoke()?.Reports?.MarkSeen(report.Id);
@@ -480,10 +563,127 @@ namespace ErlikBorcu.Client.Yard
 
         void IYardActions.DecideDeath(Guid hero, bool bury)
         {
-            if (!Intercepted(new YardAction { Kind = YardActionKind.DeathDecision, Hero = hero, Bury = bury }))
+            var state = _source?.Invoke()?.State;
+            var name = state != null ? YardModels.Names(state, new[] { hero }) : "?";
+            if (Intercepted(new YardAction { Kind = YardActionKind.DeathDecision, Hero = hero, Bury = bury }, out var accepted))
             {
-                Act((c, ct) => c.DecideDeathAsync(hero, bury, ct));
+                if (accepted)
+                {
+                    OnDecided(hero, bury, name);
+                }
+
+                return;
             }
+
+            Act(async (c, ct) =>
+            {
+                var response = await c.DecideDeathAsync(hero, bury, ct);
+                if (response.Ok)
+                {
+                    OnDecided(hero, bury, name);
+                }
+            });
+        }
+
+        /// <summary>Karar kabul edildi: erit onayı kapanır; eritildiyse örs parlar (eşya eritmeyle aynı sonuç, kor yok).</summary>
+        private void OnDecided(Guid hero, bool bury, string name)
+        {
+            if (!bury)
+            {
+                Navigation.ShowMelt(new MeltShown { Name = name, Hero = true });
+            }
+            else if (Navigation.Anvil.Hero == hero)
+            {
+                Navigation.CancelAnvil();
+            }
+        }
+
+        // ---- Örs (F3-06) ----
+
+        void IYardActions.Melt(Guid item)
+        {
+            var before = ItemOf(item);
+            var action = new YardAction { Kind = YardActionKind.Melt, Item = item };
+            if (Intercepted(action, out var accepted))
+            {
+                if (accepted)
+                {
+                    OnMelted(before, action.Anvil);
+                }
+
+                return;
+            }
+
+            Act(async (c, ct) =>
+            {
+                var response = await c.MeltAsync(item, ct);
+                if (response.Ok)
+                {
+                    OnMelted(before, response.Value?.Anvil);
+                }
+            });
+        }
+
+        void IYardActions.Reroll(Guid item)
+        {
+            var before = ItemOf(item);
+            var action = new YardAction { Kind = YardActionKind.Reroll, Item = item };
+            if (Intercepted(action, out var accepted))
+            {
+                if (accepted)
+                {
+                    OnRerolled(item, before, action.Anvil);
+                }
+
+                return;
+            }
+
+            // Her dokunuş yeni bir istektir (istemci katmanı yeni request_id verir); sonuç sunucu seed'inden.
+            Act(async (c, ct) =>
+            {
+                var response = await c.RerollAsync(item, ct);
+                if (response.Ok)
+                {
+                    OnRerolled(item, before, response.Value?.Anvil);
+                }
+            });
+        }
+
+        void IYardActions.Unequip(Guid item)
+        {
+            if (!Intercepted(new YardAction { Kind = YardActionKind.Unequip, Item = item }))
+            {
+                Act((c, ct) => c.UnequipAsync(item, ct));
+            }
+        }
+
+        private ItemView ItemOf(Guid item) => _source?.Invoke()?.State?.Inventory?.FirstOrDefault(i => i.Id == item);
+
+        private void OnMelted(ItemView before, AnvilView anvil)
+        {
+            var input = _source?.Invoke();
+            var content = input?.Content ?? YardContent.Empty;
+            Navigation.ShowMelt(new MeltShown
+            {
+                Name = before != null ? ExpeditionScreens.Card(content, before).Name : "Eşya",
+                Embers = anvil?.EmbersGained ?? 0,
+                Page = anvil?.PageWritten,
+                Crow = _voice != null && input != null ? _voice.SpeakMelt(input) : null,
+            });
+        }
+
+        /// <summary>Reroll'un sonucu: Crow'un satırı sunucunun verdiği tonla (sayaç değil); eski ve yeni hal yan yana.</summary>
+        private void OnRerolled(Guid item, ItemView before, AnvilView anvil)
+        {
+            var input = _source?.Invoke();
+            Navigation.ShowReroll(new RerollShown
+            {
+                Item = item,
+                Before = before,
+                After = anvil?.Result,
+                Spent = anvil?.EmbersSpent ?? 0,
+                Crow = _voice != null && input != null ? _voice.SpeakReroll(anvil?.CrowTone, input) : null,
+            });
         }
 
         void IYardActions.AcceptDoor(Guid doorHero) => Act((c, ct) => c.AcceptDoorAsync(doorHero, ct));
@@ -839,6 +1039,7 @@ namespace ErlikBorcu.Client.Yard
             ParkFaces();
             Ui.Clear(_panelBody);
             _panelView.Draw(model, open);
+            StartGlow(_panelView.GlowId);
             _scroll.verticalNormalizedPosition = 1;
             _intro.Draw(model.Intro, (RectTransform)_places[YardPlace.Anvil].transform);
         }

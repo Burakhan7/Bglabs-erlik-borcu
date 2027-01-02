@@ -134,7 +134,7 @@ namespace ErlikBorcu.Client.Screens
                 CrowLow = input.Crow != null && input.Crow.Low,
                 Well = Well(state, input, gate, navigation, StoryMomentLock.IsHeld(state)),
                 Lodge = Lodge(state, input.Content, navigation),
-                Anvil = new PlaceholderModel { Title = "Black Anvil", Text = "Eritme, reroll ve kor burada olacak (F3-06)." },
+                Anvil = AnvilScreens.Build(state, input, gate, navigation.Anvil),
                 Ledger = new PlaceholderModel { Title = "Ledger of Debt", Text = "Ata anıları, son sözler ve Paid/Owed burada olacak (F3-07)." },
                 Mirror = Mirror(state?.MirrorFace),
                 Graveyard = Graveyard(state),
@@ -142,8 +142,9 @@ namespace ErlikBorcu.Client.Screens
             };
             model.Report = model.Intro == null ? ExpeditionScreens.Report(input, navigation, gate) : null;
             model.Reports = ExpeditionScreens.Links(input);
-            if (model.Intro != null || model.Report != null)
+            if (model.Intro != null || model.Report != null || navigation.Anvil.Reroll?.Crow != null || navigation.Anvil.Melt?.Crow != null)
             {
+                // Örsün sonucu Crow'un satırını kendi içinde gösterir (F3-06); aynı anda iki Crow satırı olmaz.
                 // Giriş katmanı açıkken Crow yalnızca sahneden konuşur; dönüş raporunda raporun başından. Avlunun balonu
                 // katman ya da rapor kapanınca görünür.
                 model.Crow = null;
@@ -295,13 +296,8 @@ namespace ErlikBorcu.Client.Screens
                 deepModel.Collect = ButtonModel.Gated("Topla", gate, deep.Finished, "Derin sefer bitmedi.");
             }
 
-            var deaths = (state.Locks?.PendingDeaths ?? new List<Guid>()).Select(id => new DeathModel
-            {
-                Hero = id,
-                Name = HeroName(state, id),
-                Bury = ButtonModel.Gated("Göm", gate),
-                Melt = ButtonModel.Gated("Erit", gate),
-            }).ToList();
+            var deaths = (state.Locks?.PendingDeaths ?? new List<Guid>()).Select(id => AnvilScreens.Death(id, HeroName(state, id), gate, navigation.Anvil))
+                .ToList();
 
             var boss = state.BossSession;
             return new WellModel
@@ -312,6 +308,7 @@ namespace ErlikBorcu.Client.Screens
                 Boss = boss == null ? null : "Boss savaşı açık: " + boss.BossName + " · " + LayerTitle(input.Content, boss.Layer),
                 BossIncense = boss == null ? null : ExpeditionScreens.IncenseClosedFor(state, boss.IncenseClosed ?? Values.BossBattle, storyMoment),
                 StartForm = ExpeditionScreens.StartForm(state, input, gate, navigation.Draft),
+                Melted = AnvilScreens.HeroMelted(navigation.Anvil),
             };
         }
 
@@ -593,7 +590,7 @@ namespace ErlikBorcu.Client.Screens
 
         private static string HeroName(SyncResponse state, Guid id) => (state.Heroes ?? new List<HeroView>()).FirstOrDefault(h => h.Id == id)?.Name ?? "?";
 
-        internal static string Names(SyncResponse state, IEnumerable<Guid> ids) => string.Join(", ", (ids ?? Enumerable.Empty<Guid>()).Select(id => HeroName(state, id)));
+        public static string Names(SyncResponse state, IEnumerable<Guid> ids) => string.Join(", ", (ids ?? Enumerable.Empty<Guid>()).Select(id => HeroName(state, id)));
 
         /// <summary>Binlik ayraçlı sayı (1.440); kültür verisine bağlı değil.</summary>
         public static string Group(long value)

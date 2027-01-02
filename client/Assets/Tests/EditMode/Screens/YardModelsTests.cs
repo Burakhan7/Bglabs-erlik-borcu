@@ -541,6 +541,15 @@ namespace ErlikBorcu.Client.Tests.Screens
             var opened = new YardNavigation();
             opened.OpenReport(YardDemo.ReportId);
             yield return Build(seen, opened);
+            // F3-06: örs (seçim, onaylar, reroll ve eritme sonucu) ve ölüm kararında kahramanı eritme onayı.
+            foreach (var anvil in AnvilScreensTests.Sessions())
+            {
+                yield return Build(Online(), anvil);
+            }
+
+            var heroMelt = new YardNavigation();
+            heroMelt.AskHeroMelt(YardDemo.Kaan);
+            yield return Build(YardDemo.ReportInput(Content, online: true), heroMelt);
         }
 
         private static IEnumerable<ButtonModel> Buttons(YardModel model)

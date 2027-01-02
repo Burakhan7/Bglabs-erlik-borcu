@@ -177,6 +177,9 @@ namespace ErlikBorcu.Client.Screens
 
         public string DeathNote { get; set; }
 
+        /// <summary>Kahraman rapordan eritildiyse sonucu (örs parlar); yoksa null.</summary>
+        public MeltResultModel Melted { get; set; }
+
         public ButtonModel Close { get; set; }
     }
 
@@ -460,11 +463,12 @@ namespace ErlikBorcu.Client.Screens
 
             var report = navigation.Report is Guid open ? reports.FirstOrDefault(r => r.Id == open) : null;
             report = report ?? reports.FirstOrDefault(r => !r.Seen);
-            return report == null ? null : Report(report, input, gate);
+            return report == null ? null : Report(report, input, gate, navigation.Anvil);
         }
 
-        public static ReportModel Report(ReturnReport report, YardInput input, ActionGate gate)
+        public static ReportModel Report(ReturnReport report, YardInput input, ActionGate gate, AnvilSession anvil = null)
         {
+            anvil = anvil ?? new AnvilSession();
             var content = input.Content ?? YardContent.Empty;
             var collected = report.Collected;
             var returned = collected.Returned ?? new List<HeroReturnView>();
@@ -483,6 +487,7 @@ namespace ErlikBorcu.Client.Screens
                 Close = new ButtonModel(report.Seen ? "Kapat" : "Tamam", true),
             };
             model.LootEmpty = model.Loot.Count == 0 ? "Ganimet yok." : null;
+            model.Melted = AnvilScreens.HeroMelted(anvil);
             if (model.Wounded.Count == 0)
             {
                 model.Wounded = new[] { returned.Count > 0 ? "Yaralı yok." : "Dönen yok." };
@@ -494,7 +499,7 @@ namespace ErlikBorcu.Client.Screens
                 var pending = input.State?.Locks?.PendingDeaths ?? new List<Guid>();
                 if (pending.Contains(fallen))
                 {
-                    model.Death = new DeathModel { Hero = fallen, Name = name, Bury = ButtonModel.Gated("Göm", gate), Melt = ButtonModel.Gated("Erit", gate) };
+                    model.Death = AnvilScreens.Death(fallen, name, gate, anvil);
                     model.DeathNote = name + " için göm ya da erit: karar verilmeden yeni derin sefer başlamaz.";
                 }
                 else
@@ -541,7 +546,7 @@ namespace ErlikBorcu.Client.Screens
             Name = item.Item != null && content.ItemNames.TryGetValue(item.Item, out var named)
                 ? named
                 : YardModels.RarityName(item.Rarity) + " " + YardModels.SlotName(item.Slot).ToLowerInvariant(),
-            Rarity = YardModels.RarityName(item.Rarity) + " · " + YardModels.SlotName(item.Slot).ToLowerInvariant(),
+            Rarity = YardModels.RarityName(item.Rarity) + " · " + YardModels.SlotName(item.Slot).ToLowerInvariant() + (item.Heirloom ? " · Heirloom" : ""),
             Affixes = (item.Affixes ?? new List<AffixView>()).Select(a =>
                 (a.Affix != null && content.AffixNames.TryGetValue(a.Affix, out var affix) ? affix : a.Affix ?? "?") + " +" + Fixed(a.Value)).ToList(),
             Trace = Trace(content, item.Trace),

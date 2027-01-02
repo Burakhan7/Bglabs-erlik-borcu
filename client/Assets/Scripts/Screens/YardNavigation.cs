@@ -157,6 +157,9 @@ namespace ErlikBorcu.Client.Screens
         /// <summary>Sefer sekmesindeki başlatma formunun seçimleri (F3-05).</summary>
         public ExpeditionDraft Draft { get; } = new ExpeditionDraft();
 
+        /// <summary>Örs ekranı (F3-06): seçili eşya, bekleyen onay, son sonuç.</summary>
+        public AnvilSession Anvil { get; } = new AnvilSession();
+
         /// <summary>Defter ya da Kuşam'dan yeniden açılan dönüş raporu; null ise görülmemiş rapor (varsa) gösterilir.</summary>
         public Guid? Report { get; private set; }
 
@@ -261,6 +264,87 @@ namespace ErlikBorcu.Client.Screens
         public void CloseReport()
         {
             Report = null;
+            Changed?.Invoke();
+        }
+
+        // ---- Örs (F3-06) ----
+
+        /// <summary>Örse eşya koyar; önceki onay ve sonuç kapanır.</summary>
+        public void SelectAnvilItem(Guid item)
+        {
+            Anvil.Item = item;
+            Anvil.Step = AnvilStep.None;
+            Anvil.Reroll = null;
+            Anvil.Melt = null;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Erit: Heirloom'da önce uyarı, sonra ayrı bir son onay; diğerlerinde tek onay.</summary>
+        public void AskMelt(bool heirloom)
+        {
+            Anvil.Step = heirloom ? AnvilStep.HeirloomWarning : AnvilStep.MeltConfirm;
+            Anvil.Reroll = null;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Heirloom uyarısı geçildi: son onay.</summary>
+        public void PassHeirloomWarning()
+        {
+            Anvil.Step = AnvilStep.HeirloomConfirm;
+            Changed?.Invoke();
+        }
+
+        public void AskReroll()
+        {
+            Anvil.Step = AnvilStep.RerollConfirm;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Ölüm kararında "Erit": kahraman için sert onay.</summary>
+        public void AskHeroMelt(Guid hero)
+        {
+            Anvil.Hero = hero;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Onayı kapatır (eşya ya da kahraman).</summary>
+        public void CancelAnvil()
+        {
+            Anvil.Step = AnvilStep.None;
+            Anvil.Hero = null;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Reroll'un sonucu geldi: eski/yeni yan yana; eşya seçili kalır (art arda reroll).</summary>
+        public void ShowReroll(RerollShown shown)
+        {
+            Anvil.Item = shown.Item;
+            Anvil.Step = AnvilStep.None;
+            Anvil.Reroll = shown;
+            Anvil.Melt = null;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Eritme onaylandı ve kabul edildi: örs parlar; eşya artık yok.</summary>
+        public void ShowMelt(MeltShown shown)
+        {
+            if (!shown.Hero)
+            {
+                Anvil.Item = null;
+            }
+
+            Anvil.Step = AnvilStep.None;
+            Anvil.Hero = null;
+            Anvil.Reroll = null;
+            Anvil.Melt = shown;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Sonucu kapatır ("Tamam").</summary>
+        public void ClearAnvilResult()
+        {
+            Anvil.Reroll = null;
+            Anvil.Melt = null;
             Changed?.Invoke();
         }
     }

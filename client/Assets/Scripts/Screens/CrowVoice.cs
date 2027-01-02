@@ -34,6 +34,8 @@ namespace ErlikBorcu.Client.Screens
     ///   <item><c>on_hub_enter</c>: avlu açılıp ilk durum geldiğinde (önbellekteki durum dahil), bir kez.</item>
     ///   <item><c>on_expedition_return</c>: dönüş raporu ilk gösterildiğinde, rapor başına bir kez ("sen yokken", F3-05). Satır
     ///   raporun başında görünür, avlunun balonunda değil (<see cref="SpeakReturn"/>).</item>
+    ///   <item><c>on_item_reroll</c> ve <c>on_item_melt</c>: örs sonucu gelince (F3-06, <see cref="SpeakReroll"/>, <see cref="SpeakMelt"/>);
+    ///   satır örsün sonucunda görünür. Reroll'da olgu sayaç değil, sunucunun verdiği tonun bandıdır (<see cref="RerollTones"/>).</item>
     /// </list>
     /// Hitap ya da bark_seed okunamazsa tetiklenme olmaz ve balon görünmez. Aday yoksa da balon görünmez (motor uydurmaz).
     /// </summary>
@@ -41,6 +43,8 @@ namespace ErlikBorcu.Client.Screens
     {
         public const string HubEnter = "on_hub_enter";
         public const string ExpeditionReturn = "on_expedition_return";
+        public const string ItemReroll = "on_item_reroll";
+        public const string ItemMelt = "on_item_melt";
 
         private readonly ContentPack _pack;
         private readonly BarkCache _cache;
@@ -108,6 +112,35 @@ namespace ErlikBorcu.Client.Screens
             Current = current;
             return line;
         }
+
+        /// <summary>
+        /// Reroll'un satırı (F3-06): sunucu yalnızca tonun bandını verir (9'a kadar alay, 10-20 alay azalır, 21 ve üstü tedirginlik);
+        /// motora bandın ilk değeri <c>reroll_sayisi</c> olarak gider. Sayaç istemcide yoktur. Balon değişmez.
+        /// </summary>
+        public CrowLine SpeakRerollTone(RerollTone tone, YardInput input)
+        {
+            var state = input?.State;
+            if (state == null)
+            {
+                return null;
+            }
+
+            var facts = new Dictionary<string, long>(Facts(state, input.Content, null), StringComparer.Ordinal)
+            {
+                [BarkConditions.Rerolls] = RerollTones.Fact(tone),
+            };
+            var current = Current;
+            var line = Fire(ItemReroll, input, facts) ? Current : null;
+            Current = current;
+            return line;
+        }
+
+        /// <summary>Yanıttaki <c>crow_tone</c> adıyla (mocking, waning, uneasy); bilinmeyen ya da boş ad: satır yok.</summary>
+        public CrowLine SpeakReroll(string crowTone, YardInput input) =>
+            RerollTones.Parse(crowTone) is RerollTone tone ? SpeakRerollTone(tone, input) : null;
+
+        /// <summary>Eritmenin satırı (F3-06, <c>on_item_melt</c>); balon değişmez.</summary>
+        public CrowLine SpeakMelt(YardInput input) => Speak(ItemMelt, input);
 
         /// <summary>
         /// Hikâye anının satırı (F3-04, <c>on_intro_…</c>): girişin sahnesi sorar, balon değişmez. Geçmiş aynı geçmiştir; motor

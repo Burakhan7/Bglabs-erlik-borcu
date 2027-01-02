@@ -1,4 +1,5 @@
 using ErlikBorcu.Core.Anvil;
+using ErlikBorcu.Core.Barks;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Items;
 using ErlikBorcu.Core.Lineage;
@@ -23,8 +24,34 @@ public sealed record InventoryOutcome(GameActionError Error, Guid? ConflictingHe
     public bool Accepted => Error == GameActionError.None;
 }
 
-/// <summary>Örsün sonucu: eritmede kazanılan kor, reroll'da ödenen bedel ve eşyanın yeni hali.</summary>
-public sealed record AnvilOutcome(AnvilAction Action, Guid ItemId, long EmbersGained, long EmbersSpent, InventoryItem? Result);
+/// <summary>
+/// Örsün sonucu: eritmede kazanılan kor, reroll'da ödenen bedel ve eşyanın yeni hali. <see cref="Tone"/>: reroll'da Crow'un
+/// tepkisinin bandı (F3-06; sayaç değil). <see cref="PageWritten"/>: eritme Ledger'a sayfa yazdıysa sayfanın numarası.
+/// </summary>
+public sealed record AnvilOutcome(AnvilAction Action, Guid ItemId, long EmbersGained, long EmbersSpent, InventoryItem? Result,
+    RerollTone? Tone = null, int? PageWritten = null);
+
+/// <summary>Eşyanın örsteki fiyatı (gösterim, F3-06): eritmenin vereceği kor ve bir sonraki reroll'un bedeli (dövülemiyorsa null).</summary>
+public sealed record AnvilPrice(long MeltEmbers, long? RerollCost);
+
+/// <summary>Örs fiyatları Core'dan (<see cref="BlackAnvil"/>); ekran kural hesaplamasın diye yanıtta verilir.</summary>
+public sealed class AnvilPricing
+{
+    private readonly ContentPack _pack;
+    private readonly BlackAnvil _anvil;
+
+    public AnvilPricing(ContentPack pack)
+    {
+        _pack = pack;
+        _anvil = new BlackAnvil(pack);
+    }
+
+    public AnvilPrice Of(InventoryItem item)
+    {
+        var core = ItemSnapshot.From(item).ToCore(_pack);
+        return new AnvilPrice(_anvil.MeltValue(core), _anvil.CanReroll(core) ? _anvil.RerollCost(core) : null);
+    }
+}
 
 /// <summary>
 /// Envanter eylemleri (F2-05): kuşan, çıkar, erit, reroll. Eşyaya hep opak kimlikle (<see cref="InventoryItem.Id"/>)
@@ -166,6 +193,7 @@ public sealed partial class GameState
             return new InventoryOutcome(GameActionError.ItemEquipped, wearer);
         }
 
+        var pagesBefore = _ledgerPages.Count;
         var melted = new BlackAnvil(pack).Melt(ItemSnapshot.From(item).ToCore(pack));
         ResourceRules.GainEmbers(Generation!, melted.Embers, EmberSource.Melt);
         Items.Remove(item);
@@ -176,8 +204,10 @@ public sealed partial class GameState
             CompleteIntroWithMelt(pack, now);
         }
 
+        // Ledger'a sayfa yazan eritme (şimdilik girişin ilki; diğerleri F3-07): istemci küçük bir işaret gösterir.
+        int? page = _ledgerPages.Count > pagesBefore ? _ledgerPages.Max(p => p.Number) : null;
         return new InventoryOutcome(GameActionError.None, Item: item,
-            Anvil: new AnvilOutcome(AnvilAction.Melt, item.Id, melted.Embers, 0, null));
+            Anvil: new AnvilOutcome(AnvilAction.Melt, item.Id, melted.Embers, 0, null, PageWritten: page));
     }
 
     /// <summary>
@@ -234,8 +264,9 @@ public sealed partial class GameState
             RecordBlackening(BlackeningOccurrence.ExcessiveReroll(e.Item), now);
         }
 
+        // Crow'un tepkisi sayaca göre (F3-03 eşikleri); istemciye sayaç değil yalnızca bandı gider.
         return new InventoryOutcome(GameActionError.None, Item: item,
-            Anvil: new AnvilOutcome(AnvilAction.Reroll, item.Id, 0, result.Cost, item));
+            Anvil: new AnvilOutcome(AnvilAction.Reroll, item.Id, 0, result.Cost, item, RerollTones.Of(item.RerollCount)));
     }
 
     /// <summary>Kahraman bir seferde (toplanana kadar) ya da açık boss oturumunda mı: hangisinde olduğunu döner.</summary>

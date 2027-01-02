@@ -417,6 +417,48 @@ public class BarkEngineTests
         Assert.All(Texts(25), t => Assert.EndsWith("tedirginlik", t));
     }
 
+    // ---- Reroll tonu (F3-06) ----
+
+    [Theory]
+    [InlineData(1, RerollTone.Mocking)]
+    [InlineData(9, RerollTone.Mocking)]
+    [InlineData(10, RerollTone.Waning)]
+    [InlineData(20, RerollTone.Waning)]
+    [InlineData(21, RerollTone.Uneasy)]
+    [InlineData(500, RerollTone.Uneasy)]
+    public void RerollTone_Bands(long rerolls, RerollTone tone)
+    {
+        Assert.Equal(tone, RerollTones.Of(rerolls));
+        Assert.Equal(tone, RerollTones.Parse(RerollTones.Name(tone)));
+    }
+
+    [Fact]
+    public void RerollTone_IsAskedAfterAReroll() => Assert.Throws<ArgumentOutOfRangeException>(() => RerollTones.Of(0));
+
+    /// <summary>
+    /// İstemci sayacı görmez, bandın ilk değerini olgu olarak geçer. Bu, her sayıda gerçek paketin <c>on_item_reroll</c>
+    /// koşullarıyla aynı satırları seçmeli; tablo eşikleri değişirse burası kırılır.
+    /// </summary>
+    [Fact]
+    public void RealPack_RerollToneFact_SelectsTheSameLinesAsTheCount()
+    {
+        foreach (var address in new[] { CrowAddress.Er, CrowAddress.Erlik, CrowAddress.Master })
+        {
+            for (long rerolls = 1; rerolls <= 60; rerolls++)
+            {
+                var exact = Candidates(address, rerolls);
+                var banded = Candidates(address, RerollTones.Fact(RerollTones.Of(rerolls)));
+                Assert.NotEmpty(exact);
+                Assert.Equal(exact, banded);
+            }
+        }
+
+        string[] Candidates(CrowAddress address, long fact) => BarkEngine
+            .Candidates(RealPack.Value.Barks, BarkEngine.Crow, "on_item_reroll", Context(address, facts: Facts(("reroll_sayisi", fact))),
+                BarkHistory.Empty)
+            .Select(b => b.Id.Value).ToArray();
+    }
+
     // ---- Yardımcılar ----
 
     private static Bark Line(int n, string condition, GlossaryEntry? speaker = null, int weight = 10, int cooldownSeconds = 0,
