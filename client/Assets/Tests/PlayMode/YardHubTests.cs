@@ -96,7 +96,7 @@ namespace ErlikBorcu.Client.Tests
             Assert.IsTrue(Texts(hub).Contains(AnvilScreens.PickHint));
             hub.TabButton(YardTab.Ledger).onClick.Invoke();
             yield return null;
-            Assert.IsTrue(Texts(hub).Any(t => t.Contains("F3-07")));
+            Assert.IsTrue(Texts(hub).Contains(LedgerScreens.PaidTitle));
         }
 
         [UnityTest]

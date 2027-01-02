@@ -28,9 +28,14 @@
       { "id": "kat_0003", "sira": "9", "ad": "Ninth Layer", "bolge": "tamu", "dusman_havuzu": "dhv_0003", "boss_id": "boss_0003" }
     ],
     "bosslar": [
-      { "id": "boss_0001", "ad": "First Lord", "kat_id": "kat_0001", "sozluk_id": "soz_0001", "set_id": "set_0001", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0001" },
-      { "id": "boss_0002", "ad": "Fifth Lord", "kat_id": "kat_0002", "sozluk_id": "soz_0002", "set_id": "set_0002", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0002" },
-      { "id": "boss_0003", "ad": "Ninth Lord", "kat_id": "kat_0003", "sozluk_id": "soz_0003", "set_id": "set_0003", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0003" }
+      { "id": "boss_0001", "ad": "First Lord", "kat_id": "kat_0001", "sozluk_id": "soz_0001", "set_id": "set_0001", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0001", "gercek_ad": "Real First", "ad_uydurma": "" },
+      { "id": "boss_0002", "ad": "Fifth Lord", "kat_id": "kat_0002", "sozluk_id": "soz_0002", "set_id": "set_0002", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0002", "gercek_ad": "Made Fifth", "ad_uydurma": "evet" },
+      { "id": "boss_0003", "ad": "Ninth Lord", "kat_id": "kat_0003", "sozluk_id": "soz_0003", "set_id": "set_0003", "mekanik_notu": "Test.", "ganimet_havuzu": "ghv_0003", "gercek_ad": "", "ad_uydurma": "" }
+    ],
+    "anilar": [
+      { "id": "ani_0001", "ata": "soz_0001", "sira": "2", "metin": "First memory two." },
+      { "id": "ani_0002", "ata": "soz_0001", "sira": "1", "metin": "First memory one." },
+      { "id": "ani_0003", "ata": "soz_0002", "sira": "1", "metin": "Fifth memory one." }
     ],
     "kahramanlar": [
       { "id": "hero_0001", "ad": "Maren", "tur": "hikayeli", "sinif": "kam", "meslek": "şifacı", "dilek": "Test.", "koken_metni": "Test." },

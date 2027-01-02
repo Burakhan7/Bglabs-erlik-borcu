@@ -1,6 +1,7 @@
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Expeditions;
 using ErlikBorcu.Core.Expeditions.DailyBudget;
+using ErlikBorcu.Core.Ledger;
 using ErlikBorcu.Core.Lodge;
 using ErlikBorcu.Domain.Game.Rules;
 
@@ -41,15 +42,6 @@ public sealed record IntroOutcome(GameActionError Error, CollectOutcome? Collect
 /// </summary>
 public sealed partial class GameState
 {
-    private readonly List<LedgerPage> _ledgerPages = new();
-    private readonly List<LedgerPaidRow> _ledgerPaid = new();
-
-    /// <summary>Defterin sayfaları (kol boyunca), sırasıyla.</summary>
-    public IReadOnlyList<LedgerPage> LedgerPages => _ledgerPages.OrderBy(p => p.Number).ToList();
-
-    /// <summary>Defterin Paid sütunu (kol boyunca), sırasıyla.</summary>
-    public IReadOnlyList<LedgerPaidRow> LedgerPaid => _ledgerPaid.OrderBy(r => r.Number).ToList();
-
     /// <summary>
     /// Hikâye anı (kanon: bu on dakikada ve girişi izleyen ilk Ancestral Yard dönüşünde hiçbir teklif, rozet, reklam ya da
     /// mağaza bildirimi görünmez). Giriş sürerken ve giriş bittikten sonra ikinci dönüş toplanana kadar true. Girişi
@@ -129,17 +121,16 @@ public sealed partial class GameState
         return new DoorOutcome(GameActionError.None, door, hero);
     }
 
-    /// <summary>first_melt bittiyse: defterin ilk sayfası (Goldblack'in anısı) ve Paid satırı yazılır, giriş biter.</summary>
-    private void CompleteIntroWithMelt(ContentPack pack, DateTimeOffset now)
+    /// <summary>
+    /// first_melt bittiyse: defterin ilk sayfası kendiliğinden yazılır (ilk katın efendisinin, Goldblack'in sıradaki anısı;
+    /// eritilen eşyanın izinden bağımsız) ve Paid satırı eklenir; giriş biter.
+    /// </summary>
+    private LedgerPage? CompleteIntroWithMelt(ContentPack pack, InventoryItem melted, DateTimeOffset now)
     {
-        var generation = Generation!;
-        var ancestor = TutorialExpedition.LayerOf(pack).Boss.Glossary.Id.Value;
-        var (page, row) = LedgerRules.WriteFirstMelt(Account.Id, generation.Id, _ledgerPages.Count, _ledgerPaid.Count, ancestor, now);
-        _ledgerPages.Add(page);
-        _ledgerPaid.Add(row);
-        _added.Add(page);
-        _added.Add(row);
-        IntroRules.Complete(generation, LodgeOf().Returns, now);
+        var lord = TutorialExpedition.LayerOf(pack).Boss.Glossary.Id;
+        var page = WriteLedger(LedgerPaidSource.FirstMelt, LedgerMemories.Next(pack, lord, WrittenMemories), LedgerSubject.Of(melted), now);
+        IntroRules.Complete(Generation!, LodgeOf().Returns, now);
+        return page;
     }
 
     /// <summary>
@@ -187,9 +178,4 @@ public sealed partial class GameState
             new CollectOutcome(GameActionError.None, CollectKind.Tutorial, null, false, result.Embers, items, returned, null));
     }
 
-    private void LoadLedger(GameRecords records)
-    {
-        _ledgerPages.AddRange(records.LedgerPages);
-        _ledgerPaid.AddRange(records.LedgerPaid);
-    }
 }

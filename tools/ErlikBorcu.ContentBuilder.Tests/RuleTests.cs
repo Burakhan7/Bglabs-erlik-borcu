@@ -162,6 +162,44 @@ public class RuleTests
     }
 
     [Fact]
+    public void Memory_AncestorMustBeALord_OrderMustStartAtOneWithoutGaps_NameInventedIsEvet()
+    {
+        using (var content = new TestContent())
+        {
+            content.Append("anilar.csv", "ani_0002,soz_0003,3,Goldblack bir anı daha.");
+            var error = Single(content.Validate(), Rules.Memory);
+            Assert.Equal(("anilar.csv", 3), (error.File, error.Line));
+            Assert.Contains("2 beklenirken 3", error.Message);
+        }
+
+        using (var content = new TestContent())
+        {
+            content.Append("anilar.csv", "ani_0002,soz_0002,1,Erlik bir anı.");
+            Assert.Contains("hiçbir boss'un sözlük kaydı değil", Single(content.Validate(), Rules.Memory).Message);
+        }
+
+        using (var content = new TestContent())
+        {
+            content.Replace("anilar.csv", "soz_0003,1,", "soz_0003,0,");
+            Assert.Contains("1 ya da büyük", Single(content.Validate(), Rules.Memory).Message);
+        }
+
+        using (var content = new TestContent())
+        {
+            content.Replace("bosslar.csv", "[PH] Gerçek ad,", "[PH] Gerçek ad,hayir");
+            var error = Single(content.Validate(), Rules.Memory);
+            Assert.Equal("bosslar.csv", error.File);
+            Assert.Contains("boş ya da evet", error.Message);
+        }
+
+        using (var content = new TestContent())
+        {
+            content.Replace("bosslar.csv", "[PH] Gerçek ad,", "[PH] Gerçek ad,evet");
+            Assert.Empty(content.Validate());
+        }
+    }
+
+    [Fact]
     public void Reference_MissingTarget_Fails()
     {
         using var content = new TestContent();

@@ -2,6 +2,7 @@ using ErlikBorcu.Core.Anvil;
 using ErlikBorcu.Core.Barks;
 using ErlikBorcu.Core.Content;
 using ErlikBorcu.Core.Items;
+using ErlikBorcu.Core.Ledger;
 using ErlikBorcu.Core.Lineage;
 using ErlikBorcu.Domain.Game.Expeditions;
 using ErlikBorcu.Domain.Game.Rules;
@@ -193,21 +194,18 @@ public sealed partial class GameState
             return new InventoryOutcome(GameActionError.ItemEquipped, wearer);
         }
 
-        var pagesBefore = _ledgerPages.Count;
-        var melted = new BlackAnvil(pack).Melt(ItemSnapshot.From(item).ToCore(pack));
+        var core = ItemSnapshot.From(item).ToCore(pack);
+        var melted = new BlackAnvil(pack).Melt(core);
         ResourceRules.GainEmbers(Generation!, melted.Embers, EmberSource.Melt);
         Items.Remove(item);
         _removed.Add(item);
-        if (Generation!.IntroStep == IntroStep.FirstMelt)
-        {
-            // Girişin ilk eritmesi: örs bir an parlar, defterin ilk sayfası kendiliğinden yazılır (F3-04).
-            CompleteIntroWithMelt(pack, now);
-        }
-
-        // Ledger'a sayfa yazan eritme (şimdilik girişin ilki; diğerleri F3-07): istemci küçük bir işaret gösterir.
-        int? page = _ledgerPages.Count > pagesBefore ? _ledgerPages.Max(p => p.Number) : null;
+        // Her eritme Paid'e bir satır yazar. Girişin ilki defterin ilk sayfasını yazar (F3-04); sonrakilerde izli eşya
+        // atanın sıradaki anısını açar, anılar tükenince yalnızca satır (F3-07, Core: LedgerMemories).
+        var page = Generation!.IntroStep == IntroStep.FirstMelt
+            ? CompleteIntroWithMelt(pack, item, now)
+            : WriteLedger(LedgerPaidSource.Melt, LedgerMemories.OnMelt(pack, core, WrittenMemories), LedgerSubject.Of(item), now);
         return new InventoryOutcome(GameActionError.None, Item: item,
-            Anvil: new AnvilOutcome(AnvilAction.Melt, item.Id, melted.Embers, 0, null, PageWritten: page));
+            Anvil: new AnvilOutcome(AnvilAction.Melt, item.Id, melted.Embers, 0, null, PageWritten: page?.Number));
     }
 
     /// <summary>

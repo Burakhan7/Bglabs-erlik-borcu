@@ -33,7 +33,8 @@ public class MigrationModelTests
         using var db = new ErlikDbContext(new DbContextOptionsBuilder<ErlikDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
 
         Assert.Equal(new[] { PostgresDatabase.InitialAuth, MigrationTests.GameDataModel, MigrationTests.SyncState, MigrationTests.Expeditions,
-            MigrationTests.BossSessions, MigrationTests.DoorAndDailyCounters, MigrationTests.IntroAndLedger },
+            MigrationTests.BossSessions, MigrationTests.DoorAndDailyCounters, MigrationTests.IntroAndLedger,
+            MigrationTests.LedgerScreen },
             db.Database.GetMigrations());
     }
 }
@@ -54,6 +55,8 @@ public class MigrationTests : DatabaseTest
 
     public const string IntroAndLedger = "20270101205939_IntroAndLedger";
 
+    public const string LedgerScreen = "20270102115236_LedgerScreen";
+
     private static readonly string[] Tables =
     {
         "__EFMigrationsHistory", "account_resources", "accounts", "action_requests", "boss_sessions", "daily_budgets", "daily_counters", "deep_expeditions", "door_heroes", "floor_progress",
@@ -69,7 +72,7 @@ public class MigrationTests : DatabaseTest
         await Database.MigrateAsync();
 
         Assert.Equal(Tables, await TablesAsync(Database));
-        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions, DoorAndDailyCounters, IntroAndLedger },
+        Assert.Equal(new[] { PostgresDatabase.InitialAuth, GameDataModel, SyncState, Expeditions, BossSessions, DoorAndDailyCounters, IntroAndLedger, LedgerScreen },
             await Database.QueryAsync("SELECT \"MigrationId\" FROM \"__EFMigrationsHistory\" ORDER BY 1"));
     }
 
@@ -154,6 +157,44 @@ public class MigrationTests : DatabaseTest
         var loaded = await db.Generations.SingleAsync();
         Assert.Equal(ErlikBorcu.Domain.Game.IntroStep.Done, loaded.IntroStep);
         Assert.Null(loaded.IntroReturnsAtDone);
+    }
+
+    /// <summary>
+    /// F3-07: F3-04'te yalnızca girişin ilk eritmesi sayfa yazıyordu; sayfa Goldblack'in anısıydı ve metni sunucudaydı. Göç
+    /// metni kaldırır, sayfayı Goldblack'in ilk anısına (ani_0001) bağlar, ilk eritme satırı o sayfayı anar.
+    /// </summary>
+    [Fact]
+    public async Task FromF304Schema_BindsTheIntroPageToGoldblacksFirstMemory()
+    {
+        await Database.MigrateAsync(DoorAndDailyCounters);
+        var account = Guid.NewGuid();
+        var generation = Guid.NewGuid();
+        await Database.ExecuteAsync($"""
+            INSERT INTO accounts (id, created_at, kol_seed) VALUES ('{account}', now(), 12345);
+            INSERT INTO generations (id, account_id, number, heir_name, starting_blackening, started_at, descent_number, expeditions_started,
+                deep_expeditions_started, embers, soul_essence, ysolde_arrived, ysolde_trust, ysolde_answers, ysolde_floor7_decided,
+                ysolde_burials_since_arrival, anvil_heat_layers)
+                VALUES ('{generation}', '{account}', 1, 'Er', 20, now(), 0, 4, 0, 250, 0, false, 0, 0, false, 0, 0);
+            """);
+        await Database.MigrateAsync(IntroAndLedger);
+        await Database.ExecuteAsync($"""
+            INSERT INTO ledger_pages (id, account_id, generation_id, number, ancestor, text, written_at)
+                VALUES ('{Guid.NewGuid()}', '{account}', '{generation}', 1, 'soz_0012', '[PH] Goldblack''in bir anısı.', now());
+            INSERT INTO ledger_paid (id, account_id, generation_id, number, source, written_at)
+                VALUES ('{Guid.NewGuid()}', '{account}', '{generation}', 1, 0, now());
+            """);
+
+        await Database.MigrateAsync();
+
+        Assert.Equal(new[] { "1|0|ani_0001|soz_0012" }, await Database.QueryAsync("SELECT number, kind, memory_id, ancestor FROM ledger_pages"));
+        Assert.Equal(new[] { "1|0|1|∅|∅|∅|∅" }, await Database.QueryAsync(
+            "SELECT number, source, page_number, item_id, slot, rarity, hero_name FROM ledger_paid"));
+        Assert.Empty(await Database.QueryAsync(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'ledger_pages' AND column_name = 'text'"));
+
+        await using var db = Database.Context();
+        var page = await db.LedgerPages.SingleAsync();
+        Assert.Equal((ErlikBorcu.Domain.Game.LedgerPageKind.AncestorMemory, "ani_0001"), (page.Kind, page.MemoryId));
     }
 
     [Fact]

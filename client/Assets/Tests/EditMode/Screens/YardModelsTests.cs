@@ -24,7 +24,8 @@ namespace ErlikBorcu.Client.Tests.Screens
 
         public static readonly YardContent Content = new YardContent(
             new[] { new LayerName("kat_0001", 1, "Golden Pit"), new LayerName("kat_0002", 2, "Whispering Library"), new LayerName("kat_0003", 3, "Salt Pass") },
-            new Dictionary<string, string> { ["item_0002"] = "the Lie-Tongued Sage's Staff" });
+            new Dictionary<string, string> { ["item_0002"] = "the Lie-Tongued Sage's Staff" },
+            memories: new Dictionary<string, string> { ["ani_0001"] = "[PH] Goldblack'in bir anısı." });
 
         private static YardModel Build(YardInput input, YardNavigation navigation = null) => YardModels.Build(input, navigation ?? new YardNavigation());
 
@@ -319,7 +320,7 @@ namespace ErlikBorcu.Client.Tests.Screens
 
             Assert.AreEqual("Kat 1 · Golden Pit", top.Floor);
             Assert.AreEqual("Kor 12.480", top.Embers);
-            Assert.AreEqual("Paid —", top.Ledger);
+            Assert.AreEqual("Paid 5", top.Ledger);
         }
 
         [Test]

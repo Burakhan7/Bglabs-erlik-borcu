@@ -70,8 +70,7 @@ public static class GameSummary
             state.Graveyard.Select(g => new GraveView(g.HeroId, g.Name, Snake(g.Class), g.Generation, g.DeathLayer, g.BuriedAt)).ToArray(),
             state.BarkSeedOf(day).Value.ToString("x16", CultureInfo.InvariantCulture),
             Intro(state, pack, now),
-            new LedgerView(state.LedgerPaid.Select(r => new LedgerPaidView(r.Number, Snake(r.Source), r.WrittenAt)).ToArray(),
-                state.LedgerPages.Select(p => new LedgerPageView(p.Number, p.Ancestor, p.Text, p.WrittenAt)).ToArray()),
+            Ledger(state),
             new IncenseView(state.IncenseHeld, RoadIncense.Minutes),
             incense == null ? null : new IncenseUsedView(incense.QueueIndex, incense.Minutes, Snake(incense.Status)));
     }
@@ -117,6 +116,16 @@ public static class GameSummary
 
     public static string Snake<T>(T value)
         where T : struct, Enum => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
+
+    /// <summary>
+    /// Defter (F3-07): Paid satırları ve sayfalar, kol boyunca sırasıyla; her biri yazıldığı kuşağın numarasıyla. Sayfa
+    /// yalnızca anının kimliğini taşır; metin ve atanın gerçek adı istemcinin içerik paketinde.
+    /// </summary>
+    private static LedgerView Ledger(GameState state) =>
+        new(state.LedgerPaid.Select(r => new LedgerPaidView(r.Number, Snake(r.Source), r.ItemId, r.Slot is { } slot ? Snake(slot) : null,
+                r.Rarity is { } rarity ? Snake(rarity) : null, r.HeroName, r.PageNumber, state.GenerationNumber(r.GenerationId), r.WrittenAt)).ToArray(),
+            state.LedgerPages.Select(p => new LedgerPageView(p.Number, Snake(p.Kind), p.MemoryId, p.Ancestor, state.GenerationNumber(p.GenerationId),
+                p.WrittenAt)).ToArray());
 
     private static ItemView Item(InventoryItem i, AnvilPricing prices)
     {

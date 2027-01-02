@@ -1232,7 +1232,6 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnName("account_id");
 
                     b.Property<string>("Ancestor")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("ancestor");
@@ -1241,15 +1240,18 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("generation_id");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("MemoryId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("memory_id");
+
                     b.Property<int>("Number")
                         .HasColumnType("integer")
                         .HasColumnName("number");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasMaxLength(4096)
-                        .HasColumnType("character varying(4096)")
-                        .HasColumnName("text");
 
                     b.Property<DateTimeOffset>("WrittenAt")
                         .HasColumnType("timestamp with time zone")
@@ -1259,15 +1261,22 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AccountId", "GenerationId");
 
+                    b.HasIndex("AccountId", "MemoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ledger_pages_memory")
+                        .HasFilter("memory_id IS NOT NULL");
+
                     b.HasIndex("AccountId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ux_ledger_pages_account_id_number");
 
                     b.ToTable("ledger_pages", null, t =>
                         {
-                            t.HasCheckConstraint("ck_ledger_pages_number", "number >= 1");
+                            t.HasCheckConstraint("ck_ledger_pages_kind", "kind BETWEEN 0 AND 0");
 
-                            t.HasCheckConstraint("ck_ledger_pages_text", "text <> ''");
+                            t.HasCheckConstraint("ck_ledger_pages_memory", "kind <> 0 OR (memory_id IS NOT NULL AND ancestor IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_ledger_pages_number", "number >= 1");
                         });
                 });
 
@@ -1285,9 +1294,31 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("generation_id");
 
+                    b.Property<string>("HeroName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hero_name");
+
+                    b.Property<string>("ItemId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("item_id");
+
                     b.Property<int>("Number")
                         .HasColumnType("integer")
                         .HasColumnName("number");
+
+                    b.Property<int?>("PageNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("page_number");
+
+                    b.Property<int?>("Rarity")
+                        .HasColumnType("integer")
+                        .HasColumnName("rarity");
+
+                    b.Property<int?>("Slot")
+                        .HasColumnType("integer")
+                        .HasColumnName("slot");
 
                     b.Property<int>("Source")
                         .HasColumnType("integer")
@@ -1312,9 +1343,19 @@ namespace ErlikBorcu.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ledger_paid", null, t =>
                         {
+                            t.HasCheckConstraint("ck_ledger_paid_hero", "(source = 2) = (hero_name IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_ledger_paid_item", "source <> 1 OR (slot IS NOT NULL AND rarity IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_ledger_paid_number", "number >= 1");
 
-                            t.HasCheckConstraint("ck_ledger_paid_source", "source BETWEEN 0 AND 0");
+                            t.HasCheckConstraint("ck_ledger_paid_page", "page_number >= 1");
+
+                            t.HasCheckConstraint("ck_ledger_paid_rarity", "rarity BETWEEN 0 AND 4");
+
+                            t.HasCheckConstraint("ck_ledger_paid_slot", "slot BETWEEN 0 AND 2");
+
+                            t.HasCheckConstraint("ck_ledger_paid_source", "source BETWEEN 0 AND 2");
                         });
                 });
 

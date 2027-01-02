@@ -202,7 +202,7 @@ jobs:
           grep -h 'YARD_SHOT=' "$out/player.log" || tail -n 40 "$out/player.log"
           ls -la "$out"
           echo "Oyuncu çıkış kodu $code"
-          test "$code" = 0 && test "$(find "$out" -name '*.png' | wc -l)" -ge 43
+          test "$code" = 0 && test "$(find "$out" -name '*.png' | wc -l)" -ge 47
       - uses: actions/upload-artifact@v7.0.2
         if: always() && matrix.targetPlatform == 'StandaloneLinux64'
         with:

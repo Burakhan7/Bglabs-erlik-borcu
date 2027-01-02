@@ -254,7 +254,8 @@ public sealed partial class GameState
                 g.DeathLayer, g.BuriedAt))
             .ToList();
 
-    private int GenerationNumber(Guid generationId) =>
+    /// <summary>Kuşağın numarası (kolun kuşakları içinde); bilinmeyen kuşakta 0.</summary>
+    public int GenerationNumber(Guid generationId) =>
         Generation?.Id == generationId ? Generation.Number : _pastGenerations.SingleOrDefault(g => g.Id == generationId)?.Number ?? 0;
 
     public IReadOnlyList<object> Removed => _removed;
@@ -627,6 +628,8 @@ public sealed partial class GameState
         {
             RecordBlackening(BlackeningOccurrence.MeltFallenHero(subject), now);
             HeroRules.Melt(hero, Stats!);
+            // Kahramanı eritmek de eritmedir: Paid'e satır yazar (sayfa yazmaz; son söz sayfası F4-04).
+            WriteLedger(LedgerPaidSource.HeroMelt, null, LedgerSubject.Of(hero), now);
             ysolde = ysolde.Apply(YsoldeTrustEvent.HeroMelted, out _);
         }
 

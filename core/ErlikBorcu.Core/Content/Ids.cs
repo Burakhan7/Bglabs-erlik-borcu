@@ -178,6 +178,30 @@ namespace ErlikBorcu.Core.Content
         public static bool operator !=(BarkId a, BarkId b) => !a.Equals(b);
     }
 
+    /// <summary>Ata anısı kimliği: <c>ani_0001</c> (anilar.csv, F3-07).</summary>
+    public readonly struct MemoryId : IEquatable<MemoryId>, IComparable<MemoryId>
+    {
+        public const string Prefix = "ani_";
+
+        public MemoryId(string value) => Value = IdRules.Check(value, Prefix, nameof(MemoryId));
+
+        public string Value { get; }
+
+        public bool Equals(MemoryId other) => string.Equals(Value, other.Value, StringComparison.Ordinal);
+
+        public override bool Equals(object? obj) => obj is MemoryId other && Equals(other);
+
+        public override int GetHashCode() => Value == null ? 0 : StringComparer.Ordinal.GetHashCode(Value);
+
+        public int CompareTo(MemoryId other) => string.CompareOrdinal(Value, other.Value);
+
+        public override string ToString() => Value ?? string.Empty;
+
+        public static bool operator ==(MemoryId a, MemoryId b) => a.Equals(b);
+
+        public static bool operator !=(MemoryId a, MemoryId b) => !a.Equals(b);
+    }
+
     /// <summary>Sözlük kimliği: <c>soz_0001</c>.</summary>
     public readonly struct GlossaryId : IEquatable<GlossaryId>, IComparable<GlossaryId>
     {

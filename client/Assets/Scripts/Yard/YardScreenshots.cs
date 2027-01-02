@@ -91,6 +91,10 @@ namespace ErlikBorcu.Client.Yard
             yield return AnvilShots(hub, content, YardHub.Layout.Portrait, "portrait");
             yield return AnvilShots(hub, content, YardHub.Layout.Landscape, "landscape");
 
+            // Defter (F3-07): Paid sütunu ve açık sayfa (son sayfa), ardından Paid satırından açılan eski bir sayfa (iki düzende).
+            yield return LedgerShots(hub, content, YardHub.Layout.Portrait, "portrait");
+            yield return LedgerShots(hub, content, YardHub.Layout.Landscape, "landscape");
+
             // Giriş (F3-04): avlunun üstünde beş sahne, örnek adımlarla (IntroDemo). Sayfa, sahnenin ilk sayfasından dokunarak.
             yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-olum", IntroScript.StepDeath, 0);
             yield return IntroShot(hub, content, YardHub.Layout.Portrait, "portrait-giris-1-mektup", IntroScript.StepDeath, 3);
@@ -164,7 +168,8 @@ namespace ErlikBorcu.Client.Yard
             hub.UseSource(() => YardDemo.Input(content, online: true));
             hub.Intercept = action =>
             {
-                action.Anvil = YardDemo.AnvilReply(action.Kind == YardActionKind.Reroll, action.Item);
+                // Eritme defterin son sayfasını yazmış gibi (F3-07): sonuçta "Deftere geç".
+                action.Anvil = YardDemo.AnvilReply(action.Kind == YardActionKind.Reroll, action.Item, pageWritten: 3);
                 return true;
             };
             yield return Shot(hub, layout, prefix + "-ors-secim", () =>
@@ -210,6 +215,20 @@ namespace ErlikBorcu.Client.Yard
             }, after: () => hub.ScrollPanelTo(0));
             navigation.CancelAnvil();
             hub.Intercept = null;
+        }
+
+        /// <summary>Defterin iki görüntüsü: örnek durumun defteri (iki kuşak, üç anı sayfası, beş Paid satırı).</summary>
+        private IEnumerator LedgerShots(YardHub hub, YardContent content, YardHub.Layout layout, string prefix)
+        {
+            var navigation = hub.Navigation;
+            hub.UseSource(() => YardDemo.Input(content, online: true));
+            // Açık sayfa düzenler arasında korunur; ilk görüntü son sayfayla (varsayılan) başlar.
+            yield return Shot(hub, layout, prefix + "-defter", () =>
+            {
+                navigation.Select(YardTab.Ledger);
+                navigation.SelectLedgerPage(3);
+            });
+            yield return Shot(hub, layout, prefix + "-defter-sayfa", () => navigation.OpenLedgerPage(1), after: () => hub.ScrollPanelTo(0));
         }
 
         /// <summary>Girişin bir sayfası: adımın örnek durumu, sahnenin ilk sayfasından <paramref name="page"/> kez dokunulmuş.</summary>

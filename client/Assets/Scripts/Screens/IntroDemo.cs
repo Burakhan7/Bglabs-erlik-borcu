@@ -89,10 +89,13 @@ namespace ErlikBorcu.Client.Screens
 
             if (step == IntroScript.StepDone)
             {
-                state.Ledger.Paid.Add(new LedgerPaidView { Number = 1, Source = "first_melt", WrittenAt = Now });
+                state.Ledger.Paid.Add(new LedgerPaidView
+                {
+                    Number = 1, Source = "first_melt", Slot = "weapon", Rarity = "common", Page = 1, Generation = 1, WrittenAt = Now,
+                });
                 state.Ledger.Pages.Add(new LedgerPageView
                 {
-                    Number = 1, Ancestor = "soz_0001", Text = "[PH] Goldblack'in bir anısı. Gerçek metin F3-11'de.", WrittenAt = Now,
+                    Number = 1, Kind = LedgerScreens.AncestorMemory, Memory = "ani_0001", Ancestor = "soz_0012", Generation = 1, WrittenAt = Now,
                 });
             }
 

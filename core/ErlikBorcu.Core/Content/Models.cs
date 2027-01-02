@@ -252,8 +252,10 @@ namespace ErlikBorcu.Core.Content
     public sealed class Boss
     {
         internal Boss(BossId id, string name, LayerId layerId, GlossaryEntry glossary, SetId setId, string mechanicNote,
-            LootPoolId lootPoolId)
+            LootPoolId lootPoolId, string? realName, bool nameInvented)
         {
+            RealName = realName;
+            NameInvented = nameInvented;
             Id = id;
             Name = name;
             LayerId = layerId;
@@ -281,7 +283,38 @@ namespace ErlikBorcu.Core.Content
 
         public LootPoolId LootPoolId { get; }
 
+        /// <summary>gercek_ad: atanın Earth'teki adı; Ledger'ın ata anısı sayfasında açılır (F3-07). Boşsa null.</summary>
+        public string? RealName { get; }
+
+        /// <summary>ad_uydurma: gerçek ad oyun için uyduruldu; defterde "Blackblood'un kayıtlarından" diye geçer.</summary>
+        public bool NameInvented { get; }
+
         internal void Link(Layer layer) => Layer = layer;
+    }
+
+    /// <summary>
+    /// anilar.csv satırı: bir atanın bir anısı (F3-07). İzli eşya eritilince atanın sıradaki anısı Ledger of Debt'e sayfa
+    /// olarak yazılır; sıra 1'den boşluksuz artar.
+    /// </summary>
+    public sealed class Memory
+    {
+        internal Memory(MemoryId id, GlossaryEntry ancestor, int order, string text)
+        {
+            Id = id;
+            Ancestor = ancestor;
+            Order = order;
+            Text = text;
+        }
+
+        public MemoryId Id { get; }
+
+        /// <summary>Anısı olan ata (sözlük türü ata; bir katın efendisi).</summary>
+        public GlossaryEntry Ancestor { get; }
+
+        /// <summary>sira: atanın anıları arasında yazılma sırası (1'den).</summary>
+        public int Order { get; }
+
+        public string Text { get; }
     }
 
     /// <summary>replikler.csv satırı.</summary>

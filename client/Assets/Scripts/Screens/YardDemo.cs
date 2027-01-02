@@ -28,6 +28,31 @@ namespace ErlikBorcu.Client.Screens
         public static readonly Guid Heirloom = new Guid("d0000000-0000-0000-0000-0000000000a5");
         public static readonly Guid Trinket = new Guid("d0000000-0000-0000-0000-0000000000a6");
 
+        /// <summary>
+        /// Defter (F3-07): ikinci kuşak; birinci kuşağın iki sayfası ve satırları korunmuş. Goldblack'in üç anısı yazılmış,
+        /// son eritme yalnızca Paid satırı yazdı; bir kahraman eritilmiş.
+        /// </summary>
+        public static LedgerView Ledger() => new LedgerView
+        {
+            Paid = new List<LedgerPaidView>
+            {
+                new LedgerPaidView { Number = 1, Source = "first_melt", Slot = "weapon", Rarity = "common", Page = 1, Generation = 1, WrittenAt = Now.AddDays(-9) },
+                new LedgerPaidView { Number = 2, Source = "melt", Slot = "armor", Rarity = "rare", Page = 2, Generation = 1, WrittenAt = Now.AddDays(-8) },
+                new LedgerPaidView { Number = 3, Source = "hero_melt", Hero = "Ece", Generation = 1, WrittenAt = Now.AddDays(-7) },
+                new LedgerPaidView
+                {
+                    Number = 4, Source = "melt", Item = "item_0001", Slot = "ring", Rarity = "ancestral", Page = 3, Generation = 2, WrittenAt = Now.AddDays(-1),
+                },
+                new LedgerPaidView { Number = 5, Source = "melt", Slot = "weapon", Rarity = "wrought", Generation = 2, WrittenAt = Now.AddHours(-2) },
+            },
+            Pages = new List<LedgerPageView>
+            {
+                new LedgerPageView { Number = 1, Kind = "ancestor_memory", Memory = "ani_0001", Ancestor = "soz_0012", Generation = 1, WrittenAt = Now.AddDays(-9) },
+                new LedgerPageView { Number = 2, Kind = "ancestor_memory", Memory = "ani_0002", Ancestor = "soz_0012", Generation = 1, WrittenAt = Now.AddDays(-8) },
+                new LedgerPageView { Number = 3, Kind = "ancestor_memory", Memory = "ani_0003", Ancestor = "soz_0012", Generation = 2, WrittenAt = Now.AddDays(-1) },
+            },
+        };
+
         /// <summary>Konak dolu (4/4), Aybike ile Tolun Golden Pit'te, kapıda biri bekliyor, mezarlıkta bir taş.</summary>
         public static SyncResponse State() => new SyncResponse
         {
@@ -97,6 +122,7 @@ namespace ErlikBorcu.Client.Screens
                     },
                 },
             },
+            Ledger = Ledger(),
             Graveyard = new List<GraveView>
             {
                 new GraveView { Hero = new Guid("d0000000-0000-0000-0000-0000000000f1"), Name = "Ulaş", Class = "vanguard", Generation = 1, DeathLayer = 1, BuriedAt = Now.AddDays(-3) },
@@ -118,12 +144,12 @@ namespace ErlikBorcu.Client.Screens
         /// Örnek örs yanıtı (ekran görüntüsü, sunucu yok): reroll'da zırhın yeni affix'leri ve <paramref name="tone"/>; eritmede eşyanın
         /// eritme koru. Sunucu yanıtının biçimindedir; sonuç sabittir, seed yok.
         /// </summary>
-        public static AnvilView AnvilReply(bool reroll, Guid item, string tone = "mocking")
+        public static AnvilView AnvilReply(bool reroll, Guid item, string tone = "mocking", int? pageWritten = null)
         {
             if (!reroll)
             {
                 var melted = State().Inventory.Find(i => i.Id == item);
-                return new AnvilView { Action = "melt", Item = item, EmbersGained = melted?.MeltEmbers ?? 0 };
+                return new AnvilView { Action = "melt", Item = item, EmbersGained = melted?.MeltEmbers ?? 0, PageWritten = pageWritten };
             }
 
             var after = MailItem();

@@ -14,9 +14,14 @@ namespace ErlikBorcu.Client.Screens
         /// <param name="affixNames">Affix adları (eşya kartı, F3-05).</param>
         /// <param name="terms">Sözlük terimleri (eşyanın ata izi).</param>
         /// <param name="heroNames">İçerikteki kahraman adları (eşyanın kahraman izi).</param>
+        /// <param name="memories">Ata anıları (Ledger sayfası, F3-07): anı kimliği → metin.</param>
+        /// <param name="lords">Katların efendileri (sözlük kimliği → Earth'teki adı ve uydurma mı).</param>
         public YardContent(IEnumerable<LayerName> layers, IDictionary<string, string> itemNames, IDictionary<string, string> affixNames = null,
-            IDictionary<string, string> terms = null, IDictionary<string, string> heroNames = null)
+            IDictionary<string, string> terms = null, IDictionary<string, string> heroNames = null, IDictionary<string, string> memories = null,
+            IDictionary<string, LordName> lords = null)
         {
+            Memories = new Dictionary<string, string>(memories ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+            Lords = new Dictionary<string, LordName>(lords ?? new Dictionary<string, LordName>(), StringComparer.Ordinal);
             Layers = layers.OrderBy(l => l.Order).ToList();
             ItemNames = new Dictionary<string, string>(itemNames, StringComparer.Ordinal);
             AffixNames = new Dictionary<string, string>(affixNames ?? new Dictionary<string, string>(), StringComparer.Ordinal);
@@ -34,14 +39,36 @@ namespace ErlikBorcu.Client.Screens
 
         public IReadOnlyDictionary<string, string> HeroNames { get; }
 
+        /// <summary>Ata anılarının metni (anilar.csv), anı kimliğiyle.</summary>
+        public IReadOnlyDictionary<string, string> Memories { get; }
+
+        /// <summary>Katların efendilerinin Earth'teki adları, sözlük kimliğiyle.</summary>
+        public IReadOnlyDictionary<string, LordName> Lords { get; }
+
         public static YardContent Empty { get; } = new YardContent(Array.Empty<LayerName>(), new Dictionary<string, string>());
 
         public static YardContent From(ContentPack pack) =>
             new YardContent(pack.Layers.Select(l => new LayerName(l.Id.Value, l.Order, l.Name)), pack.Items.ToDictionary(i => i.Id.Value, i => i.Name),
                 pack.Affixes.ToDictionary(a => a.Id.Value, a => a.Name), pack.Glossary.ToDictionary(g => g.Id.Value, g => g.Term),
-                pack.Heroes.Where(h => h.Name != null).ToDictionary(h => h.Id.Value, h => h.Name));
+                pack.Heroes.Where(h => h.Name != null).ToDictionary(h => h.Id.Value, h => h.Name),
+                pack.Memories.ToDictionary(m => m.Id.Value, m => m.Text),
+                pack.Bosses.ToDictionary(b => b.Glossary.Id.Value, b => new LordName(b.RealName, b.NameInvented)));
 
         public LayerName Layer(string id) => Layers.FirstOrDefault(l => l.Id == id);
+    }
+
+    /// <summary>Bir atanın Earth'teki adı (bosslar.gercek_ad); uydurulmuşsa defterde "Blackblood'un kayıtlarından" diye geçer.</summary>
+    public sealed class LordName
+    {
+        public LordName(string realName, bool invented)
+        {
+            RealName = realName;
+            Invented = invented;
+        }
+
+        public string RealName { get; }
+
+        public bool Invented { get; }
     }
 
     public sealed class LayerName
@@ -135,7 +162,7 @@ namespace ErlikBorcu.Client.Screens
                 Well = Well(state, input, gate, navigation, StoryMomentLock.IsHeld(state)),
                 Lodge = Lodge(state, input.Content, navigation),
                 Anvil = AnvilScreens.Build(state, input, gate, navigation.Anvil),
-                Ledger = new PlaceholderModel { Title = "Ledger of Debt", Text = "Ata anıları, son sözler ve Paid/Owed burada olacak (F3-07)." },
+                Ledger = LedgerScreens.Build(state, input, navigation.LedgerPage),
                 Mirror = Mirror(state?.MirrorFace),
                 Graveyard = Graveyard(state),
                 Door = Door(state, gate, navigation),

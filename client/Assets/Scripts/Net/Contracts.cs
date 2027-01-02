@@ -257,7 +257,7 @@ namespace ErlikBorcu.Client.Net.Contracts
         /// <summary>Giriş (F3-04): adım, sürüm, hikâye anı (satış kilidi) ve öğretici sefer.</summary>
         public IntroView Intro { get; set; }
 
-        /// <summary>Ledger of Debt (F3-04): Paid sütunu ve sayfalar, kol boyunca.</summary>
+        /// <summary>Ledger of Debt (F3-04, F3-07): Paid sütunu ve sayfalar, kol boyunca; kuşaktan kuşağa geçer.</summary>
         public LedgerView Ledger { get; set; }
 
         /// <summary>Yol Tütsüsü (F3-05): eldeki sayı ve bir tütsünün süresi. Satış bilgisi yok.</summary>
@@ -324,24 +324,50 @@ namespace ErlikBorcu.Client.Net.Contracts
         public List<LedgerPageView> Pages { get; set; }
     }
 
-    /// <summary>Paid sütununda bir satır (yanında tik).</summary>
+    /// <summary>
+    /// Paid sütununda bir satır (yanında tik): onu yazan olay (<c>first_melt</c> | <c>melt</c> | <c>hero_melt</c>), eritilen
+    /// eşya (içerik kimliği, yuva, nadirlik) ya da kahraman, yazdığı sayfa, kuşak.
+    /// </summary>
     public sealed class LedgerPaidView
     {
         public int Number { get; set; }
 
         public string Source { get; set; }
 
+        /// <summary>Eşyanın içerik kimliği (<c>item_…</c>); üretilmiş eşyada null.</summary>
+        public string Item { get; set; }
+
+        public string Slot { get; set; }
+
+        public string Rarity { get; set; }
+
+        /// <summary>Eritilen kahramanın adı (<c>hero_melt</c>).</summary>
+        public string Hero { get; set; }
+
+        /// <summary>Bu eritmenin yazdığı sayfanın numarası; yoksa null.</summary>
+        public int? Page { get; set; }
+
+        public int Generation { get; set; }
+
         public DateTimeOffset WrittenAt { get; set; }
     }
 
-    /// <summary>Defterin bir sayfası: anısı yazılan ata (sözlük kimliği) ve metin.</summary>
+    /// <summary>
+    /// Defterin bir sayfası (F3-07): tür (<c>ancestor_memory</c>), anının içerik kimliği (metin istemcinin içerik paketinde),
+    /// anısı yazılan ata (sözlük kimliği), yazıldığı kuşak ve an.
+    /// </summary>
     public sealed class LedgerPageView
     {
         public int Number { get; set; }
 
+        public string Kind { get; set; }
+
+        /// <summary>Anının içerik kimliği (<c>ani_…</c>).</summary>
+        public string Memory { get; set; }
+
         public string Ancestor { get; set; }
 
-        public string Text { get; set; }
+        public int Generation { get; set; }
 
         public DateTimeOffset WrittenAt { get; set; }
     }

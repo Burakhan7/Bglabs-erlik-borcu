@@ -55,9 +55,12 @@ public static class Rules
     /// <summary>Kural 16: satış etiketli (satis) satır hiçbir hikâye karakterine verilmez.</summary>
     public const string Sales = "satis";
 
+    /// <summary>Ata anıları: ata bir boss'un sözlük kaydıdır, sıra 1'den boşluksuz artar; ad_uydurma boş ya da evet.</summary>
+    public const string Memory = "ani";
+
     public static readonly string[] All =
     {
-        Csv, Header, LineLength, LinesPerTrigger, Glossary, Required, IdFormat, UniqueId, Reference, Condition, MissingAddress, Sales,
+        Csv, Header, LineLength, LinesPerTrigger, Glossary, Required, IdFormat, UniqueId, Reference, Condition, MissingAddress, Sales, Memory,
     };
 
     /// <summary>"kural = hata|uyari" satırlarını okur; listede olmayan kural hatadır.</summary>

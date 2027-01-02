@@ -125,8 +125,13 @@ namespace ErlikBorcu.Client.Screens
 
         public string Embers { get; set; }
 
-        /// <summary>Ledger'a sayfa yazıldıysa küçük işaret; yoksa null (sayfanın kendisi F3-07).</summary>
+        /// <summary>Ledger'a sayfa yazıldıysa küçük işaret; yoksa null.</summary>
         public string Page { get; set; }
+
+        /// <summary>Yazılan sayfanın numarası ve deftere geçiş düğmesi (F3-07); sayfa yazılmadıysa null.</summary>
+        public int? PageNumber { get; set; }
+
+        public ButtonModel Ledger { get; set; }
 
         public string Crow { get; set; }
 
@@ -186,6 +191,11 @@ namespace ErlikBorcu.Client.Screens
         public const string WornClosed = "Kuşanılmış eşya eritilmez: önce kuşamdan çıkar.";
         public const string NothingToReroll = "Bu eşyada dövülecek affix yok.";
         public const string Glow = "Örs bir an parlar.";
+
+        /// <summary>Eritme Ledger'a sayfa yazdı (sunucunun döndüğü bilgi): küçük işaret ve deftere geçiş.</summary>
+        public const string PageWritten = "• Ledger'a bir sayfa yazıldı.";
+
+        public const string ToLedger = "Deftere geç";
 
         public static AnvilModel Build(SyncResponse state, YardInput input, ActionGate gate, AnvilSession session)
         {
@@ -353,7 +363,9 @@ namespace ErlikBorcu.Client.Screens
             Glow = Glow,
             Text = shown.Hero ? shown.Name + " örste eritildi." : shown.Name + " eritildi.",
             Embers = shown.Hero ? null : "Kor +" + YardModels.Group(shown.Embers),
-            Page = shown.Page != null ? "• Ledger'a bir sayfa yazıldı." : null,
+            Page = shown.Page != null ? PageWritten : null,
+            PageNumber = shown.Page,
+            Ledger = shown.Page != null ? new ButtonModel(ToLedger, true) : null,
             Crow = shown.Crow != null ? YardModels.CrowText(shown.Crow.Text) : null,
             CrowLow = shown.Crow != null && shown.Crow.Low,
             Done = new ButtonModel("Tamam", true),
