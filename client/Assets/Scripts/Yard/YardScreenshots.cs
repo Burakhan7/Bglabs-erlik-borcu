@@ -222,8 +222,13 @@ namespace ErlikBorcu.Client.Yard
         {
             var navigation = hub.Navigation;
             hub.UseSource(() => YardDemo.Input(content, online: true));
-            yield return Shot(hub, layout, prefix + "-defter", () => navigation.Select(YardTab.Ledger));
-            yield return Shot(hub, layout, prefix + "-defter-sayfa", () => navigation.OpenLedgerPage(1));
+            // Açık sayfa düzenler arasında korunur; ilk görüntü son sayfayla (varsayılan) başlar.
+            yield return Shot(hub, layout, prefix + "-defter", () =>
+            {
+                navigation.Select(YardTab.Ledger);
+                navigation.SelectLedgerPage(3);
+            });
+            yield return Shot(hub, layout, prefix + "-defter-sayfa", () => navigation.OpenLedgerPage(1), after: () => hub.ScrollPanelTo(0));
         }
 
         /// <summary>Girişin bir sayfası: adımın örnek durumu, sahnenin ilk sayfasından <paramref name="page"/> kez dokunulmuş.</summary>

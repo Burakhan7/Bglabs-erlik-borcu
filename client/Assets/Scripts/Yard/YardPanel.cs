@@ -436,7 +436,8 @@ namespace ErlikBorcu.Client.Yard
             group.childForceExpandHeight = false;
             body.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            var paid = Column(body, "Ledger Paid", Palette.Slate, 2);
+            // Yatayda iki sütun genişliği eşit paylaşır (metnin uzunluğu sütunu genişletmez).
+            var paid = Column(body, "Ledger Paid", Palette.Slate, 1, Landscape);
             Say(paid, ledger.PaidTitle, 14, Palette.Gold, FontStyle.Bold);
             Say(paid, ledger.PaidNote, 11, Palette.Mist, FontStyle.Italic);
             var list = Ui.ScrollList("Paid List", paid, out _);
@@ -460,7 +461,7 @@ namespace ErlikBorcu.Client.Yard
                 Say(list, row.Meta, 10, Palette.Mist);
             }
 
-            var pages = Column(body, "Ledger Pages", Palette.Soot, 3);
+            var pages = Column(body, "Ledger Pages", Palette.Soot, 1, Landscape);
             Say(pages, ledger.PagesTitle, 14, Palette.Bone, FontStyle.Bold);
             Say(pages, ledger.PagesEmpty, 11, Palette.Mist);
             foreach (var line in ledger.Pages)
@@ -474,7 +475,7 @@ namespace ErlikBorcu.Client.Yard
 
             if (ledger.Open != null)
             {
-                var sheet = Column(pages, "Ledger Sheet", Palette.Bone, 0);
+                var sheet = Column(pages, "Ledger Sheet", Palette.Bone, 0, false);
                 Say(sheet, ledger.Open.Title, 13, Palette.Soot, FontStyle.Bold);
                 Say(sheet, ledger.Open.Kind, 11, Palette.Rust);
                 Say(sheet, ledger.Open.Name, 11, Palette.Rust, FontStyle.Italic);
@@ -483,8 +484,11 @@ namespace ErlikBorcu.Client.Yard
             }
         }
 
-        /// <summary>Defterin bir sütunu: renkli kutu, dikey yerleşim; yatayda genişlik payı <paramref name="flexible"/>.</summary>
-        private static RectTransform Column(Transform parent, string name, Color color, float flexible)
+        /// <summary>
+        /// Defterin bir sütunu: renkli kutu, dikey yerleşim; yatayda genişlik payı <paramref name="flexible"/>. <paramref name="share"/>:
+        /// genişlik yalnızca paydan gelir (tercih edilen genişlik 0), uzun metin sütunu genişletip yanındakini daraltmaz.
+        /// </summary>
+        private static RectTransform Column(Transform parent, string name, Color color, float flexible, bool share)
         {
             var box = Ui.Box(name, parent, color);
             var layout = box.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -497,6 +501,11 @@ namespace ErlikBorcu.Client.Yard
             var element = Ui.Ensure<LayoutElement>(box.gameObject);
             element.flexibleWidth = flexible;
             element.minWidth = 0;
+            if (share)
+            {
+                element.preferredWidth = 0;
+            }
+
             return box;
         }
 
