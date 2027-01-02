@@ -298,8 +298,13 @@ namespace ErlikBorcu.Client.Yard
             MeltResult(anvil.MeltResult);
             if (anvil.Selected is Guid item)
             {
-                Card(_content, anvil.Card, null);
-                Line(anvil.Worn, 12, Palette.Mist);
+                if (anvil.RerollResult == null)
+                {
+                    // Sonuçta eşya "Önce" ve "Sonra" kartlarında durur; üstteki kart tekrar olurdu.
+                    Card(_content, anvil.Card, null);
+                    Line(anvil.Worn, 12, Palette.Mist);
+                }
+
                 if (anvil.RerollResult != null)
                 {
                     RerollResult(anvil.RerollResult, item);
@@ -407,11 +412,14 @@ namespace ErlikBorcu.Client.Yard
         private void Death(DeathModel death)
         {
             var hero = death.Hero;
-            Row("Bury " + death.Name, death.Bury, () => _actions.DecideDeath(hero, true), "Melt " + death.Name, death.Melt, () => _navigation.AskHeroMelt(hero));
             if (death.Confirm != null)
             {
+                // Onay açıkken Göm/Erit yerine onay durur: örsteki gibi tek karar görünür.
                 Confirm(death.Confirm, () => _actions.DecideDeath(hero, false));
+                return;
             }
+
+            Row("Bury " + death.Name, death.Bury, () => _actions.DecideDeath(hero, true), "Melt " + death.Name, death.Melt, () => _navigation.AskHeroMelt(hero));
         }
 
         /// <summary>Eşya kartı (dönüş raporu ve örs): ad, nadirlik, affix'ler ve iz; başlık varsa üstte.</summary>

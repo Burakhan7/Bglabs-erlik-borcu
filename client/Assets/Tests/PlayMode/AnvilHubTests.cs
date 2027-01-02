@@ -144,6 +144,7 @@ namespace ErlikBorcu.Client.Tests
             CollectionAssert.AreEqual(new[] { YardActionKind.Reroll }, server.Sent);
             var texts = hub.PanelTexts().ToList();
             Assert.IsTrue(texts.Contains("Önce") && texts.Contains("Sonra"), string.Join(" | ", texts));
+            Assert.AreEqual(2, texts.Count(t => t == "Rare zırh"), "eşya yalnızca Önce ve Sonra kartlarında");
             Assert.IsTrue(texts.Contains("Kor −10"));
             StringAssert.EndsWith("kaderi dövmeye alay»", RerollLine(hub));
             Assert.IsFalse(hub.IsCrowVisible, "örsün sonucu açıkken balon susar");
@@ -228,8 +229,10 @@ namespace ErlikBorcu.Client.Tests
             yield return Click(hub, "Melt Kaan");
             CollectionAssert.IsEmpty(server.Sent, "onaysız karar gitmez");
             Assert.IsTrue(hub.PanelTexts().Contains("Kaan örste eritilir; mezarlıkta taşı olmaz."));
+            Assert.IsNull(hub.PanelButton("Bury Kaan"), "onay açıkken Göm/Erit yerine onay durur");
             yield return Click(hub, "Confirm no");
             Assert.IsNull(hub.PanelButton("Confirm yes"));
+            Assert.IsNotNull(hub.PanelButton("Bury Kaan"));
 
             yield return Click(hub, "Melt Kaan");
             yield return Click(hub, "Confirm yes");
